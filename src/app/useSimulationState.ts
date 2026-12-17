@@ -34,7 +34,15 @@ export function useSimulationState(initialState?: SimulationState): UseSimulatio
       return
     }
 
-    saveState(state)
+    try {
+      saveState(state)
+    } catch {
+      queueMicrotask(() =>
+        setError(
+          'Не удалось сохранить состояние: localStorage переполнен. Экспортируйте JSON и сбросьте симуляцию.',
+        ),
+      )
+    }
   }, [state])
 
   const clearError = useCallback(() => {

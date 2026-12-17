@@ -1,3 +1,4 @@
+import { pruneOperations } from '@/domain/operationHistory'
 import type { SimulationState } from '@/domain/types'
 import { STORAGE_KEY, STORAGE_SCHEMA_VERSION } from './constants'
 import type { StoredStateEnvelope } from './types'
@@ -18,10 +19,32 @@ function createEnvelope(state: SimulationState): StoredStateEnvelope {
   }
 }
 
-/** Writes simulation state as a versioned JSON envelope. */
-export function saveState(state: SimulationState, storage: Storage = getDefaultStorage()): void {
-  const envelope = createEnvelope(state)
-  storage.setItem(STORAGE_KEY, JSON.stringify(envelope))
+function isStorageQuotaError(error: unknown): boolean {
+  return error instanceof DOMException && (error.name === 'QuotaExceededError' || error.code === 22)
+}
+
+/**
+ * Writes simulation state as a versioned JSON envelope.
+ * Returns the state actually persisted (may be trimmed when history or quota limits apply).
+ */
+export function saveState(
+  state: SimulationState,
+  storage: Storage = getDefaultStorage(),
+): SimulationState {
+  let toSave = pruneOperations(state)
+
+  while (true) {
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(createEnvelope(toSave)))
+      return toSave
+    } catch (error) {
+      if (!isStorageQuotaError(error) || toSave.operations.length <= 32) {
+        throw error
+      }
+      const nextLimit = Math.max(32, Math.floor(toSave.operations.length * 0.6))
+      toSave = pruneOperations(toSave, nextLimit)
+    }
+  }
 }
 
 /**
@@ -36,7 +59,7 @@ export function loadState(storage: Storage = getDefaultStorage()): SimulationSta
 
   try {
     const parsed: unknown = JSON.parse(raw)
-    return parseStoredPayload(parsed)
+    return pruneOperations(parseStoredPayload(parsed))
   } catch {
     return null
   }
@@ -64,5 +87,6 @@ export function importStateJson(json: string): SimulationState {
     throw new Error('Invalid JSON: could not parse simulation state')
   }
 
-  return parseStoredPayload(parsed)
+  const state = parseStoredPayload(parsed)
+  return pruneOperations(state)
 }
