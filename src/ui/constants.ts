@@ -1,25 +1,15 @@
-export const SCREEN_KEYS = [
-  'overview',
-  'scheme',
-  'operations',
-  'totals',
-  'automation',
-  'adaptation',
-  'stages',
-  'settings',
-] as const
+export const APP_TITLE = 'Симулятор розничной сети'
+
+export const SCREEN_KEYS = ['overview', 'operations', 'totals', 'automation', 'stages'] as const
 
 export type ScreenKey = (typeof SCREEN_KEYS)[number]
 
 export const SCREEN_OPTIONS: { label: string; value: ScreenKey }[] = [
-  { label: 'Обзор', value: 'overview' },
-  { label: 'Схема', value: 'scheme' },
+  { label: 'Главная', value: 'overview' },
   { label: 'Операции', value: 'operations' },
-  { label: 'Итоги', value: 'totals' },
-  { label: 'Автоматизация', value: 'automation' },
-  { label: 'Адаптация', value: 'adaptation' },
-  { label: 'Этапы', value: 'stages' },
-  { label: 'Настройки', value: 'settings' },
+  { label: 'Автоматика', value: 'automation' },
+  { label: 'Отчёты', value: 'totals' },
+  { label: 'Развитие', value: 'stages' },
 ]
 
 export const OPERATION_LABELS = {

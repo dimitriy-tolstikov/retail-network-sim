@@ -20,23 +20,73 @@ describe('SimulatorShell', () => {
   it('shows overview KPIs and switches screens via top nav', async () => {
     const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
 
-    expect(screen.getByRole('heading', { name: 'Retail Network Sim' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Симулятор розничной сети' })).toBeInTheDocument()
     expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('100,00 ₽')
     expect(screen.getByLabelText('Средства владельца')).toHaveTextContent('0,00 ₽')
     expect(screen.getAllByText('Ларёк').length).toBeGreaterThan(0)
     expect(screen.getByLabelText('День симуляции')).toHaveTextContent('1')
     expect(screen.getByLabelText('День недели')).toHaveTextContent(/понедельник/i)
 
+    expect(screen.getByRole('tab', { name: 'Главная' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('tab', { name: 'Схема' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Настройки' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Адаптация' })).not.toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: 'Следующий день' })).toBeInTheDocument()
+
     await user.click(screen.getByRole('tab', { name: 'Операции' }))
+    expect(screen.getByRole('button', { name: 'Следующий день' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Заказать товар' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Продать' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Вывести средства' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('tab', { name: 'Адаптация' }))
-    expect(screen.getByRole('button', { name: 'Сбросить адаптацию' })).toBeInTheDocument()
-
-    await user.click(screen.getByRole('tab', { name: 'Этапы' }))
+    await user.click(screen.getByRole('tab', { name: 'Развитие' }))
     expect(screen.getByRole('region', { name: 'Магазин' })).toBeInTheDocument()
+  })
+
+  it('opens adaptation in a drawer from the top bar', async () => {
+    const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
+
+    await user.click(screen.getByRole('button', { name: /Адаптация/i }))
+    expect(screen.getByRole('button', { name: 'Сбросить адаптацию' })).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Адаптация' })).toBeInTheDocument()
+  })
+
+  it('opens settings in a centered modal from the gear button', async () => {
+    const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
+
+    expect(screen.queryByRole('button', { name: 'Экспорт JSON' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
+    expect(screen.getByRole('dialog', { name: 'Настройки' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Экспорт JSON' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Импорт JSON' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Сбросить состояние' })).toBeInTheDocument()
+  })
+
+  it('shows scheme on the main screen without a separate tab', () => {
+    renderUi(<SimulatorShell initialState={cheapMilkState()} />)
+
+    expect(screen.getByLabelText('Схема сети')).toBeInTheDocument()
+    expect(screen.getByText(/1 касса \+ 1 склад/)).toBeInTheDocument()
+  })
+
+  it('advances the simulation day from the header on any screen', async () => {
+    const { user } = renderUi(
+      <SimulatorShell
+        initialState={createTestSimulation({
+          catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
+          stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000_000, stock: [] }],
+        })}
+      />,
+    )
+
+    await user.click(screen.getByRole('tab', { name: 'Операции' }))
+    expect(screen.getByLabelText('День симуляции')).toHaveTextContent('1')
+
+    await user.click(screen.getByRole('button', { name: 'Следующий день' }))
+
+    expect(screen.getByLabelText('День симуляции')).toHaveTextContent('2')
   })
 
   it('places an order from the operations screen', async () => {
@@ -84,13 +134,5 @@ describe('SimulatorShell', () => {
 
     expect(localStorage.getItem(STORAGE_KEY)).toBeTruthy()
     expect(localStorage.getItem(STORAGE_KEY)).toContain('prod-milk')
-  })
-
-  it('shows scheme screen content for the stall stage', async () => {
-    const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
-
-    await user.click(screen.getByRole('tab', { name: 'Схема' }))
-    expect(screen.getByLabelText('Схема сети')).toBeInTheDocument()
-    expect(screen.getByText(/1 касса \+ 1 склад/)).toBeInTheDocument()
   })
 })

@@ -19,7 +19,7 @@ describe('SimulatorPage', () => {
       />,
     )
 
-    expect(screen.getByRole('heading', { name: 'Retail Network Sim' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Симулятор розничной сети' })).toBeInTheDocument()
     expect(screen.getByText('Этап')).toBeInTheDocument()
     expect(screen.getAllByText('Ларёк').length).toBeGreaterThan(0)
     expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('100,00 ₽')

@@ -1,4 +1,4 @@
-import { Button, Space } from 'antd'
+import { Button } from 'antd'
 import { SCREEN_OPTIONS, type ScreenKey } from '@/ui/constants'
 
 export interface ScreenNavProps {
@@ -8,20 +8,34 @@ export interface ScreenNavProps {
 
 export function ScreenNav({ active, onChange }: ScreenNavProps) {
   return (
-    <div style={{ overflowX: 'auto', maxWidth: '100%' }}>
-      <Space wrap role="tablist" aria-label="Навигация по экранам">
-        {SCREEN_OPTIONS.map((option) => (
+    <div
+      role="tablist"
+      aria-label="Навигация по экранам"
+      className="screen-nav"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 6,
+        minWidth: 0,
+      }}
+    >
+      {SCREEN_OPTIONS.map((option) => {
+        const isActive = active === option.value
+        return (
           <Button
             key={option.value}
-            type={active === option.value ? 'primary' : 'default'}
+            type={isActive ? 'primary' : 'default'}
+            size="small"
+            className={isActive ? 'screen-nav-tab screen-nav-tab--active' : 'screen-nav-tab'}
             role="tab"
-            aria-selected={active === option.value}
+            aria-selected={isActive}
             onClick={() => onChange(option.value)}
           >
             {option.label}
           </Button>
-        ))}
-      </Space>
+        )
+      })}
     </div>
   )
 }

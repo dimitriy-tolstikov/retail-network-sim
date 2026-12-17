@@ -1,5 +1,7 @@
-import { Card, Col, Row, Statistic, Tag } from 'antd'
+import { Tag } from 'antd'
+import type { ReactNode } from 'react'
 import {
+  DAILY_RENT_CENTS,
   evaluateStageProgress,
   formatMoney,
   getStageLabel,
@@ -45,56 +47,73 @@ export function StatusBar({ state }: StatusBarProps) {
   const storeCash = store?.cashCents ?? 0
 
   return (
-    <Row gutter={[16, 16]}>
-      <Col xs={12} sm={6}>
-        <Card size="small">
-          <Statistic title="Этап" value={getStageLabel(state.stage)} />
-          <div style={{ marginTop: 8 }}>
-            <StageTransitionIndicator state={state} />
-          </div>
-        </Card>
-      </Col>
-      <Col xs={12} sm={6}>
-        <Card size="small">
-          <Statistic
-            title="День"
-            valueRender={() => (
-              <span>
-                <span aria-label="День симуляции">{state.day}</span>
-                <span
-                  aria-label="День недели"
-                  style={{
-                    display: 'block',
-                    fontSize: 14,
-                    fontWeight: 400,
-                    color: 'rgba(0,0,0,0.45)',
-                  }}
-                >
-                  {getWeekdayLabel(state.day)}
-                </span>
-              </span>
-            )}
-          />
-        </Card>
-      </Col>
-      <Col xs={12} sm={6}>
-        <Card size="small">
-          <Statistic
-            title="Касса магазина"
-            valueRender={() => <span aria-label="Касса магазина">{formatMoney(storeCash)}</span>}
-          />
-        </Card>
-      </Col>
-      <Col xs={12} sm={6}>
-        <Card size="small">
-          <Statistic
-            title="Средства владельца"
-            valueRender={() => (
-              <span aria-label="Средства владельца">{formatMoney(state.ownerCashCents)}</span>
-            )}
-          />
-        </Card>
-      </Col>
-    </Row>
+    <div
+      aria-label="Ключевые показатели"
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: 0,
+        border: '1px solid #e8eef2',
+        borderRadius: 8,
+        background: '#f5f8fa',
+        overflow: 'hidden',
+      }}
+    >
+      <Metric label="Этап">
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {getStageLabel(state.stage)}
+          <StageTransitionIndicator state={state} />
+        </span>
+      </Metric>
+      <Metric label="День">
+        <span aria-label="День симуляции">{state.day}</span>
+        <span
+          aria-label="День недели"
+          style={{ display: 'block', fontSize: 12, fontWeight: 400, color: '#64748b' }}
+        >
+          {getWeekdayLabel(state.day)}
+        </span>
+      </Metric>
+      <Metric label="Касса">
+        <span aria-label="Касса магазина">{formatMoney(storeCash)}</span>
+      </Metric>
+      <Metric label="Владелец">
+        <span aria-label="Средства владельца">{formatMoney(state.ownerCashCents)}</span>
+      </Metric>
+      <Metric label="Аренда">
+        <span>{formatMoney(DAILY_RENT_CENTS[state.stage])}</span>
+        <span style={{ display: 'block', fontSize: 12, fontWeight: 400, color: '#64748b' }}>
+          в день
+        </span>
+      </Metric>
+    </div>
+  )
+}
+
+function Metric({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div
+      style={{
+        flex: '1 1 120px',
+        minWidth: 108,
+        padding: '8px 14px',
+        borderRight: '1px solid #e8eef2',
+      }}
+    >
+      <div
+        style={{
+          fontSize: 10,
+          textTransform: 'uppercase',
+          letterSpacing: '0.06em',
+          color: '#64748b',
+          fontWeight: 600,
+        }}
+      >
+        {label}
+      </div>
+      <div style={{ fontSize: 13, fontWeight: 650, fontVariantNumeric: 'tabular-nums' }}>
+        {children}
+      </div>
+    </div>
   )
 }

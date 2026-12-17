@@ -1,3 +1,5 @@
+import type { InputNumberProps } from 'antd'
+
 /** Formats InputNumber display with space thousand separators, e.g. 10000 -> "10 000". */
 export function formatGroupedInputValue(value: string | number | undefined): string {
   if (value === undefined || value === null || value === '') return ''
@@ -19,8 +21,9 @@ export function parseGroupedInputValue(value: string | undefined): string {
 /** Shared Ant Design InputNumber props for money and quantity fields. */
 export const groupedInputNumberProps = {
   formatter: formatGroupedInputValue,
-  parser: parseGroupedInputValue,
-} as const
+  // Ant Design accepts a normalized string here at runtime; generics expect number.
+  parser: parseGroupedInputValue as unknown as NonNullable<InputNumberProps<number>['parser']>,
+} as const satisfies Pick<InputNumberProps<number>, 'formatter' | 'parser'>
 
 /** Normalizes Ant Design InputNumber onChange values (string while typing) to number | null. */
 export function toInputNumberValue(value: string | number | null): number | null {

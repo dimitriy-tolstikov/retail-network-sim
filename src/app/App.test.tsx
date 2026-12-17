@@ -8,17 +8,17 @@ describe('App', () => {
     localStorage.clear()
   })
 
-  it('mounts the simulator shell with overview and settings tab', async () => {
+  it('mounts the simulator shell with main nav and settings gear', async () => {
     const { user } = renderUi(<App />)
 
-    expect(screen.getByRole('heading', { name: 'Retail Network Sim' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Симулятор розничной сети' })).toBeInTheDocument()
     expect(document.querySelector('.ant-layout-header')).toBeNull()
     expect(screen.getByLabelText('Касса магазина')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Обзор' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Главная' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Операции' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Экспорт JSON' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('tab', { name: 'Настройки' }))
+    await user.click(screen.getByRole('button', { name: 'Настройки' }))
     expect(screen.getByRole('button', { name: 'Экспорт JSON' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Импорт JSON' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Сбросить состояние' })).toBeInTheDocument()
