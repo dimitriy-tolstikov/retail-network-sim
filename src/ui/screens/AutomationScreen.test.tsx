@@ -22,6 +22,7 @@ describe('AutomationScreen', () => {
               stock: [{ productId: 'prod-milk', quantity: 3 }],
             },
           ],
+          automationUnlocks: ['auto-core'],
           automationRules: [
             {
               id: 'rule-auto-order-1',
@@ -59,6 +60,7 @@ describe('AutomationScreen', () => {
               stock: [{ productId: 'prod-milk', quantity: 0 }],
             },
           ],
+          automationUnlocks: ['auto-core'],
           automationRules: [
             {
               id: 'rule-1',
@@ -89,5 +91,21 @@ describe('AutomationScreen', () => {
     const journal = screen.getByLabelText('Журнал срабатываний автоматизации')
     expect(journal).toHaveTextContent(formatOperationDateTime(iso))
     expect(journal).not.toHaveTextContent(iso)
+  })
+
+  it('shows purchase prompt when auto-core module is not bought', async () => {
+    const { user } = renderUi(
+      <SimulatorShell
+        initialState={createTestSimulation({
+          automationUnlocks: [],
+          automationRules: [],
+        })}
+      />,
+    )
+
+    await user.click(screen.getByRole('tab', { name: 'Автоматика' }))
+
+    expect(screen.getByText('Купите модуль автозаказа')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Добавить правило' })).toBeDisabled()
   })
 })

@@ -23,6 +23,7 @@ function baseState(overrides: Partial<SimulationState> = {}): SimulationState {
       demandMultipliers: { [milk.id]: 1 },
     },
     companyCashCents: 10_000_000,
+    automationUnlocks: ['auto-core'],
     stores: [
       {
         id: 'store-1',
@@ -42,6 +43,8 @@ describe('setAutomationRule', () => {
       minStock: 5,
       orderQty: 10,
       enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
     }
 
     const next = setAutomationRule(baseState(), rule)
@@ -56,6 +59,8 @@ describe('setAutomationRule', () => {
       minStock: 5,
       orderQty: 10,
       enabled: false,
+      scope: 'single',
+      orderMode: 'fixed',
     }
     const updated: AutomationRule = {
       ...existing,
@@ -124,6 +129,8 @@ describe('runAutomation', () => {
       minStock: 5,
       orderQty: 10,
       enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
     }
     let n = 0
     const next = runAutomation(baseState({ automationRules: [rule] }), {
@@ -164,6 +171,8 @@ describe('runAutomation', () => {
       minStock: 5,
       orderQty: 10,
       enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
     }
     const ruleB: AutomationRule = {
       id: 'rule-b',
@@ -171,6 +180,8 @@ describe('runAutomation', () => {
       minStock: 5,
       orderQty: 20,
       enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
     }
 
     const next = runAutomation(baseState({ automationRules: [ruleA, ruleB] }), {
@@ -194,6 +205,8 @@ describe('runAutomation', () => {
       minStock: 5,
       orderQty: 10,
       enabled: false,
+      scope: 'single',
+      orderMode: 'fixed',
     }
     const sufficient: AutomationRule = {
       id: 'rule-ok',
@@ -201,6 +214,8 @@ describe('runAutomation', () => {
       minStock: 2,
       orderQty: 10,
       enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
     }
 
     const next = runAutomation(
@@ -228,6 +243,8 @@ describe('runAutomation', () => {
       minStock: 5,
       orderQty: 10,
       enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
     }
 
     const next = runAutomation(
@@ -282,5 +299,71 @@ describe('runAutomation', () => {
     expect(next.pendingOrders[0]?.storeId).toBe('store-1')
     expect(next.operations.filter((op) => op.type === 'order')).toHaveLength(1)
     expect(next.operations.filter((op) => op.type === 'automation')).toHaveLength(1)
+  })
+
+  it('is a no-op without auto-core unlock', () => {
+    const rule: AutomationRule = {
+      id: 'rule-1',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 10,
+      enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
+    }
+    const next = runAutomation(
+      baseState({
+        automationRules: [rule],
+        automationUnlocks: [],
+        stores: [
+          {
+            id: 'store-1',
+            name: 'Ларёк №1',
+            stock: [{ productId: milk.id, quantity: 0 }],
+          },
+        ],
+      }),
+      { at: '2026-01-02T12:00:00.000Z', idFactory: () => 'id-1' },
+    )
+
+    expect(next.pendingOrders).toHaveLength(0)
+    expect(next.operations).toHaveLength(0)
+  })
+
+  it('scope-stall-five places orders for low-stock SKUs across the stall catalog', () => {
+    const catalog = [
+      milk,
+      { id: 'prod-bread', name: 'Хлеб', costCents: 3_000, priceCents: 5_000 },
+      { id: 'prod-eggs', name: 'Яйца', costCents: 8_000, priceCents: 12_000 },
+      { id: 'prod-water', name: 'Вода', costCents: 2_000, priceCents: 4_000 },
+      { id: 'prod-cheese', name: 'Сыр', costCents: 25_000, priceCents: 35_000 },
+    ]
+    const rule: AutomationRule = {
+      id: 'rule-pack',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 3,
+      enabled: true,
+      scope: 'stallCatalog',
+      orderMode: 'fixed',
+    }
+    let n = 0
+    const next = runAutomation(
+      baseState({
+        catalog,
+        automationUnlocks: ['auto-core', 'scope-stall-five'],
+        automationRules: [rule],
+        stores: [
+          {
+            id: 'store-1',
+            name: 'Ларёк №1',
+            stock: catalog.map((p) => ({ productId: p.id, quantity: 1 })),
+          },
+        ],
+      }),
+      { at: '2026-01-02T12:00:00.000Z', idFactory: () => `id-${++n}` },
+    )
+
+    expect(next.pendingOrders).toHaveLength(5)
   })
 })

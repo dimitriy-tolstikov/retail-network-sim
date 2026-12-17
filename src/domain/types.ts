@@ -1,3 +1,7 @@
+import type { AutomationUnlockId } from './automationUnlockCatalog'
+
+export type { AutomationUnlockId } from './automationUnlockCatalog'
+
 export type MoneyCents = number
 
 export type ProductId = string
@@ -25,6 +29,17 @@ export interface StoreState {
   stock: StoreStock[]
 }
 
+export type AutomationRuleScope = 'single' | 'stallCatalog' | 'fullCatalog' | 'abc'
+
+export type AutomationOrderMode = 'fixed' | 'fillTo' | 'daysCover' | 'demandFactor' | 'statsAvg'
+
+export interface AutomationAbcParams {
+  topA: number
+  aCoverDays: number
+  bCoverDays: number
+  cCoverDays: number
+}
+
 export interface AutomationRule {
   id: string
   productId: ProductId
@@ -32,6 +47,17 @@ export interface AutomationRule {
   minStock: number
   orderQty: number
   enabled: boolean
+  scope?: AutomationRuleScope
+  excludeProductIds?: ProductId[]
+  targetStock?: number
+  coverDays?: number
+  demandFactor?: number
+  orderMode?: AutomationOrderMode
+  considerPending?: boolean
+  abc?: AutomationAbcParams
+  dailyBudgetCents?: number
+  adaptBoostExtraDays?: number
+  storeCoverDayBonus?: Record<StoreId, number>
 }
 
 export interface AdaptationState {
@@ -66,6 +92,9 @@ export interface SimulationState {
   ownerCashCents: MoneyCents
   operations: Operation[]
   automationRules: AutomationRule[]
+  automationUnlocks: AutomationUnlockId[]
+  /** Daily sold quantities per product; newest last, max 30 days per SKU */
+  salesRolling: Record<ProductId, number[]>
   adaptation: AdaptationState
   /** Paid orders waiting to arrive on arriveOnDay */
   pendingOrders: PendingOrder[]
@@ -74,7 +103,15 @@ export interface SimulationState {
 }
 
 export type OperationType =
-  'order' | 'supply' | 'sale' | 'withdraw' | 'automation' | 'rent' | 'upgrade' | 'register'
+  | 'order'
+  | 'supply'
+  | 'sale'
+  | 'withdraw'
+  | 'automation'
+  | 'automation_unlock'
+  | 'rent'
+  | 'upgrade'
+  | 'register'
 
 export interface OperationBase {
   id: string
@@ -143,6 +180,13 @@ export interface RegisterOperation extends OperationBase {
   description: string
 }
 
+export interface AutomationUnlockOperation extends OperationBase {
+  type: 'automation_unlock'
+  unlockId: AutomationUnlockId
+  amountCents: MoneyCents
+  description: string
+}
+
 export type Operation =
   | OrderOperation
   | SupplyOperation
@@ -152,6 +196,7 @@ export type Operation =
   | RentOperation
   | UpgradeOperation
   | RegisterOperation
+  | AutomationUnlockOperation
 
 export type DomainErrorCode =
   | 'STORE_NOT_FOUND'
@@ -165,6 +210,8 @@ export type DomainErrorCode =
   | 'PENDING_ORDER_LOCKED'
   | 'STAGE_REQUIREMENTS_NOT_MET'
   | 'ALREADY_MAX_STAGE'
+  | 'AUTOMATION_UNLOCK_NOT_AVAILABLE'
+  | 'AUTOMATION_RULE_SLOT_LIMIT'
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode

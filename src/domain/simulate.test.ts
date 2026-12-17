@@ -118,10 +118,13 @@ describe('simulateDays', () => {
       minStock: 5,
       orderQty: 10,
       enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
     }
     let n = 0
     const afterOneDay = simulateDays(
       makeState({
+        automationUnlocks: ['auto-core'],
         automationRules: [rule],
         stores: [
           {

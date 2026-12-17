@@ -1,7 +1,9 @@
 import { getStoreStockQuantity, runAutomation } from './automation'
+import { recordDailySales } from './automationSalesStats'
 import { getDailyDemand, updateAdaptationAfterSales, type ProductSales } from './demand'
 import { applySale } from './operations'
 import { deliverPendingOrders } from './orders'
+import { pruneOperations } from './operationHistory'
 import { chargeDailyRent } from './rent'
 import { DomainError, type SimulationState } from './types'
 
@@ -39,6 +41,7 @@ export function simulateDays(
 
   for (let dayOffset = 0; dayOffset < options.days; dayOffset += 1) {
     const at = dayTimestamp(baseIso, dayOffset)
+    const daySales: ProductSales[] = []
 
     next = deliverPendingOrders(next, { at, idFactory: options.idFactory })
 
@@ -59,16 +62,20 @@ export function simulateDays(
           at,
           operationId: options.idFactory(),
         })
-        aggregatedSales.push({ productId: product.id, quantity })
+        const sale = { productId: product.id, quantity }
+        aggregatedSales.push(sale)
+        daySales.push(sale)
       }
     }
 
+    next = recordDailySales(next, daySales)
     next = chargeDailyRent(next, { at, idFactory: options.idFactory })
     next = runAutomation(next, { at, idFactory: options.idFactory })
     next = { ...next, day: next.day + 1 }
   }
 
-  return updateAdaptationAfterSales(next, aggregatedSales)
+  const adapted = updateAdaptationAfterSales(next, aggregatedSales)
+  return pruneOperations(adapted)
 }
 
 function dayTimestamp(baseIso: string, dayOffset: number): string {

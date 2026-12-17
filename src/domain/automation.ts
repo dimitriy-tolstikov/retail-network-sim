@@ -1,5 +1,11 @@
 import { placeOrder } from './orders'
 import {
+  computeReplenishment,
+  expandRuleTargets,
+  normalizeAutomationRule,
+} from './automationPolicy'
+import { getMaxAutomationRuleSlots, hasAutomationUnlock } from './automationUnlocks'
+import {
   DomainError,
   type AutomationOperation,
   type AutomationRule,
@@ -11,21 +17,189 @@ import {
 export interface RunAutomationOptions {
   at: string
   idFactory: () => string
+  /** If set, only these rules are evaluated (manual test of one rule). */
+  onlyRuleIds?: string[]
+}
+
+export interface AutomationPreviewLine {
+  storeId: string
+  productId: ProductId
+  ruleId: string
+  quantity: number
+  description: string
+}
+
+export interface PreviewAutomationOptions {
+  onlyRuleIds?: string[]
 }
 
 export function getStoreStockQuantity(store: StoreState, productId: ProductId): number {
   return store.stock.find((item) => item.productId === productId)?.quantity ?? 0
 }
 
+function storesForAutomation(state: SimulationState): StoreState[] {
+  if (hasAutomationUnlock(state, 'scope-per-store')) {
+    return state.stores
+  }
+  const first = state.stores[0]
+  return first ? [first] : []
+}
+
+function buildAutomationDescription(
+  state: SimulationState,
+  rule: AutomationRule,
+  productId: ProductId,
+  quantity: number,
+  stock: number,
+  target?: number,
+): string {
+  const detailed = hasAutomationUnlock(state, 'log-detail')
+  if (detailed) {
+    const targetPart = target !== undefined ? `, цель ${target}` : `, порог ${rule.minStock}`
+    return `Автозаказ: ${productId} — было ${stock}${targetPart}, заказано ${quantity} шт. (прибудет завтра)`
+  }
+  return `Автозаказ: остаток ${productId} < ${rule.minStock}, заказ ${quantity} шт. (прибудет завтра)`
+}
+
+interface PlannedOrder {
+  storeId: string
+  productId: ProductId
+  ruleId: string
+  quantity: number
+  unitCostCents: number
+  description: string
+}
+
+function planAutomationOrders(
+  state: SimulationState,
+  options: PreviewAutomationOptions,
+): PlannedOrder[] {
+  if (!hasAutomationUnlock(state, 'auto-core')) {
+    return []
+  }
+
+  const dedupe = hasAutomationUnlock(state, 'multi-policy-merge')
+  const seen = new Set<string>()
+  const planned: PlannedOrder[] = []
+  const budgetByStore = new Map<string, number>()
+
+  for (const store of storesForAutomation(state)) {
+    if (hasAutomationUnlock(state, 'budget-daily')) {
+      for (const rule of state.automationRules) {
+        if (rule.dailyBudgetCents !== undefined) {
+          budgetByStore.set(store.id, rule.dailyBudgetCents)
+        }
+      }
+    }
+  }
+
+  for (const rawRule of state.automationRules) {
+    const rule = normalizeAutomationRule(rawRule)
+    if (!rule.enabled) continue
+    if (options.onlyRuleIds && !options.onlyRuleIds.includes(rule.id)) continue
+
+    for (const store of storesForAutomation(state)) {
+      const productIds = expandRuleTargets(state, rule, store.id)
+      let remainingBudget = budgetByStore.get(store.id)
+
+      for (const productId of productIds) {
+        const dedupeKey = `${store.id}:${productId}`
+        if (dedupe && seen.has(dedupeKey)) continue
+
+        const replenishment = computeReplenishment(state, store.id, productId, rule)
+        if (!replenishment.shouldOrder || replenishment.quantity <= 0) continue
+
+        const product = state.catalog.find((item) => item.id === productId)
+        if (!product) continue
+
+        let quantity = replenishment.quantity
+        const unitCost = product.costCents
+        let totalCost = quantity * unitCost
+
+        if (remainingBudget !== undefined) {
+          if (remainingBudget <= 0) continue
+          if (totalCost > remainingBudget) {
+            quantity = Math.floor(remainingBudget / unitCost)
+            if (quantity <= 0) continue
+            totalCost = quantity * unitCost
+          }
+          remainingBudget -= totalCost
+          budgetByStore.set(store.id, remainingBudget)
+        }
+
+        const currentStore = state.stores.find((item) => item.id === store.id)!
+        const stock = getStoreStockQuantity(currentStore, productId)
+        const description = buildAutomationDescription(
+          state,
+          rule,
+          productId,
+          quantity,
+          stock,
+          replenishment.targetStock,
+        )
+
+        planned.push({
+          storeId: store.id,
+          productId,
+          ruleId: rule.id,
+          quantity,
+          unitCostCents: unitCost,
+          description,
+        })
+
+        if (dedupe) {
+          seen.add(dedupeKey)
+        }
+      }
+    }
+  }
+
+  return planned
+}
+
 /** Upsert an automation rule by id. */
 export function setAutomationRule(state: SimulationState, rule: AutomationRule): SimulationState {
-  const index = state.automationRules.findIndex((item) => item.id === rule.id)
+  const normalized = normalizeAutomationRule(rule)
+  const index = state.automationRules.findIndex((item) => item.id === normalized.id)
+  const isNew = index === -1
+
+  if (isNew) {
+    const max = getMaxAutomationRuleSlots(state)
+    if (state.automationRules.length >= max) {
+      throw new DomainError(
+        'AUTOMATION_RULE_SLOT_LIMIT',
+        `Достигнут лимит политик автозаказа (${max})`,
+      )
+    }
+  }
+
   const automationRules =
     index === -1
-      ? [...state.automationRules, rule]
-      : state.automationRules.map((item, i) => (i === index ? rule : item))
+      ? [...state.automationRules, normalized]
+      : state.automationRules.map((item, i) => (i === index ? normalized : item))
 
   return { ...state, automationRules }
+}
+
+/** Remove an automation rule by id (no-op if missing). */
+export function removeAutomationRule(state: SimulationState, ruleId: string): SimulationState {
+  return {
+    ...state,
+    automationRules: state.automationRules.filter((item) => item.id !== ruleId),
+  }
+}
+
+export function previewAutomation(
+  state: SimulationState,
+  options: PreviewAutomationOptions = {},
+): AutomationPreviewLine[] {
+  return planAutomationOrders(state, options).map((item) => ({
+    storeId: item.storeId,
+    productId: item.productId,
+    ruleId: item.ruleId,
+    quantity: item.quantity,
+    description: item.description,
+  }))
 }
 
 /**
@@ -37,50 +211,45 @@ export function runAutomation(
   state: SimulationState,
   options: RunAutomationOptions,
 ): SimulationState {
+  if (!hasAutomationUnlock(state, 'auto-core')) {
+    return state
+  }
+
   let next = state
+  const planned = planAutomationOrders(next, { onlyRuleIds: options.onlyRuleIds })
 
-  for (const rule of state.automationRules) {
-    if (!rule.enabled) continue
-
-    for (const store of next.stores) {
-      const stock = getStoreStockQuantity(
-        next.stores.find((item) => item.id === store.id)!,
-        rule.productId,
-      )
-      if (stock >= rule.minStock) continue
-
-      const orderId = options.idFactory()
-      const orderOpId = options.idFactory()
-      try {
-        next = placeOrder(next, {
-          storeId: store.id,
-          productId: rule.productId,
-          quantity: rule.orderQty,
-          at: options.at,
-          operationId: orderOpId,
-          orderId,
-        })
-      } catch (error) {
-        if (error instanceof DomainError && error.code === 'INSUFFICIENT_CASH') {
-          continue
-        }
-        throw error
+  for (const item of planned) {
+    const orderId = options.idFactory()
+    const orderOpId = options.idFactory()
+    try {
+      next = placeOrder(next, {
+        storeId: item.storeId,
+        productId: item.productId,
+        quantity: item.quantity,
+        at: options.at,
+        operationId: orderOpId,
+        orderId,
+      })
+    } catch (error) {
+      if (error instanceof DomainError && error.code === 'INSUFFICIENT_CASH') {
+        continue
       }
+      throw error
+    }
 
-      const automationOp: AutomationOperation = {
-        id: options.idFactory(),
-        type: 'automation',
-        storeId: store.id,
-        createdAt: options.at,
-        ruleId: rule.id,
-        description: `Автозаказ: остаток ${rule.productId} < ${rule.minStock}, заказ ${rule.orderQty} шт. (прибудет завтра)`,
-        relatedOperationId: orderOpId,
-      }
+    const automationOp: AutomationOperation = {
+      id: options.idFactory(),
+      type: 'automation',
+      storeId: item.storeId,
+      createdAt: options.at,
+      ruleId: item.ruleId,
+      description: item.description,
+      relatedOperationId: orderOpId,
+    }
 
-      next = {
-        ...next,
-        operations: [...next.operations, automationOp],
-      }
+    next = {
+      ...next,
+      operations: [...next.operations, automationOp],
     }
   }
 

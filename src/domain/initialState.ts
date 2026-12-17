@@ -40,6 +40,8 @@ export function createInitialState(): SimulationState {
     operations: [],
     pendingOrders: [],
     cashRegisters: 1,
+    automationUnlocks: [],
+    salesRolling: {},
     automationRules: [
       {
         id: 'rule-auto-order-1',
@@ -47,6 +49,8 @@ export function createInitialState(): SimulationState {
         minStock: 15,
         orderQty: 40,
         enabled: false,
+        scope: 'single',
+        orderMode: 'fixed',
       },
     ],
     adaptation: createStallAdaptation(),

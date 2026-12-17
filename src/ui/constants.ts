@@ -21,6 +21,7 @@ export const OPERATION_LABELS = {
   rent: 'Аренда',
   upgrade: 'Этап',
   register: 'Касса',
+  automation_unlock: 'Модуль автозаказа',
 } as const
 
 export const LOW_STOCK_THRESHOLD = 15
@@ -29,4 +30,8 @@ export const MONTH_DAYS = 30
 
 export function createOperationId(): string {
   return `op-${crypto.randomUUID()}`
+}
+
+export function createAutomationRuleId(): string {
+  return `rule-${crypto.randomUUID()}`
 }

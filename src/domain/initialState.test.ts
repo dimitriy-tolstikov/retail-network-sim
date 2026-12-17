@@ -37,6 +37,8 @@ describe('createInitialState', () => {
       minStock: 15,
       orderQty: 40,
       enabled: false,
+      scope: 'single',
+      orderMode: 'fixed',
     })
     expect(state.automationRules[0]?.id.length).toBeGreaterThan(0)
   })

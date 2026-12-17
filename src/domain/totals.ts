@@ -71,6 +71,9 @@ export function computePeriodTotals(
       case 'withdraw':
         totals.withdrawnCents += op.amountCents
         break
+      case 'automation_unlock':
+        totals.upgradeCents += op.amountCents
+        break
       case 'automation':
         break
     }
@@ -93,6 +96,7 @@ export function companyCashEffect(op: Operation): number {
     case 'rent':
     case 'upgrade':
     case 'register':
+    case 'automation_unlock':
       return -op.amountCents
     case 'automation':
       return 0

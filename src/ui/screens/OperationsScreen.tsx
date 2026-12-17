@@ -198,6 +198,8 @@ export function OperationsScreen({
         moneyImpact = `−${formatMoney(operation.amountCents)}`
       } else if (operation.type === 'automation') {
         moneyImpact = operation.description
+      } else if (operation.type === 'automation_unlock') {
+        moneyImpact = `−${formatMoney(operation.amountCents)}`
       }
 
       return {
@@ -212,6 +214,7 @@ export function OperationsScreen({
           storeName(operation.storeId),
           relatedProduct ?? '',
           operation.type === 'automation' ||
+          operation.type === 'automation_unlock' ||
           operation.type === 'rent' ||
           operation.type === 'upgrade' ||
           operation.type === 'register'

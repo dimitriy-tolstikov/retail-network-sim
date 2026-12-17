@@ -141,6 +141,21 @@ export function parseSimulationState(value: unknown): SimulationState {
       ? Math.floor(value.cashRegisters)
       : 1
 
+  const automationUnlocks = Array.isArray(value.automationUnlocks)
+    ? (value.automationUnlocks as SimulationState['automationUnlocks'])
+    : []
+
+  const salesRolling =
+    isRecord(value.salesRolling) && value.salesRolling !== null
+      ? (value.salesRolling as SimulationState['salesRolling'])
+      : {}
+
+  const normalizedRules = automationRules.map((rule) => ({
+    ...rule,
+    scope: rule.scope ?? 'single',
+    orderMode: rule.orderMode ?? 'fixed',
+  }))
+
   return {
     stage: value.stage,
     day,
@@ -149,7 +164,9 @@ export function parseSimulationState(value: unknown): SimulationState {
     catalog: value.catalog as SimulationState['catalog'],
     ownerCashCents: value.ownerCashCents,
     operations: value.operations as SimulationState['operations'],
-    automationRules,
+    automationRules: normalizedRules,
+    automationUnlocks,
+    salesRolling,
     adaptation,
     pendingOrders: pendingOrders as SimulationState['pendingOrders'],
     cashRegisters,

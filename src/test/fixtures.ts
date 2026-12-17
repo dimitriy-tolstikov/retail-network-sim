@@ -17,6 +17,8 @@ export function createTestSimulation(overrides: Partial<SimulationState> = {}): 
     catalog: [milkProduct],
     operations: [],
     automationRules: [],
+    automationUnlocks: [],
+    salesRolling: {},
     adaptation: {
       baselineDemand: { [milkProduct.id]: 5 },
       demandMultipliers: { [milkProduct.id]: 1 },
