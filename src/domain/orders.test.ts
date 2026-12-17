@@ -3,6 +3,7 @@ import { createTestSimulation } from '@/test/fixtures'
 import {
   cancelPendingOrder,
   deliverPendingOrders,
+  isPendingQuantityChangeAffordable,
   placeOrder,
   updatePendingOrderQuantity,
 } from './orders'
@@ -179,6 +180,17 @@ describe('placeOrder', () => {
     })
 
     expect(next.pendingOrders).toHaveLength(2)
+  })
+})
+
+describe('isPendingQuantityChangeAffordable', () => {
+  it('allows decreases regardless of cash', () => {
+    expect(isPendingQuantityChangeAffordable(0, 10, 1, 100)).toBe(true)
+  })
+
+  it('requires cash for quantity increases', () => {
+    expect(isPendingQuantityChangeAffordable(500, 10, 15, 100)).toBe(true)
+    expect(isPendingQuantityChangeAffordable(499, 10, 15, 100)).toBe(false)
   })
 })
 

@@ -82,6 +82,18 @@ export function isPendingOrderEditable(state: SimulationState, order: PendingOrd
   return order.placedOnDay === state.day && order.arriveOnDay > state.day
 }
 
+/** Decreasing quantity always fits; increasing requires cash for the extra units. */
+export function isPendingQuantityChangeAffordable(
+  storeCashCents: number,
+  currentQuantity: number,
+  nextQuantity: number,
+  unitCostCents: number,
+): boolean {
+  if (nextQuantity <= currentQuantity) return true
+  const delta = nextQuantity - currentQuantity
+  return storeCashCents >= delta * unitCostCents
+}
+
 function requireEditablePendingOrder(state: SimulationState, order: PendingOrder): void {
   if (!isPendingOrderEditable(state, order)) {
     throw new DomainError(
