@@ -5,6 +5,7 @@ import {
   cancelPendingOrder,
   formatMoney,
   isPendingOrderEditable,
+  isPendingQuantityChangeAffordable,
   placeOrder,
   updatePendingOrderQuantity,
   type SimulationState,
@@ -15,32 +16,88 @@ import type { ScreenProps } from './types'
 
 function PendingQuantityEditor({
   quantity,
+  storeCashCents,
+  unitCostCents,
   onSave,
 }: {
   quantity: number
+  storeCashCents: number
+  unitCostCents: number
   onSave: (nextQuantity: number) => void
 }) {
-  const [value, setValue] = useState<number | null>(quantity)
+  // Remount via key={quantity} clears this draft after a successful save.
+  const [typedDraft, setTypedDraft] = useState<number | null>(null)
+
+  const displayValue = typedDraft ?? quantity
+
+  const exceedsCash =
+    typedDraft != null &&
+    !isPendingQuantityChangeAffordable(storeCashCents, quantity, typedDraft, unitCostCents)
+
+  const canIncrease = isPendingQuantityChangeAffordable(
+    storeCashCents,
+    quantity,
+    quantity + 1,
+    unitCostCents,
+  )
+
+  function applyStep(next: number): void {
+    if (next < 1 || next === quantity) return
+    if (!isPendingQuantityChangeAffordable(storeCashCents, quantity, next, unitCostCents)) {
+      setTypedDraft(next)
+      return
+    }
+    setTypedDraft(null)
+    onSave(next)
+  }
+
+  function handleChange(next: number | null): void {
+    setTypedDraft(toInputNumberValue(next))
+  }
+
+  function handleBlur(): void {
+    if (typedDraft == null || typedDraft < 1 || typedDraft === quantity) {
+      setTypedDraft(null)
+      return
+    }
+    if (exceedsCash) {
+      setTypedDraft(null)
+      return
+    }
+    onSave(typedDraft)
+    setTypedDraft(null)
+  }
 
   return (
-    <Space size="small" wrap>
+    <Space size={4}>
+      <Button
+        size="small"
+        htmlType="button"
+        aria-label="Уменьшить количество поставки"
+        disabled={quantity <= 1}
+        onClick={() => applyStep(quantity - 1)}
+      >
+        −
+      </Button>
       <InputNumber
         min={1}
+        controls={false}
         size="small"
-        value={value}
-        onChange={(next) => setValue(toInputNumberValue(next))}
+        status={exceedsCash ? 'error' : undefined}
+        value={displayValue}
+        onChange={handleChange}
+        onBlur={handleBlur}
         aria-label="Количество поставки"
         {...groupedInputNumberProps}
       />
       <Button
         size="small"
-        disabled={value == null || value === quantity}
-        onClick={() => {
-          if (value == null) return
-          onSave(value)
-        }}
+        htmlType="button"
+        aria-label="Увеличить количество поставки"
+        disabled={!canIncrease}
+        onClick={() => applyStep(quantity + 1)}
       >
-        Сохранить количество
+        +
       </Button>
     </Space>
   )
@@ -92,12 +149,16 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
         state.catalog.find((entry) => entry.id === order.productId)?.name ?? order.productId
       const storeName =
         state.stores.find((entry) => entry.id === order.storeId)?.name ?? order.storeId
+      const storeCashCents =
+        state.stores.find((entry) => entry.id === order.storeId)?.cashCents ?? 0
       return {
         key: order.id,
         orderId: order.id,
         store: storeName,
         product: productName,
         quantity: order.quantity,
+        unitCostCents: order.unitCostCents,
+        storeCashCents,
         cost: formatMoney(order.totalCostCents),
         arriveOnDay: order.arriveOnDay,
         editable: isPendingOrderEditable(state, order),
@@ -290,8 +351,9 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
 
       <Card title="Ожидают поставки" size="small">
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          Пока не нажат «следующий день» после оформления, количество можно изменить или отменить
-          поставку с возвратом денег в кассу.
+          Пока не нажат «следующий день» после оформления, количество меняется сразу (без
+          достаточной кассы увеличить нельзя — поле подсветится). Отмена поставки возвращает деньги
+          в кассу.
         </Typography.Paragraph>
         <Table
           size="small"
@@ -309,6 +371,8 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
                   <PendingQuantityEditor
                     key={`${row.orderId}-${row.quantity}`}
                     quantity={row.quantity}
+                    storeCashCents={row.storeCashCents}
+                    unitCostCents={row.unitCostCents}
                     onSave={(nextQuantity) => handleSavePendingQuantity(row.orderId, nextQuantity)}
                   />
                 ) : (

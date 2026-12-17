@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { WithdrawOperation } from '@/domain'
 import { setQuantity } from '@/test/form'
@@ -137,12 +137,19 @@ describe('OperationsScreen pending orders', () => {
     await setQuantity(user, 10)
     await user.click(screen.getByRole('button', { name: 'Заказать товар' }))
 
-    const pendingTable = screen.getByRole('table', { name: 'Ожидающие заказы' })
-    const decrease = within(pendingTable).getByRole('button', { name: 'Decrease Value' })
-    for (let step = 0; step < 6; step += 1) {
-      await user.click(decrease)
+    for (let qty = 10; qty > 4; qty -= 1) {
+      const pendingTable = screen.getByRole('table', { name: 'Ожидающие заказы' })
+      await user.click(
+        within(pendingTable).getByRole('button', { name: 'Уменьшить количество поставки' }),
+      )
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('table', { name: 'Ожидающие заказы' })).getByLabelText(
+            'Количество поставки',
+          ),
+        ).toHaveValue(String(qty - 1)),
+      )
     }
-    await user.click(within(pendingTable).getByRole('button', { name: 'Сохранить количество' }))
 
     expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('96,80 ₽')
     const pendingAfterEdit = screen.getByRole('table', { name: 'Ожидающие заказы' })
@@ -155,5 +162,46 @@ describe('OperationsScreen pending orders', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('100,00 ₽')
+  })
+
+  it('highlights pending quantity red when increase exceeds cash and does not apply it', async () => {
+    const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
+
+    await user.click(screen.getByRole('tab', { name: 'Операции' }))
+    await setQuantity(user, 124)
+    await user.click(screen.getByRole('button', { name: 'Заказать товар' }))
+
+    let pendingTable = screen.getByRole('table', { name: 'Ожидающие заказы' })
+    expect(within(pendingTable).getByLabelText('Количество поставки')).toHaveValue('124')
+    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('0,80 ₽')
+
+    await user.click(
+      within(pendingTable).getByRole('button', { name: 'Увеличить количество поставки' }),
+    )
+    await waitFor(() => {
+      pendingTable = screen.getByRole('table', { name: 'Ожидающие заказы' })
+      expect(within(pendingTable).getByLabelText('Количество поставки')).toHaveValue('125')
+    })
+    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('0,00 ₽')
+    expect(
+      within(pendingTable).getByRole('button', { name: 'Увеличить количество поставки' }),
+    ).toBeDisabled()
+
+    const pendingQty = within(pendingTable).getByLabelText('Количество поставки')
+    await user.click(pendingQty)
+    await user.keyboard('{Control>}a{/Control}{Backspace}')
+    await user.type(pendingQty, '126')
+
+    expect(pendingQty.closest('.ant-input-number')).toHaveClass('ant-input-number-status-error')
+    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('0,00 ₽')
+
+    await user.tab()
+    await waitFor(() => {
+      const restored = within(
+        screen.getByRole('table', { name: 'Ожидающие заказы' }),
+      ).getByLabelText('Количество поставки')
+      expect(restored).toHaveValue('125')
+      expect(restored.closest('.ant-input-number')).not.toHaveClass('ant-input-number-status-error')
+    })
   })
 })
