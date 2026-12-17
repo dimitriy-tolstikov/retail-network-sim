@@ -1,19 +1,13 @@
 import { screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { SHOP_UPGRADE_COST_CENTS } from '@/domain'
-import { createTestSimulation } from '@/test/fixtures'
+import { createScreenProps, createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
 import { StagesScreen } from './StagesScreen'
 
 describe('StagesScreen', () => {
   it('renders three stage blocks with unlocks and requirements', () => {
-    renderUi(
-      <StagesScreen
-        state={createTestSimulation()}
-        runDomainAction={vi.fn()}
-        onNavigate={vi.fn()}
-      />,
-    )
+    renderUi(<StagesScreen {...createScreenProps({ state: createTestSimulation() })} />)
 
     expect(screen.getByRole('region', { name: 'Ларёк' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Магазин' })).toBeInTheDocument()
@@ -28,18 +22,11 @@ describe('StagesScreen', () => {
 
   it('enables upgrade on the next inactive stage when cash is enough', async () => {
     const rich = createTestSimulation({
-      stores: [
-        {
-          id: 'store-1',
-          name: 'Ларёк №1',
-          cashCents: SHOP_UPGRADE_COST_CENTS,
-          stock: [],
-        },
-      ],
+      companyCashCents: SHOP_UPGRADE_COST_CENTS,
     })
     const runDomainAction = vi.fn((fn) => fn(rich))
     const { user } = renderUi(
-      <StagesScreen state={rich} runDomainAction={runDomainAction} onNavigate={vi.fn()} />,
+      <StagesScreen {...createScreenProps({ state: rich, runDomainAction })} />,
     )
 
     const shop = screen.getByRole('region', { name: 'Магазин' })
@@ -53,11 +40,9 @@ describe('StagesScreen', () => {
   it('disables upgrade button when requirements are not met', () => {
     renderUi(
       <StagesScreen
-        state={createTestSimulation({
-          stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 100, stock: [] }],
+        {...createScreenProps({
+          state: createTestSimulation({ companyCashCents: 100 }),
         })}
-        runDomainAction={vi.fn()}
-        onNavigate={vi.fn()}
       />,
     )
 

@@ -1,15 +1,16 @@
 import { Alert, Card, Col, Row, Space, Statistic, Typography } from 'antd'
 import { useMemo } from 'react'
-import { computePeriodTotals, formatMoney, reconcileOwnerCash, reconcileStoreCash } from '@/domain'
+import {
+  computePeriodTotals,
+  formatMoney,
+  reconcileCompanyCash,
+  reconcileOwnerCash,
+} from '@/domain'
 import type { ScreenProps } from './types'
 
 export function TotalsScreen({ state }: ScreenProps) {
-  const store = state.stores[0]
   const totals = useMemo(() => computePeriodTotals(state), [state])
-  const storeReconcile = useMemo(
-    () => (store ? reconcileStoreCash(state, store.id) : null),
-    [state, store],
-  )
+  const companyReconcile = useMemo(() => reconcileCompanyCash(state), [state])
   const ownerReconcile = useMemo(() => reconcileOwnerCash(state), [state])
 
   return (
@@ -48,26 +49,18 @@ export function TotalsScreen({ state }: ScreenProps) {
         </Col>
       </Row>
 
-      <Card title="Сверка кассы магазина" size="small">
-        {storeReconcile ? (
-          <>
-            <Typography.Paragraph>
-              Ожидаемо: {formatMoney(storeReconcile.expectedCashCents)}, факт:{' '}
-              {formatMoney(storeReconcile.actualCashCents)}.
-            </Typography.Paragraph>
-            <Alert
-              type={storeReconcile.ok ? 'success' : 'error'}
-              showIcon
-              title={
-                storeReconcile.ok
-                  ? 'Сверка кассы магазина: ок'
-                  : 'Сверка кассы магазина: расхождение'
-              }
-            />
-          </>
-        ) : (
-          <Alert type="warning" showIcon title="Магазин не найден" />
-        )}
+      <Card title="Сверка счёта компании" size="small">
+        <Typography.Paragraph>
+          Ожидаемо: {formatMoney(companyReconcile.expectedCashCents)}, факт:{' '}
+          {formatMoney(companyReconcile.actualCashCents)}.
+        </Typography.Paragraph>
+        <Alert
+          type={companyReconcile.ok ? 'success' : 'error'}
+          showIcon
+          title={
+            companyReconcile.ok ? 'Сверка счёта компании: ок' : 'Сверка счёта компании: расхождение'
+          }
+        />
       </Card>
 
       <Card title="Сверка средств владельца" size="small">

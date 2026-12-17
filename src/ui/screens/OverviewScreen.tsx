@@ -1,10 +1,11 @@
 import { Alert, Card, Space } from 'antd'
 import { useMemo } from 'react'
 import { LOW_STOCK_THRESHOLD } from '@/ui/constants'
+import { ActiveStorePanel } from '@/ui/components/ActiveStorePanel'
 import { StageSchemeDiagram } from '@/ui/components/StageSchemeDiagram'
 import type { ScreenProps } from './types'
 
-export function OverviewScreen({ state }: ScreenProps) {
+export function OverviewScreen({ state, activeStoreId }: ScreenProps) {
   const stockAlerts = useMemo(() => {
     const alerts: string[] = []
     for (const store of state.stores) {
@@ -36,8 +37,10 @@ export function OverviewScreen({ state }: ScreenProps) {
         <Alert type="success" showIcon title="Критичных остатков нет" />
       )}
 
-      <Card title="Топология точки" size="small">
-        <StageSchemeDiagram state={state} />
+      <ActiveStorePanel state={state} storeId={activeStoreId} />
+
+      <Card title="Топология сети" size="small">
+        <StageSchemeDiagram state={state} activeStoreId={activeStoreId} />
       </Card>
     </Space>
   )

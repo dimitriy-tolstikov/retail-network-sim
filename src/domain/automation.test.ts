@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
-import { getStoreStockQuantity, runAutomation, setAutomationRule } from './automation'
+import {
+  getStoreStockQuantity,
+  removeAutomationRule,
+  runAutomation,
+  setAutomationRule,
+} from './automation'
 import type { AutomationRule, SimulationState } from './types'
 
 const milk = {
@@ -17,11 +22,11 @@ function baseState(overrides: Partial<SimulationState> = {}): SimulationState {
       baselineDemand: { [milk.id]: 5 },
       demandMultipliers: { [milk.id]: 1 },
     },
+    companyCashCents: 10_000_000,
     stores: [
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        cashCents: 10_000_000,
         stock: [{ productId: milk.id, quantity: 2 }],
       },
     ],
@@ -66,6 +71,43 @@ describe('setAutomationRule', () => {
   })
 })
 
+describe('removeAutomationRule', () => {
+  it('removes a rule by id and leaves others', () => {
+    const ruleA: AutomationRule = {
+      id: 'rule-a',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 10,
+      enabled: true,
+    }
+    const ruleB: AutomationRule = {
+      id: 'rule-b',
+      productId: milk.id,
+      minStock: 3,
+      orderQty: 20,
+      enabled: false,
+    }
+
+    const next = removeAutomationRule(baseState({ automationRules: [ruleA, ruleB] }), 'rule-a')
+
+    expect(next.automationRules).toEqual([ruleB])
+  })
+
+  it('is a no-op when the id is missing', () => {
+    const rule: AutomationRule = {
+      id: 'rule-a',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 10,
+      enabled: true,
+    }
+
+    const next = removeAutomationRule(baseState({ automationRules: [rule] }), 'missing')
+
+    expect(next.automationRules).toEqual([rule])
+  })
+})
+
 describe('getStoreStockQuantity', () => {
   it('returns stock quantity or 0 when missing', () => {
     const state = baseState()
@@ -91,7 +133,7 @@ describe('runAutomation', () => {
 
     // stock unchanged until delivery; cash charged; pending order queued
     expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(2)
-    expect(next.stores[0]?.cashCents).toBe(10_000_000 - 70_000)
+    expect(next.companyCashCents).toBe(10_000_000 - 70_000)
     expect(next.pendingOrders).toHaveLength(1)
     expect(next.pendingOrders[0]).toMatchObject({
       productId: milk.id,
@@ -112,6 +154,36 @@ describe('runAutomation', () => {
       ruleId: 'rule-1',
       storeId: 'store-1',
       relatedOperationId: order?.id,
+    })
+  })
+
+  it('onlyRuleIds limits which enabled rules run', () => {
+    const ruleA: AutomationRule = {
+      id: 'rule-a',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 10,
+      enabled: true,
+    }
+    const ruleB: AutomationRule = {
+      id: 'rule-b',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 20,
+      enabled: true,
+    }
+
+    const next = runAutomation(baseState({ automationRules: [ruleA, ruleB] }), {
+      at: '2026-01-02T12:00:00.000Z',
+      idFactory: () => 'id',
+      onlyRuleIds: ['rule-b'],
+    })
+
+    expect(next.pendingOrders).toHaveLength(1)
+    expect(next.pendingOrders[0]?.quantity).toBe(20)
+    expect(next.operations.filter((op) => op.type === 'automation')).toHaveLength(1)
+    expect(next.operations.find((op) => op.type === 'automation')).toMatchObject({
+      ruleId: 'rule-b',
     })
   })
 
@@ -138,7 +210,6 @@ describe('runAutomation', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            cashCents: 10_000_000,
             stock: [{ productId: milk.id, quantity: 5 }],
           },
         ],
@@ -162,11 +233,11 @@ describe('runAutomation', () => {
     const next = runAutomation(
       baseState({
         automationRules: [rule],
+        companyCashCents: 100,
         stores: [
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            cashCents: 100,
             stock: [{ productId: milk.id, quantity: 0 }],
           },
         ],
@@ -176,7 +247,7 @@ describe('runAutomation', () => {
 
     expect(next.operations).toHaveLength(0)
     expect(next.pendingOrders).toHaveLength(0)
-    expect(next.stores[0]?.cashCents).toBe(100)
+    expect(next.companyCashCents).toBe(100)
   })
 
   it('runs enabled rules for each store independently', () => {
@@ -195,13 +266,11 @@ describe('runAutomation', () => {
           {
             id: 'store-1',
             name: 'A',
-            cashCents: 10_000_000,
             stock: [{ productId: milk.id, quantity: 1 }],
           },
           {
             id: 'store-2',
             name: 'B',
-            cashCents: 10_000_000,
             stock: [{ productId: milk.id, quantity: 10 }],
           },
         ],

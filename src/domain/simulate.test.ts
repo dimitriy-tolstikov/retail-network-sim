@@ -3,6 +3,7 @@ import { createTestSimulation } from '@/test/fixtures'
 import { getStoreStockQuantity } from './automation'
 import { getDailyDemand } from './demand'
 import { DAILY_RENT_CENTS } from './economy'
+import { MAX_OPERATIONS } from './operationHistory'
 import { simulateDays } from './simulate'
 import type { AutomationRule, SimulationState } from './types'
 
@@ -20,11 +21,11 @@ function makeState(overrides: Partial<SimulationState> = {}): SimulationState {
       baselineDemand: { [milk.id]: 5 },
       demandMultipliers: { [milk.id]: 1 },
     },
+    companyCashCents: 10_000_000,
     stores: [
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        cashCents: 10_000_000,
         stock: [{ productId: milk.id, quantity: 20 }],
       },
     ],
@@ -44,7 +45,7 @@ describe('simulateDays', () => {
 
     // demand 5/day × 2 days = 10 sold; rent × 2
     expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(10)
-    expect(next.stores[0]?.cashCents).toBe(10_000_000 + 5 * 10_000 * 2 - DAILY_RENT_CENTS.stall * 2)
+    expect(next.companyCashCents).toBe(10_000_000 + 5 * 10_000 * 2 - DAILY_RENT_CENTS.stall * 2)
     expect(next.day).toBe(3)
     expect(next.operations.filter((op) => op.type === 'sale')).toHaveLength(2)
     expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(2)
@@ -61,7 +62,6 @@ describe('simulateDays', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            cashCents: 10_000_000,
             stock: [{ productId: milk.id, quantity: 3 }],
           },
         ],
@@ -98,7 +98,6 @@ describe('simulateDays', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            cashCents: 10_000_000,
             stock: [],
           },
         ],
@@ -128,7 +127,6 @@ describe('simulateDays', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            cashCents: 10_000_000,
             stock: [{ productId: milk.id, quantity: 6 }],
           },
         ],
@@ -154,5 +152,36 @@ describe('simulateDays', () => {
 
   it('rejects non-positive day counts', () => {
     expect(() => simulateDays(makeState(), { days: 0, idFactory: () => 'id' })).toThrow(/дней/i)
+  })
+
+  it('caps operations history after many simulated days', () => {
+    let n = 0
+    const filler = Array.from({ length: MAX_OPERATIONS - 20 }, (_, index) => ({
+      id: `filler-${index}`,
+      type: 'rent' as const,
+      storeId: 'store-1',
+      createdAt: `2026-01-01T00:00:${String(index % 60).padStart(2, '0')}.000Z`,
+      amountCents: 100,
+      description: 'fill',
+    }))
+
+    const start = makeState({
+      operations: filler,
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stock: [{ productId: milk.id, quantity: 500 }],
+        },
+      ],
+    })
+
+    const next = simulateDays(start, {
+      days: 60,
+      idFactory: () => `id-${++n}`,
+    })
+
+    expect(next.operations.length).toBeLessThanOrEqual(MAX_OPERATIONS)
+    expect(next.operations.some((op) => op.type === 'sale')).toBe(true)
   })
 })

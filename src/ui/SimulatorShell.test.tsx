@@ -9,7 +9,8 @@ import { SimulatorShell } from './SimulatorShell'
 const cheapMilkState = () =>
   createTestSimulation({
     catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
-    stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000, stock: [] }],
+    companyCashCents: 10_000,
+    stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
   })
 
 describe('SimulatorShell', () => {
@@ -21,7 +22,7 @@ describe('SimulatorShell', () => {
     const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
 
     expect(screen.getByRole('heading', { name: 'Симулятор розничной сети' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('100,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('100,00 ₽')
     expect(screen.getByLabelText('Средства владельца')).toHaveTextContent('0,00 ₽')
     expect(screen.getAllByText('Ларёк').length).toBeGreaterThan(0)
     expect(screen.getByLabelText('День симуляции')).toHaveTextContent('1')
@@ -76,7 +77,8 @@ describe('SimulatorShell', () => {
       <SimulatorShell
         initialState={createTestSimulation({
           catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
-          stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000_000, stock: [] }],
+          companyCashCents: 10_000_000,
+          stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
         })}
       />,
     )
@@ -96,7 +98,7 @@ describe('SimulatorShell', () => {
     await setQuantity(user, 10)
     await user.click(screen.getByRole('button', { name: 'Заказать товар' }))
 
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('92,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('92,00 ₽')
 
     const pendingTable = screen.getByRole('table', { name: 'Ожидающие заказы' })
     expect(within(pendingTable).getByText('Молоко')).toBeInTheDocument()
@@ -118,7 +120,7 @@ describe('SimulatorShell', () => {
 
     await user.click(screen.getByRole('button', { name: 'Вывести средства' }))
 
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('80,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('80,00 ₽')
     expect(screen.getByLabelText('Средства владельца')).toHaveTextContent('20,00 ₽')
     expect(
       within(screen.getByRole('table', { name: 'Операции' })).getByText('Вывод'),

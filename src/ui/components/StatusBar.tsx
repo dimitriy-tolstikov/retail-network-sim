@@ -43,9 +43,6 @@ function StageTransitionIndicator({ state }: { state: SimulationState }) {
 }
 
 export function StatusBar({ state }: StatusBarProps) {
-  const store = state.stores[0]
-  const storeCash = store?.cashCents ?? 0
-
   return (
     <div
       aria-label="Ключевые показатели"
@@ -74,8 +71,8 @@ export function StatusBar({ state }: StatusBarProps) {
           {getWeekdayLabel(state.day)}
         </span>
       </Metric>
-      <Metric label="Касса">
-        <span aria-label="Касса магазина">{formatMoney(storeCash)}</span>
+      <Metric label="Компания">
+        <span aria-label="Деньги компании">{formatMoney(state.companyCashCents)}</span>
       </Metric>
       <Metric label="Владелец">
         <span aria-label="Средства владельца">{formatMoney(state.ownerCashCents)}</span>

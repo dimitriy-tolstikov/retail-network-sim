@@ -12,19 +12,21 @@ describe('useSimulationState', () => {
 
   it('loads initial state when storage is empty', () => {
     const initial = createTestSimulation({
-      stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000, stock: [] }],
+      companyCashCents: 10_000,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
     })
     const { result } = renderHook(() => useSimulationState(initial))
 
     expect(result.current.state.stage).toBe('stall')
-    expect(result.current.state.stores[0]?.cashCents).toBe(10_000)
+    expect(result.current.state.companyCashCents).toBe(10_000)
     expect(result.current.error).toBeNull()
   })
 
   it('saves state after a successful domain action', async () => {
     const initial = createTestSimulation({
       catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
-      stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000, stock: [] }],
+      companyCashCents: 10_000,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
     })
     const { result } = renderHook(() => useSimulationState(initial))
 
@@ -50,7 +52,8 @@ describe('useSimulationState', () => {
   it('resetState clears storage and restores initial state', async () => {
     const initial = createTestSimulation({
       catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
-      stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000, stock: [] }],
+      companyCashCents: 10_000,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
     })
     const { result } = renderHook(() => useSimulationState(initial))
 
@@ -76,7 +79,7 @@ describe('useSimulationState', () => {
     })
 
     expect(result.current.state.operations).toHaveLength(0)
-    expect(result.current.state.stores[0]?.cashCents).toBe(10_000)
+    expect(result.current.state.companyCashCents).toBe(10_000)
     expect(loadState()).toBeNull()
     clearState()
   })

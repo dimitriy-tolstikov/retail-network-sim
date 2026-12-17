@@ -22,8 +22,6 @@ export interface StoreStock {
 export interface StoreState {
   id: StoreId
   name: string
-  /** Cash in the store register, cents */
-  cashCents: MoneyCents
   stock: StoreStock[]
 }
 
@@ -60,6 +58,8 @@ export interface SimulationState {
   stage: BusinessStage
   /** Simulation day counter; starts at 1 */
   day: number
+  /** Shared company funds (store registers), cents */
+  companyCashCents: MoneyCents
   stores: StoreState[]
   catalog: Product[]
   /** Money withdrawn by the owner, cents */

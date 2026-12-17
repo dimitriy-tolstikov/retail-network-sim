@@ -16,12 +16,12 @@ import type { ScreenProps } from './types'
 
 function PendingQuantityEditor({
   quantity,
-  storeCashCents,
+  companyBalanceCents,
   unitCostCents,
   onSave,
 }: {
   quantity: number
-  storeCashCents: number
+  companyBalanceCents: number
   unitCostCents: number
   onSave: (nextQuantity: number) => void
 }) {
@@ -32,10 +32,10 @@ function PendingQuantityEditor({
 
   const exceedsCash =
     typedDraft != null &&
-    !isPendingQuantityChangeAffordable(storeCashCents, quantity, typedDraft, unitCostCents)
+    !isPendingQuantityChangeAffordable(companyBalanceCents, quantity, typedDraft, unitCostCents)
 
   const canIncrease = isPendingQuantityChangeAffordable(
-    storeCashCents,
+    companyBalanceCents,
     quantity,
     quantity + 1,
     unitCostCents,
@@ -43,7 +43,7 @@ function PendingQuantityEditor({
 
   function applyStep(next: number): void {
     if (next < 1 || next === quantity) return
-    if (!isPendingQuantityChangeAffordable(storeCashCents, quantity, next, unitCostCents)) {
+    if (!isPendingQuantityChangeAffordable(companyBalanceCents, quantity, next, unitCostCents)) {
       setTypedDraft(next)
       return
     }
@@ -103,12 +103,16 @@ function PendingQuantityEditor({
   )
 }
 
-export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
-  const defaultStoreId = state.stores[0]?.id ?? ''
+export function OperationsScreen({
+  state,
+  runDomainAction,
+  activeStoreId,
+  setActiveStoreId,
+}: ScreenProps) {
   const defaultProductId = state.catalog[0]?.id ?? ''
   const defaultArriveOnDay = state.day + 1
 
-  const [storeId, setStoreId] = useState(defaultStoreId)
+  const storeId = activeStoreId
   const [productId, setProductId] = useState(defaultProductId)
   const [quantity, setQuantity] = useState<number | null>(40)
   const [arriveOnDay, setArriveOnDay] = useState<number | null>(defaultArriveOnDay)
@@ -118,16 +122,16 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
   const resolvedArriveOnDay =
     arriveOnDay != null && arriveOnDay > state.day ? arriveOnDay : state.day + 1
 
-  const activeStoreId = state.stores.some((store) => store.id === storeId)
+  const resolvedStoreId = state.stores.some((store) => store.id === storeId)
     ? storeId
-    : defaultStoreId
+    : (state.stores[0]?.id ?? '')
   const activeProductId = state.catalog.some((product) => product.id === productId)
     ? productId
     : defaultProductId
 
-  const store = state.stores.find((item) => item.id === activeStoreId)
+  const store = state.stores.find((item) => item.id === resolvedStoreId)
   const product = state.catalog.find((item) => item.id === activeProductId)
-  const showStoreSelect = state.stage === 'network' || state.stores.length > 1
+  const showStoreSelect = state.stores.length > 1
 
   const stockRows = useMemo(() => {
     if (!store) return []
@@ -149,8 +153,7 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
         state.catalog.find((entry) => entry.id === order.productId)?.name ?? order.productId
       const storeName =
         state.stores.find((entry) => entry.id === order.storeId)?.name ?? order.storeId
-      const storeCashCents =
-        state.stores.find((entry) => entry.id === order.storeId)?.cashCents ?? 0
+      const companyBalanceCents = state.companyCashCents
       return {
         key: order.id,
         orderId: order.id,
@@ -158,7 +161,7 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
         product: productName,
         quantity: order.quantity,
         unitCostCents: order.unitCostCents,
-        storeCashCents,
+        companyBalanceCents,
         cost: formatMoney(order.totalCostCents),
         arriveOnDay: order.arriveOnDay,
         editable: isPendingOrderEditable(state, order),
@@ -276,11 +279,11 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-      <Card title="Заказы и касса" size="small">
+      <Card title="Заказы (общий счёт компании)" size="small">
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          Заказ списывает деньги сразу; товар прибывает в выбранный симулированный день (по
-          умолчанию — завтра). Повторный заказ того же товара в тот же магазин увеличивает уже
-          ожидающую поставку. Продажи выполняются только через симуляцию дней по спросу.
+          Заказ списывает деньги с общего счёта сразу; товар прибывает в выбранный симулированный
+          день (по умолчанию — завтра). Повторный заказ того же товара в тот же магазин увеличивает
+          уже ожидающую поставку. Продажи выполняются только через симуляцию дней по спросу.
         </Typography.Paragraph>
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <Space wrap>
@@ -289,8 +292,8 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
                 <Typography.Text>Магазин</Typography.Text>
                 <Select
                   aria-label="Магазин"
-                  value={activeStoreId}
-                  onChange={setStoreId}
+                  value={resolvedStoreId}
+                  onChange={setActiveStoreId}
                   style={{ minWidth: 160 }}
                   options={state.stores.map((item) => ({
                     value: item.id,
@@ -352,8 +355,8 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
       <Card title="Ожидают поставки" size="small">
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
           Пока не нажат «следующий день» после оформления, количество меняется сразу (без
-          достаточной кассы увеличить нельзя — поле подсветится). Отмена поставки возвращает деньги
-          в кассу.
+          достаточного баланса компании увеличить нельзя — поле подсветится). Отмена поставки
+          возвращает деньги на счёт компании.
         </Typography.Paragraph>
         <Table
           size="small"
@@ -371,7 +374,7 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
                   <PendingQuantityEditor
                     key={`${row.orderId}-${row.quantity}`}
                     quantity={row.quantity}
-                    storeCashCents={row.storeCashCents}
+                    companyBalanceCents={row.companyBalanceCents}
                     unitCostCents={row.unitCostCents}
                     onSave={(nextQuantity) => handleSavePendingQuantity(row.orderId, nextQuantity)}
                   />
@@ -400,7 +403,7 @@ export function OperationsScreen({ state, runDomainAction }: ScreenProps) {
         />
       </Card>
 
-      <Card title="Остатки" size="small">
+      <Card title={`Остатки — ${store.name}`} size="small">
         <Table
           size="small"
           pagination={false}

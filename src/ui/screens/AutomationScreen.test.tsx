@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
+import { formatOperationDateTime } from '@/ui/formatDateTime'
 import { SimulatorShell } from '@/ui/SimulatorShell'
 
 describe('AutomationScreen', () => {
@@ -18,7 +19,6 @@ describe('AutomationScreen', () => {
             {
               id: 'store-1',
               name: 'Ларёк №1',
-              cashCents: 10_000,
               stock: [{ productId: 'prod-milk', quantity: 3 }],
             },
           ],
@@ -37,11 +37,57 @@ describe('AutomationScreen', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Автоматика' }))
 
+    expect(screen.getByLabelText('Список правил автозаказа')).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Молоко/ })).toBeInTheDocument()
     expect(screen.getByLabelText('Товар для автозаказа')).toBeInTheDocument()
     expect(screen.getByLabelText('Порог остатка, шт.')).toBeInTheDocument()
     expect(screen.getByLabelText('Размер заказа, шт.')).toBeInTheDocument()
     expect(screen.getByText(/Сейчас на складах «Молоко»/)).toBeInTheDocument()
     expect(screen.getByText(/ниже порога/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Проверить сейчас' })).toBeInTheDocument()
+  })
+
+  it('formats automation trigger timestamps instead of raw ISO', async () => {
+    const { user } = renderUi(
+      <SimulatorShell
+        initialState={createTestSimulation({
+          catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
+          stores: [
+            {
+              id: 'store-1',
+              name: 'Ларёк №1',
+              stock: [{ productId: 'prod-milk', quantity: 0 }],
+            },
+          ],
+          automationRules: [
+            {
+              id: 'rule-1',
+              productId: 'prod-milk',
+              minStock: 5,
+              orderQty: 10,
+              enabled: true,
+            },
+          ],
+          operations: [
+            {
+              id: 'op-auto-1',
+              type: 'automation',
+              storeId: 'store-1',
+              createdAt: '2027-01-15T21:30:00.350Z',
+              ruleId: 'rule-1',
+              description: 'Автозаказ',
+              relatedOperationId: 'op-order-1',
+            },
+          ],
+        })}
+      />,
+    )
+
+    await user.click(screen.getByRole('tab', { name: 'Автоматика' }))
+
+    const iso = '2027-01-15T21:30:00.350Z'
+    const journal = screen.getByLabelText('Журнал срабатываний автоматизации')
+    expect(journal).toHaveTextContent(formatOperationDateTime(iso))
+    expect(journal).not.toHaveTextContent(iso)
   })
 })

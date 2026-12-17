@@ -1,3 +1,4 @@
+import { adjustCompanyCash, companyCashCents } from './companyCash'
 import { DEFAULT_BASELINE_DEMAND } from './demand'
 import {
   CASH_REGISTER_COST_CENTS,
@@ -13,9 +14,6 @@ import {
   type StoreState,
   type UpgradeOperation,
 } from './types'
-
-/** Starting cash for the second store when upgrading to network. */
-export const NETWORK_SECOND_STORE_CASH_CENTS = 5_000_000 // 50 000 ₽
 
 export const SHOP_EXTRA_PRODUCTS: Product[] = [
   { id: 'prod-butter', name: 'Масло', costCents: 15_000, priceCents: 22_000 },
@@ -81,7 +79,7 @@ export function getStageRequirements(stage: BusinessStage): StageRequirement[] {
     return [
       {
         id: 'cash',
-        label: `В кассе первого магазина ≥ ${SHOP_UPGRADE_COST_CENTS / 100} ₽ на открытие магазина`,
+        label: `На счёте компании ≥ ${SHOP_UPGRADE_COST_CENTS / 100} ₽ на открытие магазина`,
       },
     ]
   }
@@ -90,7 +88,7 @@ export function getStageRequirements(stage: BusinessStage): StageRequirement[] {
     return [
       {
         id: 'cash',
-        label: `В кассе первого магазина ≥ ${NETWORK_UPGRADE_COST_CENTS / 100} ₽ на открытие сети`,
+        label: `На счёте компании ≥ ${NETWORK_UPGRADE_COST_CENTS / 100} ₽ на открытие сети`,
       },
     ]
   }
@@ -99,7 +97,7 @@ export function getStageRequirements(stage: BusinessStage): StageRequirement[] {
 }
 
 export function primaryStoreCashCents(state: SimulationState): number {
-  return state.stores[0]?.cashCents ?? 0
+  return companyCashCents(state)
 }
 
 export function evaluateStageProgress(state: SimulationState): StageProgress {
@@ -148,25 +146,26 @@ export function upgradeStage(
   }
 
   const cost = progress.upgradeCostCents
-  if (primary.cashCents < cost) {
-    throw new DomainError('INSUFFICIENT_CASH', 'Недостаточно средств для оплаты перехода')
-  }
+  let next = adjustCompanyCash(
+    state,
+    -cost,
+    'Недостаточно средств компании для оплаты перехода на следующий этап',
+  )
 
-  const paidPrimary: StoreState = {
+  const renamedPrimary: StoreState = {
     ...primary,
-    cashCents: primary.cashCents - cost,
     name: state.stage === 'stall' ? 'Магазин №1' : primary.name,
   }
 
-  let next: SimulationState = {
-    ...state,
-    stores: state.stores.map((store, index) => (index === 0 ? paidPrimary : store)),
+  next = {
+    ...next,
+    stores: next.stores.map((store, index) => (index === 0 ? renamedPrimary : store)),
   }
 
   const upgradeOp: UpgradeOperation = {
     id: options.operationId,
     type: 'upgrade',
-    storeId: paidPrimary.id,
+    storeId: renamedPrimary.id,
     createdAt: options.at,
     amountCents: cost,
     fromStage: state.stage,
@@ -207,17 +206,11 @@ export function buyCashRegister(
     throw new DomainError('STORE_NOT_FOUND', `Магазин ${storeId} не найден`)
   }
 
-  if (store.cashCents < CASH_REGISTER_COST_CENTS) {
-    throw new DomainError(
-      'INSUFFICIENT_CASH',
-      `Недостаточно средств для покупки кассы (${CASH_REGISTER_COST_CENTS / 100} ₽)`,
-    )
-  }
-
-  const nextStore: StoreState = {
-    ...store,
-    cashCents: store.cashCents - CASH_REGISTER_COST_CENTS,
-  }
+  const paid = adjustCompanyCash(
+    state,
+    -CASH_REGISTER_COST_CENTS,
+    `Недостаточно средств компании для покупки кассы (${CASH_REGISTER_COST_CENTS / 100} ₽)`,
+  )
 
   const operation: RegisterOperation = {
     id: options.operationId,
@@ -229,10 +222,9 @@ export function buyCashRegister(
   }
 
   return {
-    ...state,
-    cashRegisters: state.cashRegisters + 1,
-    stores: state.stores.map((item) => (item.id === store.id ? nextStore : item)),
-    operations: [...state.operations, operation],
+    ...paid,
+    cashRegisters: paid.cashRegisters + 1,
+    operations: [...paid.operations, operation],
   }
 }
 
@@ -269,7 +261,6 @@ function ensureNetworkStores(state: SimulationState): SimulationState {
   const secondStore: StoreState = {
     id: 'store-2',
     name: 'Магазин №2',
-    cashCents: NETWORK_SECOND_STORE_CASH_CENTS,
     stock: [],
   }
 

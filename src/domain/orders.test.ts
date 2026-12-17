@@ -26,6 +26,7 @@ const bread = {
 function makeState() {
   return createTestSimulation({
     day: 3,
+    companyCashCents: 500_000,
     catalog: [milk, bread],
     adaptation: {
       baselineDemand: { [milk.id]: 5, [bread.id]: 3 },
@@ -35,7 +36,6 @@ function makeState() {
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        cashCents: 500_000,
         stock: [],
       },
     ],
@@ -53,7 +53,7 @@ describe('placeOrder', () => {
       orderId: 'pending-1',
     })
 
-    expect(next.stores[0]?.cashCents).toBe(500_000 - 70_000)
+    expect(next.companyCashCents).toBe(500_000 - 70_000)
     expect(next.stores[0]?.stock).toEqual([])
     expect(next.pendingOrders).toEqual([
       {
@@ -75,10 +75,11 @@ describe('placeOrder', () => {
     })
   })
 
-  it('rejects order when store cash is insufficient', () => {
+  it('rejects order when company cash is insufficient', () => {
     const state = createTestSimulation({
       catalog: [milk],
-      stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 1_000, stock: [] }],
+      companyCashCents: 1_000,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
     })
 
     expect(() =>
@@ -151,7 +152,7 @@ describe('placeOrder', () => {
       totalCostCents: 105_000,
       arriveOnDay: 4,
     })
-    expect(next.stores[0]?.cashCents).toBe(500_000 - 105_000)
+    expect(next.companyCashCents).toBe(500_000 - 105_000)
     expect(next.operations).toHaveLength(2)
     expect(next.operations[1]).toMatchObject({
       type: 'order',
@@ -213,7 +214,7 @@ describe('updatePendingOrderQuantity', () => {
     })
 
     expect(next.pendingOrders[0]).toMatchObject({ quantity: 12, totalCostCents: 84_000 })
-    expect(next.stores[0]?.cashCents).toBe(500_000 - 84_000)
+    expect(next.companyCashCents).toBe(500_000 - 84_000)
     expect(next.operations[1]).toMatchObject({ type: 'order', quantity: 2 })
   })
 
@@ -235,7 +236,7 @@ describe('updatePendingOrderQuantity', () => {
     })
 
     expect(next.pendingOrders[0]).toMatchObject({ quantity: 4, totalCostCents: 28_000 })
-    expect(next.stores[0]?.cashCents).toBe(500_000 - 28_000)
+    expect(next.companyCashCents).toBe(500_000 - 28_000)
     expect(next.operations.filter((op) => op.type === 'order')).toHaveLength(1)
     expect(next.operations[0]).toMatchObject({ quantity: 4, totalCostCents: 28_000 })
   })
@@ -278,7 +279,7 @@ describe('cancelPendingOrder', () => {
     const next = cancelPendingOrder(ordered, { pendingOrderId: 'pending-1' })
 
     expect(next.pendingOrders).toEqual([])
-    expect(next.stores[0]?.cashCents).toBe(500_000)
+    expect(next.companyCashCents).toBe(500_000)
     expect(next.operations.filter((op) => op.type === 'order')).toHaveLength(0)
   })
 
@@ -316,7 +317,8 @@ describe('deliverPendingOrders', () => {
           arriveOnDay: 4,
         },
       ],
-      stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 30_000, stock: [] }],
+      companyCashCents: 30_000,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
     })
 
     let n = 0
@@ -325,7 +327,7 @@ describe('deliverPendingOrders', () => {
       idFactory: () => `id-${++n}`,
     })
 
-    expect(next.stores[0]?.cashCents).toBe(30_000)
+    expect(next.companyCashCents).toBe(30_000)
     expect(next.stores[0]?.stock).toEqual([{ productId: milk.id, quantity: 10 }])
     expect(next.pendingOrders).toEqual([])
     expect(next.operations[0]).toMatchObject({
@@ -351,7 +353,8 @@ describe('deliverPendingOrders', () => {
           arriveOnDay: 4,
         },
       ],
-      stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 30_000, stock: [] }],
+      companyCashCents: 30_000,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
     })
 
     const next = deliverPendingOrders(state, {

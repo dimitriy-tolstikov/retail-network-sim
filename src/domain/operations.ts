@@ -1,3 +1,4 @@
+import { adjustCompanyCash } from './companyCash'
 import {
   DomainError,
   type Product,
@@ -86,11 +87,7 @@ export function applySale(state: SimulationState, input: SaleInput): SimulationS
   }
 
   const totalRevenueCents = product.priceCents * input.quantity
-  const nextStore = setStockQuantity(
-    { ...store, cashCents: store.cashCents + totalRevenueCents },
-    product.id,
-    available - input.quantity,
-  )
+  const nextStore = setStockQuantity(store, product.id, available - input.quantity)
 
   const operation: SaleOperation = {
     id: input.operationId,
@@ -103,9 +100,12 @@ export function applySale(state: SimulationState, input: SaleInput): SimulationS
     totalRevenueCents,
   }
 
+  const withStock = withUpdatedStore(state, nextStore)
+  const withRevenue = adjustCompanyCash(withStock, totalRevenueCents)
+
   return {
-    ...withUpdatedStore(state, nextStore),
-    operations: [...state.operations, operation],
+    ...withRevenue,
+    operations: [...withRevenue.operations, operation],
   }
 }
 
@@ -114,17 +114,11 @@ export function applyWithdraw(state: SimulationState, input: WithdrawInput): Sim
 
   const store = findStore(state, input.storeId)
 
-  if (store.cashCents < input.amountCents) {
-    throw new DomainError(
-      'INSUFFICIENT_CASH',
-      `Недостаточно средств в кассе для вывода ${input.amountCents} коп.`,
-    )
-  }
-
-  const nextStore: StoreState = {
-    ...store,
-    cashCents: store.cashCents - input.amountCents,
-  }
+  const afterDebit = adjustCompanyCash(
+    state,
+    -input.amountCents,
+    `Недостаточно средств компании для вывода ${input.amountCents} коп.`,
+  )
 
   const operation: WithdrawOperation = {
     id: input.operationId,
@@ -135,8 +129,8 @@ export function applyWithdraw(state: SimulationState, input: WithdrawInput): Sim
   }
 
   return {
-    ...withUpdatedStore(state, nextStore),
-    ownerCashCents: state.ownerCashCents + input.amountCents,
-    operations: [...state.operations, operation],
+    ...afterDebit,
+    ownerCashCents: afterDebit.ownerCashCents + input.amountCents,
+    operations: [...afterDebit.operations, operation],
   }
 }

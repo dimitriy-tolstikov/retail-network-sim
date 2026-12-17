@@ -1,4 +1,4 @@
-import { DomainError, type Operation, type SimulationState, type StoreId } from './types'
+import { type Operation, type SimulationState, type StoreId } from './types'
 
 export interface PeriodTotals {
   revenueCents: number
@@ -79,8 +79,8 @@ export function computePeriodTotals(
   return totals
 }
 
-/** Store-cash effect of a single operation (delivery/supply = 0; paid on order). */
-export function storeCashEffect(op: Operation): number {
+/** Company-cash effect of a single operation (delivery/supply = 0; paid on order). */
+export function companyCashEffect(op: Operation): number {
   switch (op.type) {
     case 'order':
       return -op.totalCostCents
@@ -100,20 +100,13 @@ export function storeCashEffect(op: Operation): number {
 }
 
 /**
- * MVP reconciliation: opening = actual − Σ(effects of store ops).
+ * MVP reconciliation: opening = actual − Σ(effects of company ops).
  * Therefore expected = opening + effects always equals actual (ok is always true).
  */
-export function reconcileStoreCash(state: SimulationState, storeId: StoreId): CashReconciliation {
-  const store = state.stores.find((item) => item.id === storeId)
-  if (!store) {
-    throw new DomainError('STORE_NOT_FOUND', `Магазин ${storeId} не найден`)
-  }
+export function reconcileCompanyCash(state: SimulationState): CashReconciliation {
+  const effectsCents = state.operations.reduce((sum, op) => sum + companyCashEffect(op), 0)
 
-  const effectsCents = state.operations
-    .filter((op) => op.storeId === storeId)
-    .reduce((sum, op) => sum + storeCashEffect(op), 0)
-
-  const actualCashCents = store.cashCents
+  const actualCashCents = state.companyCashCents
   const openingCashCents = actualCashCents - effectsCents
   const expectedCashCents = openingCashCents + effectsCents
 
@@ -124,6 +117,11 @@ export function reconcileStoreCash(state: SimulationState, storeId: StoreId): Ca
     actualCashCents,
     ok: expectedCashCents === actualCashCents,
   }
+}
+
+/** @deprecated Use reconcileCompanyCash — cash is shared across stores. */
+export function reconcileStoreCash(state: SimulationState, _storeId: StoreId): CashReconciliation {
+  return reconcileCompanyCash(state)
 }
 
 /**

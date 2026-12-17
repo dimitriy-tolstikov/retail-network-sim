@@ -38,11 +38,11 @@ describe('getRequirementsToReach', () => {
 })
 
 describe('evaluateStageProgress', () => {
-  it('allows stall→shop only when primary store can pay upgrade cost', () => {
+  it('allows stall→shop only when company can pay upgrade cost', () => {
     const poor = evaluateStageProgress(
       createTestSimulation({
         stage: 'stall',
-        stores: [{ id: 'store-1', name: 'A', cashCents: SHOP_UPGRADE_COST_CENTS - 1, stock: [] }],
+        companyCashCents: SHOP_UPGRADE_COST_CENTS - 1,
       }),
     )
     expect(poor.canUpgrade).toBe(false)
@@ -51,7 +51,7 @@ describe('evaluateStageProgress', () => {
     const ready = evaluateStageProgress(
       createTestSimulation({
         stage: 'stall',
-        stores: [{ id: 'store-1', name: 'A', cashCents: SHOP_UPGRADE_COST_CENTS, stock: [] }],
+        companyCashCents: SHOP_UPGRADE_COST_CENTS,
       }),
     )
     expect(ready.canUpgrade).toBe(true)
@@ -62,7 +62,7 @@ describe('evaluateStageProgress', () => {
     const early = evaluateStageProgress(
       createTestSimulation({
         stage: 'shop',
-        stores: [{ id: 'store-1', name: 'A', cashCents: 1_000_000, stock: [] }],
+        companyCashCents: 1_000_000,
       }),
     )
     expect(early.canUpgrade).toBe(false)
@@ -70,7 +70,7 @@ describe('evaluateStageProgress', () => {
     const ready = evaluateStageProgress(
       createTestSimulation({
         stage: 'shop',
-        stores: [{ id: 'store-1', name: 'A', cashCents: NETWORK_UPGRADE_COST_CENTS, stock: [] }],
+        companyCashCents: NETWORK_UPGRADE_COST_CENTS,
       }),
     )
     expect(ready.canUpgrade).toBe(true)
@@ -90,7 +90,7 @@ describe('upgradeStage', () => {
   it('throws when requirements are not met', () => {
     const state = createTestSimulation({
       stage: 'stall',
-      stores: [{ id: 'store-1', name: 'A', cashCents: 100, stock: [] }],
+      companyCashCents: 100,
     })
     expect(() => upgradeStage(state, opts)).toThrow(DomainError)
     try {
@@ -111,12 +111,12 @@ describe('upgradeStage', () => {
     const start = createInitialState()
     const ready = {
       ...start,
-      stores: [{ ...start.stores[0]!, cashCents: SHOP_UPGRADE_COST_CENTS + 50_000 }],
+      companyCashCents: SHOP_UPGRADE_COST_CENTS + 50_000,
     }
     const next = upgradeStage(ready, opts)
 
     expect(next.stage).toBe('shop')
-    expect(next.stores[0]?.cashCents).toBe(50_000)
+    expect(next.companyCashCents).toBe(50_000)
     expect(next.stores[0]?.name).toBe('Магазин №1')
     expect(next.catalog).toHaveLength(10)
     expect(next.operations.some((op) => op.type === 'upgrade')).toBe(true)
@@ -131,14 +131,14 @@ describe('upgradeStage', () => {
     const shop = upgradeStage(
       {
         ...stall,
-        stores: [{ ...stall.stores[0]!, cashCents: SHOP_UPGRADE_COST_CENTS }],
+        companyCashCents: SHOP_UPGRADE_COST_CENTS,
       },
       opts,
     )
     const network = upgradeStage(
       {
         ...shop,
-        stores: [{ ...shop.stores[0]!, cashCents: NETWORK_UPGRADE_COST_CENTS }],
+        companyCashCents: NETWORK_UPGRADE_COST_CENTS,
       },
       { ...opts, operationId: 'op-upgrade-2' },
     )
@@ -149,7 +149,7 @@ describe('upgradeStage', () => {
       NETWORK_EXTRA_PRODUCTS.map((p) => p.id),
     )
     expect(network.stores.length).toBeGreaterThanOrEqual(2)
-    expect(network.stores[1]?.cashCents).toBeGreaterThan(0)
+    expect(network.stores[1]?.name).toBe('Магазин №2')
   })
 
   it('does not add a second store when network already has ≥2', () => {
@@ -157,16 +157,14 @@ describe('upgradeStage', () => {
     const shop = upgradeStage(
       {
         ...stall,
-        stores: [{ ...stall.stores[0]!, cashCents: SHOP_UPGRADE_COST_CENTS }],
+        companyCashCents: SHOP_UPGRADE_COST_CENTS,
       },
       opts,
     )
     const withTwo = {
       ...shop,
-      stores: [
-        { ...shop.stores[0]!, cashCents: NETWORK_UPGRADE_COST_CENTS },
-        { id: 'store-2', name: 'Уже есть', cashCents: 1_000, stock: [] },
-      ],
+      companyCashCents: NETWORK_UPGRADE_COST_CENTS,
+      stores: [shop.stores[0]!, { id: 'store-2', name: 'Уже есть', stock: [] }],
     }
     const network = upgradeStage(withTwo, { ...opts, operationId: 'op-upgrade-2' })
     expect(network.stores).toHaveLength(2)
@@ -178,14 +176,7 @@ describe('buyCashRegister', () => {
   it('deducts cost and increments cashRegisters', () => {
     const state = createTestSimulation({
       cashRegisters: 1,
-      stores: [
-        {
-          id: 'store-1',
-          name: 'A',
-          cashCents: CASH_REGISTER_COST_CENTS + 1_000,
-          stock: [],
-        },
-      ],
+      companyCashCents: CASH_REGISTER_COST_CENTS + 1_000,
     })
 
     const next = buyCashRegister(state, {
@@ -194,7 +185,7 @@ describe('buyCashRegister', () => {
     })
 
     expect(next.cashRegisters).toBe(2)
-    expect(next.stores[0]?.cashCents).toBe(1_000)
+    expect(next.companyCashCents).toBe(1_000)
     expect(next.operations[0]).toMatchObject({
       type: 'register',
       amountCents: CASH_REGISTER_COST_CENTS,
@@ -203,7 +194,7 @@ describe('buyCashRegister', () => {
 
   it('rejects when cash is insufficient', () => {
     const state = createTestSimulation({
-      stores: [{ id: 'store-1', name: 'A', cashCents: 100, stock: [] }],
+      companyCashCents: 100,
     })
     expect(() =>
       buyCashRegister(state, { at: '2026-01-01T00:00:00.000Z', operationId: 'op-reg' }),

@@ -3,21 +3,25 @@ import { formatMoney, type SimulationState } from '@/domain'
 
 export interface StageSchemeDiagramProps {
   state: SimulationState
+  activeStoreId?: string
 }
 
-export function StageSchemeDiagram({ state }: StageSchemeDiagramProps) {
+export function StageSchemeDiagram({ state, activeStoreId }: StageSchemeDiagramProps) {
   const productNames = state.catalog.map((product) => product.name)
   const pendingCount = state.pendingOrders.length
 
   if (state.stage === 'network') {
     return (
       <div aria-label="Схема сети" className="scheme-root" style={diagramStyle}>
-        <div style={metaStyle}>STAGE · network · {state.stores.length} точек</div>
+        <div style={metaStyle}>
+          STAGE · network · {state.stores.length} точек · компания{' '}
+          {formatMoney(state.companyCashCents)}
+        </div>
         <div className="scheme-layout-wide" data-scheme-layout="wide">
-          <NetworkWide state={state} />
+          <NetworkWide state={state} activeStoreId={activeStoreId} />
         </div>
         <div className="scheme-layout-narrow" data-scheme-layout="narrow">
-          <NetworkNarrow state={state} />
+          <NetworkNarrow state={state} activeStoreId={activeStoreId} />
         </div>
       </div>
     )
@@ -44,6 +48,7 @@ export function StageSchemeDiagram({ state }: StageSchemeDiagramProps) {
           registers={registers}
           productNames={productNames}
           pendingCount={pendingCount}
+          companyCashCents={state.companyCashCents}
           ownerCashCents={state.ownerCashCents}
         />
       </div>
@@ -52,6 +57,7 @@ export function StageSchemeDiagram({ state }: StageSchemeDiagramProps) {
           registers={registers}
           productNames={productNames}
           pendingCount={pendingCount}
+          companyCashCents={state.companyCashCents}
           ownerCashCents={state.ownerCashCents}
         />
       </div>
@@ -59,7 +65,7 @@ export function StageSchemeDiagram({ state }: StageSchemeDiagramProps) {
   )
 }
 
-function NetworkWide({ state }: { state: SimulationState }) {
+function NetworkWide({ state, activeStoreId }: { state: SimulationState; activeStoreId?: string }) {
   return (
     <svg viewBox="0 0 520 180" width="100%" height="180" role="img" aria-hidden>
       <defs>
@@ -72,6 +78,7 @@ function NetworkWide({ state }: { state: SimulationState }) {
       {state.stores.map((store, index) => {
         const x = 40 + index * 240
         const stockTotal = store.stock.reduce((sum, item) => sum + item.quantity, 0)
+        const highlighted = store.id === activeStoreId
         return (
           <g key={store.id}>
             <rect
@@ -80,9 +87,9 @@ function NetworkWide({ state }: { state: SimulationState }) {
               width={200}
               height={120}
               rx={10}
-              fill="#ffffff"
-              stroke="#334155"
-              strokeWidth="1.5"
+              fill={highlighted ? '#f0fdf9' : '#ffffff'}
+              stroke={highlighted ? '#0f766e' : '#334155'}
+              strokeWidth={highlighted ? 2.5 : 1.5}
             />
             <rect x={x} y={30} width={200} height={32} rx={10} fill="#334155" />
             <rect x={x} y={50} width={200} height={12} fill="#334155" />
@@ -92,12 +99,14 @@ function NetworkWide({ state }: { state: SimulationState }) {
             <text x={x + 100} y={88} textAnchor="middle" fontSize="14" fill="#0f1c24">
               {store.name}
             </text>
-            <text x={x + 100} y={112} textAnchor="middle" fontSize="12" fill="#475569">
-              Касса: {formatMoney(store.cashCents)}
-            </text>
-            <text x={x + 100} y={134} textAnchor="middle" fontSize="12" fill="#475569">
+            <text x={x + 100} y={118} textAnchor="middle" fontSize="12" fill="#475569">
               Остаток: {stockTotal} шт.
             </text>
+            {highlighted ? (
+              <text x={x + 100} y={140} textAnchor="middle" fontSize="11" fill="#0f766e">
+                выбрана
+              </text>
+            ) : null}
           </g>
         )
       })}
@@ -105,16 +114,30 @@ function NetworkWide({ state }: { state: SimulationState }) {
   )
 }
 
-function NetworkNarrow({ state }: { state: SimulationState }) {
+function NetworkNarrow({
+  state,
+  activeStoreId,
+}: {
+  state: SimulationState
+  activeStoreId?: string
+}) {
   const height = Math.max(120, state.stores.length * 100 + 16)
   return (
     <svg viewBox={`0 0 320 ${height}`} width="100%" role="img" aria-hidden>
       {state.stores.map((store, index) => {
         const y = 8 + index * 100
         const stockTotal = store.stock.reduce((sum, item) => sum + item.quantity, 0)
+        const highlighted = store.id === activeStoreId
         return (
           <g key={store.id} transform={`translate(12 ${y})`}>
-            <rect width="296" height="88" rx={10} fill="#fff" stroke="#334155" strokeWidth="1.5" />
+            <rect
+              width="296"
+              height="88"
+              rx={10}
+              fill={highlighted ? '#f0fdf9' : '#fff'}
+              stroke={highlighted ? '#0f766e' : '#334155'}
+              strokeWidth={highlighted ? 2.5 : 1.5}
+            />
             <rect width="296" height="28" rx={10} fill="#334155" />
             <rect y="16" width="296" height="12" fill="#334155" />
             <text x="12" y="18" fontSize="11" fill="#e2e8f0" fontFamily="monospace">
@@ -124,7 +147,7 @@ function NetworkNarrow({ state }: { state: SimulationState }) {
               {store.name}
             </text>
             <text x="12" y="70" fontSize="12" fill="#475569">
-              Касса: {formatMoney(store.cashCents)} · Остаток: {stockTotal} шт.
+              Остаток: {stockTotal} шт.{highlighted ? ' · выбрана' : ''}
             </text>
           </g>
         )
@@ -137,11 +160,13 @@ function StallWide({
   registers,
   productNames,
   pendingCount,
+  companyCashCents,
   ownerCashCents,
 }: {
   registers: number
   productNames: string[]
   pendingCount: number
+  companyCashCents: number
   ownerCashCents: number
 }) {
   return (
@@ -198,7 +223,10 @@ function StallWide({
         <WarehouseCard productNames={productNames} width={320} />
       </g>
 
-      <g transform="translate(550 150)">
+      <g transform="translate(520 120)">
+        <SideCard code="CO" title="Компания" detail={formatMoney(companyCashCents)} />
+      </g>
+      <g transform="translate(550 200)">
         <SideCard code="OUT" title="Владелец" detail={formatMoney(ownerCashCents)} />
       </g>
       <path
@@ -216,11 +244,13 @@ function StallNarrow({
   registers,
   productNames,
   pendingCount,
+  companyCashCents,
   ownerCashCents,
 }: {
   registers: number
   productNames: string[]
   pendingCount: number
+  companyCashCents: number
   ownerCashCents: number
 }) {
   const gap = 16
@@ -233,7 +263,8 @@ function StallNarrow({
   const inboundY = gap
   const registerY = inboundY + cardH + gap
   const warehouseY = registerY + registersBlock + gap
-  const ownerY = warehouseY + warehouseHeight + gap
+  const companyY = warehouseY + warehouseHeight + gap
+  const ownerY = companyY + cardH + gap
   const height = ownerY + cardH + gap
 
   const registerYs = Array.from({ length: registers }, (_, index) => {
@@ -293,7 +324,20 @@ function StallNarrow({
       </g>
 
       <path
-        d={`M160 ${warehouseY + warehouseHeight} L160 ${ownerY}`}
+        d={`M160 ${warehouseY + warehouseHeight} L160 ${companyY}`}
+        stroke="#94a3b8"
+        strokeWidth="2"
+        fill="none"
+        strokeDasharray="4 4"
+        markerEnd="url(#flow-arrow-narrow)"
+      />
+
+      <g transform={`translate(16 ${companyY})`}>
+        <SideCard code="CO" title="Компания" detail={formatMoney(companyCashCents)} width={288} />
+      </g>
+
+      <path
+        d={`M160 ${companyY + cardH} L160 ${ownerY}`}
         stroke="#94a3b8"
         strokeWidth="2"
         fill="none"

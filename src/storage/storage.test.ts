@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MAX_OPERATIONS } from '@/domain/operationHistory'
 import { createTestSimulation } from '@/test/fixtures'
 import {
   STORAGE_KEY,
@@ -36,7 +37,7 @@ function createMemoryStorage(): Storage {
 
 describe('storage constants', () => {
   it('exposes schema version and storage key', () => {
-    expect(STORAGE_SCHEMA_VERSION).toBe(2)
+    expect(STORAGE_SCHEMA_VERSION).toBe(3)
     expect(STORAGE_KEY).toBe('retail-network-sim:state')
   })
 })
@@ -66,6 +67,54 @@ describe('saveState / loadState', () => {
     expect(typeof envelope.savedAt).toBe('string')
     expect(Number.isNaN(Date.parse(envelope.savedAt))).toBe(false)
     expect(envelope.state).toEqual(state)
+  })
+
+  it('returns a trimmed state when persisting more than MAX_OPERATIONS entries', () => {
+    const storage = createMemoryStorage()
+    const operations = Array.from({ length: MAX_OPERATIONS + 50 }, (_, index) => ({
+      id: `op-${index}`,
+      type: 'sale' as const,
+      storeId: 'store-1',
+      createdAt: `2026-01-01T00:00:${String(index % 60).padStart(2, '0')}.000Z`,
+      productId: 'prod-milk',
+      quantity: 1,
+      unitPriceCents: 100,
+      totalRevenueCents: 100,
+    }))
+    const state = createTestSimulation({ operations })
+
+    const persisted = saveState(state, storage)
+
+    expect(persisted.operations).toHaveLength(MAX_OPERATIONS)
+    expect(loadState(storage)?.operations).toHaveLength(MAX_OPERATIONS)
+  })
+
+  it('retries with a smaller history when storage quota is exceeded', () => {
+    const storage = createMemoryStorage()
+    const originalSetItem = storage.setItem.bind(storage)
+    storage.setItem = (key: string, value: string) => {
+      if (value.length > 12_000) {
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+      }
+      originalSetItem(key, value)
+    }
+
+    const operations = Array.from({ length: 800 }, (_, index) => ({
+      id: `op-${index}`,
+      type: 'sale' as const,
+      storeId: 'store-1',
+      createdAt: `2026-01-02T12:00:${String(index % 60).padStart(2, '0')}.000Z`,
+      productId: 'prod-milk',
+      quantity: 1,
+      unitPriceCents: 100,
+      totalRevenueCents: 100,
+    }))
+    const state = createTestSimulation({ operations })
+
+    const persisted = saveState(state, storage)
+
+    expect(persisted.operations.length).toBeLessThan(800)
+    expect(loadState(storage)?.operations.length).toBe(persisted.operations.length)
   })
 
   it('returns null when the storage key is missing', () => {
@@ -158,6 +207,8 @@ describe('exportStateJson / importStateJson', () => {
     }
 
     const imported = importStateJson(JSON.stringify(partial))
+    expect(imported.companyCashCents).toBe(10_000)
+    expect(imported.stores[0]).not.toHaveProperty('cashCents')
     expect(imported.day).toBe(1)
     expect(imported.automationRules).toEqual([])
     expect(imported.adaptation).toEqual({

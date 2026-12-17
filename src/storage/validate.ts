@@ -3,10 +3,12 @@ import type {
   AutomationRule,
   BusinessStage,
   SimulationState,
+  StoreState,
 } from '@/domain/types'
 import { STORAGE_SCHEMA_VERSION } from './constants'
 
 const STAGES: ReadonlySet<string> = new Set(['stall', 'shop', 'network'])
+const SUPPORTED_SCHEMA_VERSIONS = new Set([2, STORAGE_SCHEMA_VERSION])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -32,9 +34,49 @@ function isAutomationRules(value: unknown): value is AutomationRule[] {
   return Array.isArray(value)
 }
 
+function normalizeStore(raw: unknown): StoreState {
+  if (!isRecord(raw)) {
+    throw new Error('Invalid simulation state: each store must be an object')
+  }
+  if (typeof raw.id !== 'string' || typeof raw.name !== 'string') {
+    throw new Error('Invalid simulation state: store id and name must be strings')
+  }
+  if (!Array.isArray(raw.stock)) {
+    throw new Error('Invalid simulation state: store stock must be an array')
+  }
+  return {
+    id: raw.id,
+    name: raw.name,
+    stock: raw.stock as StoreState['stock'],
+  }
+}
+
+function resolveCompanyCashCents(value: Record<string, unknown>): number {
+  if (typeof value.companyCashCents === 'number' && Number.isFinite(value.companyCashCents)) {
+    return value.companyCashCents
+  }
+
+  if (!Array.isArray(value.stores)) {
+    return 0
+  }
+
+  let legacySum = 0
+  for (const raw of value.stores) {
+    if (isRecord(raw) && typeof raw.cashCents === 'number' && Number.isFinite(raw.cashCents)) {
+      legacySum += raw.cashCents
+    }
+  }
+
+  if (legacySum > 0 || value.companyCashCents === undefined) {
+    return legacySum > 0 ? legacySum : 0
+  }
+
+  throw new Error('Invalid simulation state: companyCashCents must be a number')
+}
+
 /**
  * Validates and normalizes a parsed value into SimulationState.
- * Trivially migrates missing day / automationRules / adaptation.
+ * Migrates legacy per-store cash (v2) into companyCashCents.
  * Throws Error with a clear message when the shape is invalid.
  */
 export function parseSimulationState(value: unknown): SimulationState {
@@ -50,6 +92,8 @@ export function parseSimulationState(value: unknown): SimulationState {
     throw new Error('Invalid simulation state: stores must be an array')
   }
 
+  const stores = value.stores.map(normalizeStore)
+
   if (!Array.isArray(value.catalog)) {
     throw new Error('Invalid simulation state: catalog must be an array')
   }
@@ -60,6 +104,11 @@ export function parseSimulationState(value: unknown): SimulationState {
 
   if (typeof value.ownerCashCents !== 'number' || !Number.isFinite(value.ownerCashCents)) {
     throw new Error('Invalid simulation state: ownerCashCents must be a number')
+  }
+
+  const companyCashCents = resolveCompanyCashCents(value)
+  if (!Number.isFinite(companyCashCents)) {
+    throw new Error('Invalid simulation state: companyCashCents must be a number')
   }
 
   const day =
@@ -95,7 +144,8 @@ export function parseSimulationState(value: unknown): SimulationState {
   return {
     stage: value.stage,
     day,
-    stores: value.stores as SimulationState['stores'],
+    companyCashCents,
+    stores,
     catalog: value.catalog as SimulationState['catalog'],
     ownerCashCents: value.ownerCashCents,
     operations: value.operations as SimulationState['operations'],
@@ -107,8 +157,7 @@ export function parseSimulationState(value: unknown): SimulationState {
 }
 
 /**
- * Parses a stored envelope or raw state. Rejects unsupported schema versions
- * unless the payload can be treated as raw state (no version field).
+ * Parses a stored envelope or raw state. Accepts schema v2 (per-store cash) and v3 (company cash).
  */
 export function parseStoredPayload(value: unknown): SimulationState {
   if (!isRecord(value)) {
@@ -122,10 +171,9 @@ export function parseStoredPayload(value: unknown): SimulationState {
     if (typeof value.version !== 'number') {
       throw new Error('Invalid stored envelope: version must be a number')
     }
-    if (value.version !== STORAGE_SCHEMA_VERSION) {
-      // Only trivial migrations are supported; other versions are rejected.
+    if (!SUPPORTED_SCHEMA_VERSIONS.has(value.version)) {
       throw new Error(
-        `Unsupported storage schema version: ${value.version} (expected ${STORAGE_SCHEMA_VERSION})`,
+        `Unsupported storage schema version: ${value.version} (expected ${[...SUPPORTED_SCHEMA_VERSIONS].join(' or ')})`,
       )
     }
     return parseSimulationState(value.state)

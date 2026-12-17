@@ -1,3 +1,4 @@
+import { adjustCompanyCash } from './companyCash'
 import {
   DomainError,
   type OrderOperation,
@@ -84,14 +85,14 @@ export function isPendingOrderEditable(state: SimulationState, order: PendingOrd
 
 /** Decreasing quantity always fits; increasing requires cash for the extra units. */
 export function isPendingQuantityChangeAffordable(
-  storeCashCents: number,
+  companyBalanceCents: number,
   currentQuantity: number,
   nextQuantity: number,
   unitCostCents: number,
 ): boolean {
   if (nextQuantity <= currentQuantity) return true
   const delta = nextQuantity - currentQuantity
-  return storeCashCents >= delta * unitCostCents
+  return companyBalanceCents >= delta * unitCostCents
 }
 
 function requireEditablePendingOrder(state: SimulationState, order: PendingOrder): void {
@@ -118,21 +119,6 @@ function withUpdatedStore(state: SimulationState, store: StoreState): Simulation
     ...state,
     stores: state.stores.map((item) => (item.id === store.id ? store : item)),
   }
-}
-
-function chargeStoreCash(
-  store: StoreState,
-  amountCents: number,
-  productName: string,
-  quantity: number,
-): StoreState {
-  if (store.cashCents < amountCents) {
-    throw new DomainError(
-      'INSUFFICIENT_CASH',
-      `Недостаточно средств в кассе для заказа ${quantity} шт. «${productName}»`,
-    )
-  }
-  return { ...store, cashCents: store.cashCents - amountCents }
 }
 
 function removeOrderOperationsForPending(
@@ -178,7 +164,11 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
   const store = findStore(state, input.storeId)
   const product = findProduct(state, input.productId)
   const totalCostCents = product.costCents * input.quantity
-  const nextStore = chargeStoreCash(store, totalCostCents, product.name, input.quantity)
+  const paid = adjustCompanyCash(
+    state,
+    -totalCostCents,
+    `Недостаточно средств компании для заказа ${input.quantity} шт. «${product.name}»`,
+  )
 
   const existing = state.pendingOrders.find(
     (order) => order.storeId === store.id && order.productId === product.id,
@@ -206,11 +196,9 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
     }
 
     return {
-      ...withUpdatedStore(state, nextStore),
-      pendingOrders: state.pendingOrders.map((order) =>
-        order.id === existing.id ? merged : order,
-      ),
-      operations: [...state.operations, operation],
+      ...paid,
+      pendingOrders: paid.pendingOrders.map((order) => (order.id === existing.id ? merged : order)),
+      operations: [...paid.operations, operation],
     }
   }
 
@@ -226,9 +214,9 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
   }
 
   return {
-    ...withUpdatedStore(state, nextStore),
-    pendingOrders: [...state.pendingOrders, pending],
-    operations: [...state.operations, operation],
+    ...paid,
+    pendingOrders: [...paid.pendingOrders, pending],
+    operations: [...paid.operations, operation],
   }
 }
 
@@ -247,16 +235,20 @@ export function updatePendingOrderQuantity(
 
   if (input.quantity === pending.quantity) return state
 
-  const store = findStore(state, pending.storeId)
+  findStore(state, pending.storeId)
   const product = findProduct(state, pending.productId)
   const delta = input.quantity - pending.quantity
   const deltaCost = pending.unitCostCents * Math.abs(delta)
 
-  let nextStore = store
+  let next = state
   let operations = state.operations
 
   if (delta > 0) {
-    nextStore = chargeStoreCash(store, deltaCost, product.name, delta)
+    next = adjustCompanyCash(
+      state,
+      -deltaCost,
+      `Недостаточно средств компании для заказа ${delta} шт. «${product.name}»`,
+    )
     const operation: OrderOperation = {
       id: input.operationId,
       type: 'order',
@@ -268,11 +260,11 @@ export function updatePendingOrderQuantity(
       totalCostCents: deltaCost,
       pendingOrderId: pending.id,
     }
-    operations = [...state.operations, operation]
+    operations = [...next.operations, operation]
   } else {
-    nextStore = { ...store, cashCents: store.cashCents + deltaCost }
+    next = adjustCompanyCash(state, deltaCost)
     operations = rewriteOrderOperationsToQuantity(
-      state,
+      next,
       pending,
       input.quantity,
       input.at,
@@ -287,8 +279,8 @@ export function updatePendingOrderQuantity(
   }
 
   return {
-    ...withUpdatedStore(state, nextStore),
-    pendingOrders: state.pendingOrders.map((order) => (order.id === pending.id ? updated : order)),
+    ...next,
+    pendingOrders: next.pendingOrders.map((order) => (order.id === pending.id ? updated : order)),
     operations,
   }
 }
@@ -301,16 +293,13 @@ export function cancelPendingOrder(
   const pending = findPendingOrder(state, input.pendingOrderId)
   requireEditablePendingOrder(state, pending)
 
-  const store = findStore(state, pending.storeId)
-  const nextStore: StoreState = {
-    ...store,
-    cashCents: store.cashCents + pending.totalCostCents,
-  }
+  findStore(state, pending.storeId)
+  const refunded = adjustCompanyCash(state, pending.totalCostCents)
 
   return {
-    ...withUpdatedStore(state, nextStore),
-    pendingOrders: state.pendingOrders.filter((order) => order.id !== pending.id),
-    operations: removeOrderOperationsForPending(state.operations, pending.id),
+    ...refunded,
+    pendingOrders: refunded.pendingOrders.filter((order) => order.id !== pending.id),
+    operations: removeOrderOperationsForPending(refunded.operations, pending.id),
   }
 }
 

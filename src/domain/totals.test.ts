@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import { applySale, applyWithdraw } from './operations'
 import { placeOrder } from './orders'
-import { computePeriodTotals, reconcileOwnerCash, reconcileStoreCash } from './totals'
+import { computePeriodTotals, reconcileCompanyCash, reconcileOwnerCash } from './totals'
 import type { Product, SimulationState, StoreState } from './types'
 
 const milk: Product = {
@@ -12,8 +12,15 @@ const milk: Product = {
   priceCents: 120,
 }
 
-function createState(store: Partial<StoreState> = {}): SimulationState {
+function createState(
+  options: {
+    companyCashCents?: number
+    store?: Partial<StoreState>
+  } = {},
+): SimulationState {
+  const { companyCashCents = 10_000, store = {} } = options
   return createTestSimulation({
+    companyCashCents,
     catalog: [milk],
     adaptation: {
       baselineDemand: { [milk.id]: 5 },
@@ -23,7 +30,6 @@ function createState(store: Partial<StoreState> = {}): SimulationState {
       {
         id: 'store-1',
         name: 'Stall #1',
-        cashCents: 10_000,
         stock: [],
         ...store,
       },
@@ -144,9 +150,9 @@ describe('computePeriodTotals', () => {
   })
 })
 
-describe('reconcileStoreCash', () => {
+describe('reconcileCompanyCash', () => {
   it('reconstructs opening as actual − effects so expected equals actual (MVP)', () => {
-    let state = createState({ cashCents: 10_000 })
+    let state = createState({ companyCashCents: 10_000 })
     state = placeOrder(state, {
       storeId: 'store-1',
       productId: milk.id,
@@ -176,7 +182,7 @@ describe('reconcileStoreCash', () => {
     })
 
     // net effects: -800 + 240 - 100 = -660; actual = 9340; opening = actual - effects
-    const result = reconcileStoreCash(state, 'store-1')
+    const result = reconcileCompanyCash(state)
 
     expect(result.openingCashCents).toBe(10_000)
     expect(result.effectsCents).toBe(-660)
@@ -186,7 +192,7 @@ describe('reconcileStoreCash', () => {
   })
 
   it('derives opening from current cash even if cash was mutated outside ops', () => {
-    let state = createState({ cashCents: 10_000 })
+    let state = createState({ companyCashCents: 10_000 })
     state = placeOrder(state, {
       storeId: 'store-1',
       productId: milk.id,
@@ -195,14 +201,9 @@ describe('reconcileStoreCash', () => {
       operationId: 'op-s1',
       orderId: 'pending-1',
     })
-    state = {
-      ...state,
-      stores: state.stores.map((s) =>
-        s.id === 'store-1' ? { ...s, cashCents: s.cashCents + 999 } : s,
-      ),
-    }
+    state = { ...state, companyCashCents: state.companyCashCents + 999 }
 
-    const result = reconcileStoreCash(state, 'store-1')
+    const result = reconcileCompanyCash(state)
 
     expect(result.effectsCents).toBe(-400)
     expect(result.openingCashCents).toBe(result.actualCashCents - result.effectsCents)
@@ -213,7 +214,7 @@ describe('reconcileStoreCash', () => {
 
 describe('reconcileOwnerCash', () => {
   it('reconciles owner cash from withdraw operations', () => {
-    let state = createState({ cashCents: 10_000 })
+    let state = createState({ companyCashCents: 10_000 })
     state = applyWithdraw(state, {
       storeId: 'store-1',
       amountCents: 300,

@@ -10,8 +10,15 @@ const milk: Product = {
   priceCents: 10_000,
 }
 
-function createState(store: Partial<StoreState> = {}): SimulationState {
+function createState(
+  options: {
+    companyCashCents?: number
+    store?: Partial<StoreState>
+  } = {},
+): SimulationState {
+  const { companyCashCents = 10_000_000, store = {} } = options
   return createTestSimulation({
+    companyCashCents,
     catalog: [milk],
     adaptation: {
       baselineDemand: { [milk.id]: 5 },
@@ -21,7 +28,6 @@ function createState(store: Partial<StoreState> = {}): SimulationState {
       {
         id: 'store-1',
         name: 'Stall #1',
-        cashCents: 10_000_000,
         stock: [],
         ...store,
       },
@@ -30,10 +36,10 @@ function createState(store: Partial<StoreState> = {}): SimulationState {
 }
 
 describe('applySale', () => {
-  it('decreases stock and increases store cash by revenue', () => {
+  it('decreases stock and increases company cash by revenue', () => {
     const state = createState({
-      cashCents: 5_000_000,
-      stock: [{ productId: milk.id, quantity: 5 }],
+      companyCashCents: 5_000_000,
+      store: { stock: [{ productId: milk.id, quantity: 5 }] },
     })
 
     const next = applySale(state, {
@@ -44,7 +50,7 @@ describe('applySale', () => {
       operationId: 'op-2',
     })
 
-    expect(next.stores[0]?.cashCents).toBe(5_000_000 + 20_000)
+    expect(next.companyCashCents).toBe(5_000_000 + 20_000)
     expect(next.stores[0]?.stock).toEqual([{ productId: milk.id, quantity: 3 }])
     expect(next.operations[0]).toMatchObject({
       id: 'op-2',
@@ -55,7 +61,7 @@ describe('applySale', () => {
 
   it('rejects sale when stock is insufficient', () => {
     const state = createState({
-      stock: [{ productId: milk.id, quantity: 1 }],
+      store: { stock: [{ productId: milk.id, quantity: 1 }] },
     })
 
     expect(() =>
@@ -71,8 +77,8 @@ describe('applySale', () => {
 })
 
 describe('applyWithdraw', () => {
-  it('decreases store cash and increases owner cash', () => {
-    const state = createState({ cashCents: 5_000_000 })
+  it('decreases company cash and increases owner cash', () => {
+    const state = createState({ companyCashCents: 5_000_000 })
 
     const next = applyWithdraw(state, {
       storeId: 'store-1',
@@ -81,7 +87,7 @@ describe('applyWithdraw', () => {
       operationId: 'op-w1',
     })
 
-    expect(next.stores[0]?.cashCents).toBe(3_500_000)
+    expect(next.companyCashCents).toBe(3_500_000)
     expect(next.ownerCashCents).toBe(1_500_000)
     expect(next.operations).toHaveLength(1)
     expect(next.operations[0]).toMatchObject({
@@ -111,8 +117,8 @@ describe('applyWithdraw', () => {
     )
   })
 
-  it('rejects withdraw when store cash is insufficient', () => {
-    const state = createState({ cashCents: 100 })
+  it('rejects withdraw when company cash is insufficient', () => {
+    const state = createState({ companyCashCents: 100 })
 
     try {
       applyWithdraw(state, {

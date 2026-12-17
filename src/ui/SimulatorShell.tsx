@@ -1,10 +1,11 @@
-import { Alert, Drawer, Modal } from 'antd'
+import { Alert, Drawer, Modal, Space } from 'antd'
 import { useMemo, useState } from 'react'
 import type { SimulationState } from '@/domain'
 import { useSimulationState } from '@/app/useSimulationState'
 import { AppChrome } from '@/ui/components/AppChrome'
 import { SimulationToolbar } from '@/ui/components/SimulationToolbar'
 import { StatusBar } from '@/ui/components/StatusBar'
+import { StorePointSelector } from '@/ui/components/StorePointSelector'
 import { type ScreenKey } from '@/ui/constants'
 import { AdaptationScreen } from '@/ui/screens/AdaptationScreen'
 import { AutomationScreen } from '@/ui/screens/AutomationScreen'
@@ -33,6 +34,14 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
   const [screen, setScreen] = useState<ScreenKey>('overview')
   const [adaptationOpen, setAdaptationOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [activeStoreId, setActiveStoreId] = useState(() => state.stores[0]?.id ?? '')
+
+  const effectiveActiveStoreId = useMemo(() => {
+    if (state.stores.some((store) => store.id === activeStoreId)) {
+      return activeStoreId
+    }
+    return state.stores[0]?.id ?? ''
+  }, [state.stores, activeStoreId])
 
   const adaptationSummary = useMemo(() => formatAdaptationSummary(state), [state])
 
@@ -40,6 +49,8 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
     state,
     runDomainAction,
     onNavigate: setScreen,
+    activeStoreId: effectiveActiveStoreId,
+    setActiveStoreId,
   }
 
   return (
@@ -56,11 +67,18 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
         <Alert type="error" showIcon closable onClose={clearError} title={error} role="alert" />
       ) : null}
 
-      {screen === 'overview' ? <OverviewScreen {...screenProps} /> : null}
-      {screen === 'operations' ? <OperationsScreen {...screenProps} /> : null}
-      {screen === 'totals' ? <TotalsScreen {...screenProps} /> : null}
-      {screen === 'automation' ? <AutomationScreen {...screenProps} /> : null}
-      {screen === 'stages' ? <StagesScreen {...screenProps} /> : null}
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <StorePointSelector
+          state={state}
+          value={effectiveActiveStoreId}
+          onChange={setActiveStoreId}
+        />
+        {screen === 'overview' ? <OverviewScreen {...screenProps} /> : null}
+        {screen === 'operations' ? <OperationsScreen {...screenProps} /> : null}
+        {screen === 'totals' ? <TotalsScreen {...screenProps} /> : null}
+        {screen === 'automation' ? <AutomationScreen {...screenProps} /> : null}
+        {screen === 'stages' ? <StagesScreen {...screenProps} /> : null}
+      </Space>
 
       <Drawer
         title="Адаптация спроса"

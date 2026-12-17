@@ -35,6 +35,7 @@ export function createInitialState(): SimulationState {
     stage: 'stall',
     day: 1,
     ownerCashCents: 0,
+    companyCashCents: STALL_STARTING_CASH_CENTS,
     catalog: STALL_CATALOG.map((product) => ({ ...product })),
     operations: [],
     pendingOrders: [],
@@ -53,7 +54,6 @@ export function createInitialState(): SimulationState {
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        cashCents: STALL_STARTING_CASH_CENTS,
         stock: [],
       },
     ],

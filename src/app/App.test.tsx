@@ -13,7 +13,7 @@ describe('App', () => {
 
     expect(screen.getByRole('heading', { name: 'Симулятор розничной сети' })).toBeInTheDocument()
     expect(document.querySelector('.ant-layout-header')).toBeNull()
-    expect(screen.getByLabelText('Касса магазина')).toBeInTheDocument()
+    expect(screen.getByLabelText('Деньги компании')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Главная' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Операции' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Экспорт JSON' })).not.toBeInTheDocument()

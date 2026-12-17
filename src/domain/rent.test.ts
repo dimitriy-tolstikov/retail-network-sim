@@ -5,17 +5,10 @@ import { chargeDailyRent } from './rent'
 import { DomainError } from './types'
 
 describe('chargeDailyRent', () => {
-  it('deducts stall rent from each store and logs rent operations', () => {
+  it('deducts stall rent from company cash and logs rent operations', () => {
     const state = createTestSimulation({
       stage: 'stall',
-      stores: [
-        {
-          id: 'store-1',
-          name: 'Ларёк №1',
-          cashCents: 500_000,
-          stock: [],
-        },
-      ],
+      companyCashCents: 500_000,
     })
 
     const next = chargeDailyRent(state, {
@@ -23,7 +16,7 @@ describe('chargeDailyRent', () => {
       idFactory: () => 'op-rent-1',
     })
 
-    expect(next.stores[0]?.cashCents).toBe(500_000 - DAILY_RENT_CENTS.stall)
+    expect(next.companyCashCents).toBe(500_000 - DAILY_RENT_CENTS.stall)
     expect(next.operations[0]).toMatchObject({
       type: 'rent',
       amountCents: DAILY_RENT_CENTS.stall,
@@ -31,12 +24,13 @@ describe('chargeDailyRent', () => {
     })
   })
 
-  it('charges shop rent per store', () => {
+  it('charges shop rent per store from one company pool', () => {
     const state = createTestSimulation({
       stage: 'shop',
+      companyCashCents: 10_000_000,
       stores: [
-        { id: 'store-1', name: 'Магазин №1', cashCents: 5_000_000, stock: [] },
-        { id: 'store-2', name: 'Магазин №2', cashCents: 5_000_000, stock: [] },
+        { id: 'store-1', name: 'Магазин №1', stock: [] },
+        { id: 'store-2', name: 'Магазин №2', stock: [] },
       ],
     })
 
@@ -46,15 +40,14 @@ describe('chargeDailyRent', () => {
       idFactory: () => `op-rent-${++n}`,
     })
 
-    expect(next.stores[0]?.cashCents).toBe(5_000_000 - DAILY_RENT_CENTS.shop)
-    expect(next.stores[1]?.cashCents).toBe(5_000_000 - DAILY_RENT_CENTS.shop)
+    expect(next.companyCashCents).toBe(10_000_000 - DAILY_RENT_CENTS.shop * 2)
     expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(2)
   })
 
-  it('rejects rent when store cash is insufficient', () => {
+  it('rejects rent when company cash is insufficient', () => {
     const state = createTestSimulation({
       stage: 'stall',
-      stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 100, stock: [] }],
+      companyCashCents: 100,
     })
 
     expect(() =>

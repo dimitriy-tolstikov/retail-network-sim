@@ -1,4 +1,6 @@
+import { vi } from 'vitest'
 import type { Product, SimulationState } from '@/domain/types'
+import type { ScreenProps } from '@/ui/screens/types'
 
 export const milkProduct: Product = {
   id: 'prod-milk',
@@ -21,14 +23,25 @@ export function createTestSimulation(overrides: Partial<SimulationState> = {}): 
     },
     pendingOrders: [],
     cashRegisters: 1,
+    companyCashCents: 10_000_000,
     stores: [
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        cashCents: 10_000_000,
         stock: [],
       },
     ],
+    ...overrides,
+  }
+}
+
+export function createScreenProps(
+  overrides: Partial<ScreenProps> & Pick<ScreenProps, 'state'>,
+): ScreenProps {
+  return {
+    runDomainAction: vi.fn(),
+    activeStoreId: overrides.state.stores[0]?.id ?? 'store-1',
+    setActiveStoreId: vi.fn(),
     ...overrides,
   }
 }

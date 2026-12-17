@@ -14,7 +14,8 @@ describe('SimulatorPage', () => {
     renderUi(
       <SimulatorPage
         initialState={createTestSimulation({
-          stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000, stock: [] }],
+          companyCashCents: 10_000,
+          stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
         })}
       />,
     )
@@ -22,7 +23,7 @@ describe('SimulatorPage', () => {
     expect(screen.getByRole('heading', { name: 'Симулятор розничной сети' })).toBeInTheDocument()
     expect(screen.getByText('Этап')).toBeInTheDocument()
     expect(screen.getAllByText('Ларёк').length).toBeGreaterThan(0)
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('100,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('100,00 ₽')
     expect(screen.getByLabelText('Средства владельца')).toHaveTextContent('0,00 ₽')
   })
 
@@ -31,7 +32,8 @@ describe('SimulatorPage', () => {
       <SimulatorPage
         initialState={createTestSimulation({
           catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
-          stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000, stock: [] }],
+          companyCashCents: 10_000,
+          stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
         })}
       />,
     )
@@ -40,7 +42,7 @@ describe('SimulatorPage', () => {
     await setQuantity(user, 10)
     await user.click(screen.getByRole('button', { name: 'Заказать товар' }))
 
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('92,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('92,00 ₽')
 
     const stockTable = screen.getByRole('table', { name: 'Остатки' })
     expect(within(stockTable).getByText('Молоко')).toBeInTheDocument()

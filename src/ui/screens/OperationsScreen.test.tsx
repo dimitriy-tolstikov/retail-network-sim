@@ -10,7 +10,8 @@ const cheapMilkState = () =>
   createTestSimulation({
     day: 1,
     catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
-    stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 10_000, stock: [] }],
+    companyCashCents: 10_000,
+    stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
   })
 
 function createWithdrawOps(count: number): WithdrawOperation[] {
@@ -55,7 +56,8 @@ describe('OperationsScreen inputs', () => {
       <SimulatorShell
         initialState={createTestSimulation({
           catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
-          stores: [{ id: 'store-1', name: 'Ларёк №1', cashCents: 1_000_000, stock: [] }],
+          companyCashCents: 1_000_000,
+          stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
         })}
       />,
     )
@@ -111,7 +113,7 @@ describe('OperationsScreen pending orders', () => {
     const pendingTable = screen.getByRole('table', { name: 'Ожидающие заказы' })
     expect(within(pendingTable).getAllByRole('row')).toHaveLength(2) // header + 1
     expect(within(pendingTable).getByDisplayValue('15')).toBeInTheDocument()
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('88,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('88,00 ₽')
   })
 
   it('lets the user pick an arrival day when placing an order', async () => {
@@ -151,7 +153,7 @@ describe('OperationsScreen pending orders', () => {
       )
     }
 
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('96,80 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('96,80 ₽')
     const pendingAfterEdit = screen.getByRole('table', { name: 'Ожидающие заказы' })
     expect(within(pendingAfterEdit).getByDisplayValue('4')).toBeInTheDocument()
 
@@ -161,7 +163,7 @@ describe('OperationsScreen pending orders', () => {
         'Нет ожидающих заказов',
       ),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('100,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('100,00 ₽')
   })
 
   it('highlights pending quantity red when increase exceeds cash and does not apply it', async () => {
@@ -173,7 +175,7 @@ describe('OperationsScreen pending orders', () => {
 
     let pendingTable = screen.getByRole('table', { name: 'Ожидающие заказы' })
     expect(within(pendingTable).getByLabelText('Количество поставки')).toHaveValue('124')
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('0,80 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('0,80 ₽')
 
     await user.click(
       within(pendingTable).getByRole('button', { name: 'Увеличить количество поставки' }),
@@ -182,7 +184,7 @@ describe('OperationsScreen pending orders', () => {
       pendingTable = screen.getByRole('table', { name: 'Ожидающие заказы' })
       expect(within(pendingTable).getByLabelText('Количество поставки')).toHaveValue('125')
     })
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('0,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('0,00 ₽')
     expect(
       within(pendingTable).getByRole('button', { name: 'Увеличить количество поставки' }),
     ).toBeDisabled()
@@ -193,7 +195,7 @@ describe('OperationsScreen pending orders', () => {
     await user.type(pendingQty, '126')
 
     expect(pendingQty.closest('.ant-input-number')).toHaveClass('ant-input-number-status-error')
-    expect(screen.getByLabelText('Касса магазина')).toHaveTextContent('0,00 ₽')
+    expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('0,00 ₽')
 
     await user.tab()
     await waitFor(() => {

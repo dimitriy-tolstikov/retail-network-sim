@@ -48,7 +48,7 @@ describe('createInitialState', () => {
 
     expect(bread?.priceCents).toBe(5_000)
     expect(milk?.priceCents).toBe(10_000)
-    expect(state.stores[0]?.cashCents).toBe(10_000_000)
+    expect(state.companyCashCents).toBe(10_000_000)
     expect(state.pendingOrders).toEqual([])
     expect(state.cashRegisters).toBe(1)
   })

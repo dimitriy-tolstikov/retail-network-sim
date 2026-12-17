@@ -1,20 +1,15 @@
+import { adjustCompanyCash } from './companyCash'
 import { DAILY_RENT_CENTS } from './economy'
-import { DomainError, type RentOperation, type SimulationState, type StoreState } from './types'
+import { type RentOperation, type SimulationState } from './types'
 
 export interface ChargeDailyRentOptions {
   at: string
   idFactory: () => string
 }
 
-function withUpdatedStore(state: SimulationState, store: StoreState): SimulationState {
-  return {
-    ...state,
-    stores: state.stores.map((item) => (item.id === store.id ? store : item)),
-  }
-}
-
 /**
  * Charges daily rent for every store according to the current business stage.
+ * All rent is paid from shared company cash.
  */
 export function chargeDailyRent(
   state: SimulationState,
@@ -24,24 +19,16 @@ export function chargeDailyRent(
   let next = state
 
   for (const store of state.stores) {
-    const current = next.stores.find((item) => item.id === store.id)!
-    if (current.cashCents < amountCents) {
-      throw new DomainError(
-        'INSUFFICIENT_CASH',
-        `Недостаточно средств в кассе «${current.name}» для оплаты аренды ${amountCents} коп.`,
-      )
-    }
-
-    const nextStore: StoreState = {
-      ...current,
-      cashCents: current.cashCents - amountCents,
-    }
-    next = withUpdatedStore(next, nextStore)
+    next = adjustCompanyCash(
+      next,
+      -amountCents,
+      `Недостаточно средств компании для оплаты аренды точки «${store.name}» (${amountCents} коп.)`,
+    )
 
     const operation: RentOperation = {
       id: options.idFactory(),
       type: 'rent',
-      storeId: current.id,
+      storeId: store.id,
       createdAt: options.at,
       amountCents,
       description: `Аренда (${state.stage})`,
