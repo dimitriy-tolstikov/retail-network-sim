@@ -1,0 +1,1381 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Макет C — главный экран · Retail Network Sim</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #0f1c24;
+        --ink-soft: #334155;
+        --muted: #64748b;
+        --line: #d7e0e6;
+        --line-soft: #e8eef2;
+        --surface: #ffffff;
+        --surface-2: #f5f8fa;
+        --bg: #edf2f4;
+        --teal: #0f766e;
+        --teal-deep: #0b5f59;
+        --teal-soft: #d8f3ef;
+        --teal-mist: #eef8f6;
+        --amber: #b45309;
+        --amber-bg: #fff7ed;
+        --ok: #15803d;
+        --ok-bg: #ecfdf3;
+        --radius: 10px;
+        --font: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+        --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+        --header-h: 52px;
+        --nav-h: 44px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        font-family: var(--font);
+        color: var(--ink);
+        background: var(--bg);
+        line-height: 1.4;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      .mock-banner {
+        background: #0f172a;
+        color: #e2e8f0;
+        text-align: center;
+        padding: 8px 14px;
+        font-size: 12px;
+        letter-spacing: 0.02em;
+      }
+
+      .mock-banner strong {
+        color: #99f6e4;
+        font-weight: 600;
+      }
+
+      /* —— Compact chrome —— */
+      .topbar {
+        height: var(--header-h);
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 0 18px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        position: sticky;
+        top: 0;
+        z-index: 40;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 180px;
+        font-weight: 700;
+        font-size: 14px;
+        letter-spacing: -0.01em;
+      }
+
+      .brand-mark {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        background: linear-gradient(145deg, #0f766e, #115e59);
+        color: #ecfeff;
+        display: grid;
+        place-items: center;
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .metrics {
+        display: flex;
+        align-items: stretch;
+        gap: 0;
+        flex: 1;
+        min-width: 0;
+        overflow-x: auto;
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        background: var(--surface-2);
+      }
+
+      .metric {
+        padding: 6px 14px;
+        min-width: 108px;
+        border-right: 1px solid var(--line-soft);
+      }
+
+      .metric:last-child {
+        border-right: none;
+      }
+
+      .metric .label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .metric .value {
+        font-size: 13px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .metric .sub {
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .metric .value .tag {
+        display: inline-block;
+        margin-left: 6px;
+        padding: 1px 6px;
+        border-radius: 999px;
+        background: #e0f2fe;
+        color: #075985;
+        font-size: 10px;
+        font-weight: 600;
+        vertical-align: middle;
+      }
+
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+      }
+
+      .chip-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 550;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+
+      .chip-btn:hover {
+        background: var(--surface-2);
+        border-color: #b6c4cc;
+      }
+
+      .chip-btn.active {
+        background: var(--teal-mist);
+        border-color: #99d5cb;
+        color: var(--teal-deep);
+      }
+
+      .chip-btn .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--teal);
+        box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
+      }
+
+      .icon-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        display: grid;
+        place-items: center;
+        color: var(--ink-soft);
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      }
+
+      .icon-btn:hover {
+        background: var(--surface-2);
+        color: var(--ink);
+        border-color: #b6c4cc;
+      }
+
+      .icon-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      /* —— Nav —— */
+      .nav {
+        height: var(--nav-h);
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 0 18px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        position: sticky;
+        top: var(--header-h);
+        z-index: 35;
+      }
+
+      .nav-btn {
+        height: 30px;
+        padding: 0 12px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--ink-soft);
+        font-size: 13px;
+        font-weight: 550;
+      }
+
+      .nav-btn:hover {
+        background: var(--surface-2);
+        color: var(--ink);
+      }
+
+      .nav-btn[aria-selected='true'] {
+        background: var(--teal);
+        color: #fff;
+      }
+
+      .nav-note {
+        margin-left: auto;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      /* —— Layout —— */
+      .page {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 14px 18px 28px;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.85fr);
+        gap: 14px;
+        align-items: start;
+      }
+
+      @media (max-width: 960px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+
+        .brand {
+          min-width: auto;
+        }
+
+        .metrics {
+          display: none;
+        }
+
+        .mobile-metrics {
+          display: grid !important;
+        }
+      }
+
+      .mobile-metrics {
+        display: none;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .mobile-metrics .metric {
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--line-soft);
+        background: linear-gradient(180deg, #fbfcfd, #f4f7f9);
+      }
+
+      .panel-head h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 650;
+        letter-spacing: 0.01em;
+      }
+
+      .panel-head .meta {
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .panel-body {
+        padding: 14px;
+      }
+
+      /* —— Scheme (tech) —— */
+      .scheme {
+        position: relative;
+        min-height: 420px;
+        border-radius: 8px;
+        background:
+          radial-gradient(ellipse at 20% 10%, rgba(15, 118, 110, 0.08), transparent 45%),
+          radial-gradient(ellipse at 80% 90%, rgba(15, 23, 42, 0.04), transparent 40%),
+          linear-gradient(180deg, #f8fbfb 0%, #eef4f5 100%);
+        border: 1px solid var(--line-soft);
+        overflow: hidden;
+      }
+
+      .scheme-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
+        background-size: 24px 24px;
+        mask-image: radial-gradient(ellipse at center, #000 40%, transparent 85%);
+        pointer-events: none;
+      }
+
+      .scheme-svg {
+        position: relative;
+        width: 100%;
+        height: 420px;
+        display: block;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        margin-top: 12px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+      }
+
+      .swatch.register {
+        background: #0f766e;
+      }
+
+      .swatch.stock {
+        background: #334155;
+      }
+
+      .swatch.flow {
+        background: #94a3b8;
+      }
+
+      .swatch.ok {
+        background: #22c55e;
+      }
+
+      /* —— Side column —— */
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .alert {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 12px 14px;
+        border-radius: 8px;
+        border: 1px solid #bbf7d0;
+        background: var(--ok-bg);
+        color: #14532d;
+        font-size: 13px;
+      }
+
+      .alert svg {
+        flex: 0 0 auto;
+        margin-top: 1px;
+      }
+
+      .kpi-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .kpi {
+        padding: 10px 12px;
+        border: 1px solid var(--line-soft);
+        border-radius: 8px;
+        background: var(--surface-2);
+      }
+
+      .kpi .label {
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .kpi .value {
+        margin-top: 2px;
+        font-size: 15px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .sim-help {
+        margin: 0 0 12px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .sim-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+
+      .btn {
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 550;
+      }
+
+      .btn:hover {
+        background: var(--surface-2);
+      }
+
+      .btn-primary {
+        background: var(--teal);
+        border-color: var(--teal);
+        color: #fff;
+      }
+
+      .btn-primary:hover {
+        background: var(--teal-deep);
+        border-color: var(--teal-deep);
+      }
+
+      .btn-ghost {
+        background: transparent;
+      }
+
+      .days-input {
+        width: 64px;
+        height: 34px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        padding: 0 8px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        background: var(--surface);
+      }
+
+      .stock-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      .stock-table th {
+        text-align: left;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        font-weight: 600;
+        padding: 0 0 8px;
+        border-bottom: 1px solid var(--line-soft);
+      }
+
+      .stock-table td {
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line-soft);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stock-table tr:last-child td {
+        border-bottom: none;
+      }
+
+      .bar {
+        height: 4px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        overflow: hidden;
+        margin-top: 4px;
+      }
+
+      .bar > i {
+        display: block;
+        height: 100%;
+        background: var(--teal);
+        border-radius: inherit;
+      }
+
+      .bar.warn > i {
+        background: var(--amber);
+      }
+
+      /* —— Adaptation drawer —— */
+      .drawer-backdrop,
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.42);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+        z-index: 60;
+      }
+
+      .drawer-backdrop.open,
+      .modal-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: min(420px, 100%);
+        height: 100%;
+        background: var(--surface);
+        border-left: 1px solid var(--line);
+        transform: translateX(100%);
+        transition: transform 0.22s ease;
+        z-index: 70;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .drawer.open {
+        transform: translateX(0);
+      }
+
+      .drawer-head,
+      .modal-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .drawer-head h2,
+      .modal-head h2 {
+        margin: 0;
+        font-size: 16px;
+      }
+
+      .drawer-body,
+      .modal-body {
+        padding: 16px 18px;
+        overflow: auto;
+        flex: 1;
+      }
+
+      .drawer-foot,
+      .modal-foot {
+        padding: 12px 18px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        background: var(--surface-2);
+      }
+
+      .hint {
+        margin: 0 0 14px;
+        font-size: 13px;
+        color: var(--ink-soft);
+      }
+
+      .adapt-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      .adapt-table th,
+      .adapt-table td {
+        text-align: left;
+        padding: 8px 6px;
+        border-bottom: 1px solid var(--line-soft);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .adapt-table th {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+      }
+
+      .mul {
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--teal-deep);
+        font-weight: 600;
+      }
+
+      /* —— Settings fullscreen modal —— */
+      .modal {
+        position: fixed;
+        inset: 18px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        z-index: 80;
+        display: flex;
+        flex-direction: column;
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(8px) scale(0.985);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+
+      .modal.open {
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+      }
+
+      @media (max-width: 720px) {
+        .modal {
+          inset: 0;
+          border-radius: 0;
+          border: none;
+        }
+      }
+
+      .settings-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      @media (max-width: 800px) {
+        .settings-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .settings-card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 14px;
+        background: var(--surface-2);
+      }
+
+      .settings-card h3 {
+        margin: 0 0 6px;
+        font-size: 14px;
+      }
+
+      .settings-card p {
+        margin: 0 0 12px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .section-placeholder {
+        display: none;
+        padding: 48px 18px;
+        text-align: center;
+        color: var(--muted);
+        border: 1px dashed var(--line);
+        border-radius: var(--radius);
+        background: var(--surface);
+      }
+
+      .section-placeholder strong {
+        display: block;
+        color: var(--ink);
+        margin-bottom: 6px;
+        font-size: 15px;
+      }
+
+      body.hide-main .main-only {
+        display: none;
+      }
+
+      body.show-ops .ops-only,
+      body.show-auto .auto-only,
+      body.show-reports .reports-only,
+      body.show-growth .growth-only {
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mock-banner">
+      HTML-макет C · переработка главного экрана
+      <strong>· не продакшен</strong>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">RN</div>
+        <span>Retail Network Sim</span>
+      </div>
+
+      <div class="metrics" aria-label="Ключевые показатели">
+        <div class="metric">
+          <div class="label">Этап</div>
+          <div class="value">
+            Ларёк
+            <span class="tag">0/1</span>
+          </div>
+        </div>
+        <div class="metric">
+          <div class="label">День</div>
+          <div class="value">15</div>
+          <div class="sub">понедельник</div>
+        </div>
+        <div class="metric">
+          <div class="label">Касса</div>
+          <div class="value">47 100,00 ₽</div>
+        </div>
+        <div class="metric">
+          <div class="label">Владелец</div>
+          <div class="value">0,00 ₽</div>
+        </div>
+        <div class="metric">
+          <div class="label">Аренда</div>
+          <div class="value">800 ₽</div>
+          <div class="sub">в день</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button
+          type="button"
+          class="chip-btn"
+          id="adaptation-toggle"
+          aria-expanded="false"
+          aria-controls="adaptation-drawer"
+          title="Адаптация спроса"
+        >
+          <span class="dot" aria-hidden="true"></span>
+          Адаптация
+          <span style="color: var(--muted); font-weight: 500">×1.00–1.12</span>
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          id="settings-open"
+          aria-label="Настройки"
+          title="Настройки"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path
+              d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9c.26.63.9 1.06 1.55 1.06H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51.94Z"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <nav class="nav" role="tablist" aria-label="Разделы">
+      <button type="button" class="nav-btn" role="tab" aria-selected="true" data-screen="main">
+        Главная
+      </button>
+      <button type="button" class="nav-btn" role="tab" aria-selected="false" data-screen="ops">
+        Операции
+      </button>
+      <button type="button" class="nav-btn" role="tab" aria-selected="false" data-screen="auto">
+        Автоматика
+      </button>
+      <button type="button" class="nav-btn" role="tab" aria-selected="false" data-screen="reports">
+        Отчёты
+      </button>
+      <button type="button" class="nav-btn" role="tab" aria-selected="false" data-screen="growth">
+        Развитие
+      </button>
+      <div class="nav-note">Без вкладок «Схема» и «Настройки» · схема на главной</div>
+    </nav>
+
+    <main class="page">
+      <div class="mobile-metrics" aria-hidden="true">
+        <div class="metric">
+          <div class="label">Этап</div>
+          <div class="value">Ларёк · 0/1</div>
+        </div>
+        <div class="metric">
+          <div class="label">День</div>
+          <div class="value">15 · пн</div>
+        </div>
+        <div class="metric">
+          <div class="label">Касса</div>
+          <div class="value">47 100 ₽</div>
+        </div>
+        <div class="metric">
+          <div class="label">Владелец</div>
+          <div class="value">0 ₽</div>
+        </div>
+      </div>
+
+      <div class="grid main-only">
+        <section class="panel" aria-label="Схема точки">
+          <div class="panel-head">
+            <h2>Топология точки</h2>
+            <div class="meta">STAGE · stall · 1 REG · 1 WH</div>
+          </div>
+          <div class="panel-body">
+            <div class="scheme">
+              <div class="scheme-grid" aria-hidden="true"></div>
+              <svg
+                class="scheme-svg"
+                viewBox="0 0 720 420"
+                role="img"
+                aria-label="Схема: 1 касса и 1 склад"
+              >
+                <defs>
+                  <marker
+                    id="arrow"
+                    viewBox="0 0 10 10"
+                    refX="8"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    orient="auto-start-reverse"
+                  >
+                    <path d="M0 0 L10 5 L0 10 z" fill="#94a3b8" />
+                  </marker>
+                  <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.08" />
+                  </filter>
+                </defs>
+
+                <!-- flow lines -->
+                <path
+                  d="M360 118 L360 168"
+                  stroke="#94a3b8"
+                  stroke-width="2"
+                  fill="none"
+                  marker-end="url(#arrow)"
+                  stroke-dasharray="4 4"
+                />
+                <path
+                  d="M210 250 C210 210, 300 190, 360 190"
+                  stroke="#94a3b8"
+                  stroke-width="1.5"
+                  fill="none"
+                  opacity="0.7"
+                />
+                <path
+                  d="M510 250 C510 210, 420 190, 360 190"
+                  stroke="#94a3b8"
+                  stroke-width="1.5"
+                  fill="none"
+                  opacity="0.7"
+                />
+
+                <!-- inbound -->
+                <g transform="translate(48 210)">
+                  <rect
+                    width="140"
+                    height="80"
+                    rx="8"
+                    fill="#fff"
+                    stroke="#cbd5e1"
+                    filter="url(#soft)"
+                  />
+                  <text x="14" y="24" font-size="10" fill="#64748b" font-family="IBM Plex Mono, monospace">
+                    IN
+                  </text>
+                  <text x="14" y="46" font-size="13" font-weight="600" fill="#0f1c24" font-family="IBM Plex Sans, sans-serif">
+                    Поставки
+                  </text>
+                  <text x="14" y="66" font-size="12" fill="#64748b" font-family="IBM Plex Sans, sans-serif">
+                    в пути: 0
+                  </text>
+                </g>
+
+                <!-- register -->
+                <g transform="translate(280 48)">
+                  <rect
+                    width="160"
+                    height="70"
+                    rx="10"
+                    fill="#0f766e"
+                    stroke="#0b5f59"
+                    filter="url(#soft)"
+                  />
+                  <circle cx="18" cy="18" r="4" fill="#5eead4" />
+                  <text x="30" y="22" font-size="10" fill="#ccfbf1" font-family="IBM Plex Mono, monospace">
+                    REG-01
+                  </text>
+                  <text x="16" y="46" font-size="15" font-weight="600" fill="#fff" font-family="IBM Plex Sans, sans-serif">
+                    Касса 1
+                  </text>
+                </g>
+
+                <!-- warehouse -->
+                <g transform="translate(200 176)">
+                  <rect
+                    width="320"
+                    height="168"
+                    rx="12"
+                    fill="#fff"
+                    stroke="#334155"
+                    stroke-width="1.5"
+                    filter="url(#soft)"
+                  />
+                  <rect x="0" y="0" width="320" height="36" rx="12" fill="#334155" />
+                  <rect x="0" y="20" width="320" height="16" fill="#334155" />
+                  <text x="14" y="24" font-size="11" fill="#e2e8f0" font-family="IBM Plex Mono, monospace">
+                    WH-01 · СКЛАД
+                  </text>
+                  <text x="250" y="24" font-size="11" fill="#94a3b8" font-family="IBM Plex Mono, monospace">
+                    SKU 5
+                  </text>
+
+                  <!-- sku chips -->
+                  <g font-family="IBM Plex Sans, sans-serif" font-size="12">
+                    <rect x="16" y="52" width="88" height="28" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+                    <text x="28" y="70" fill="#0f1c24">Молоко</text>
+                    <rect x="116" y="52" width="88" height="28" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+                    <text x="136" y="70" fill="#0f1c24">Хлеб</text>
+                    <rect x="216" y="52" width="88" height="28" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+                    <text x="236" y="70" fill="#0f1c24">Яйца</text>
+
+                    <rect x="16" y="92" width="88" height="28" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+                    <text x="34" y="110" fill="#0f1c24">Вода</text>
+                    <rect x="116" y="92" width="88" height="28" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+                    <text x="140" y="110" fill="#0f1c24">Сыр</text>
+                    <rect x="216" y="92" width="88" height="28" rx="6" fill="#ecfdf5" stroke="#99f6e4" />
+                    <text x="232" y="110" fill="#0f766e">OK</text>
+                  </g>
+
+                  <text
+                    x="16"
+                    y="148"
+                    font-size="11"
+                    fill="#64748b"
+                    font-family="IBM Plex Mono, monospace"
+                  >
+                    CAPACITY · NORMAL · NO ALERTS
+                  </text>
+                </g>
+
+                <!-- outbound / owner -->
+                <g transform="translate(532 210)">
+                  <rect
+                    width="140"
+                    height="80"
+                    rx="8"
+                    fill="#fff"
+                    stroke="#cbd5e1"
+                    filter="url(#soft)"
+                  />
+                  <text x="14" y="24" font-size="10" fill="#64748b" font-family="IBM Plex Mono, monospace">
+                    OUT
+                  </text>
+                  <text x="14" y="46" font-size="13" font-weight="600" fill="#0f1c24" font-family="IBM Plex Sans, sans-serif">
+                    Владелец
+                  </text>
+                  <text x="14" y="66" font-size="12" fill="#64748b" font-family="IBM Plex Sans, sans-serif">
+                    вывод: 0 ₽
+                  </text>
+                </g>
+              </svg>
+            </div>
+            <div class="legend">
+              <span><i class="swatch register"></i>Касса</span>
+              <span><i class="swatch stock"></i>Склад</span>
+              <span><i class="swatch flow"></i>Поток операций</span>
+              <span><i class="swatch ok"></i>Остатки в норме</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="stack">
+          <div class="alert" role="status">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 6 9 17l-5-5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <div>
+              <strong style="display: block; margin-bottom: 2px">Критичных остатков нет</strong>
+              Порог контроля: меньше 15 шт. на SKU.
+            </div>
+          </div>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Симуляция</h2>
+              <div class="meta">DAY CYCLE</div>
+            </div>
+            <div class="panel-body">
+              <p class="sim-help">
+                За день: поставки → продажи → аренда → автозаказы. С автоматикой можно прогонять месяц.
+              </p>
+              <div class="kpi-row" style="margin-bottom: 12px">
+                <div class="kpi">
+                  <div class="label">Ожидают поставки</div>
+                  <div class="value">0</div>
+                </div>
+                <div class="kpi">
+                  <div class="label">Касс / складов</div>
+                  <div class="value">1 / 1</div>
+                </div>
+              </div>
+              <div class="sim-controls">
+                <button type="button" class="btn btn-primary">Заказать / вывод</button>
+                <input class="days-input" type="number" min="1" value="1" aria-label="Число дней" />
+                <button type="button" class="btn">N дней</button>
+                <button type="button" class="btn">Месяц</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Остатки</h2>
+              <div class="meta">QUICK VIEW</div>
+            </div>
+            <div class="panel-body" style="padding-top: 10px">
+              <table class="stock-table">
+                <thead>
+                  <tr>
+                    <th>Товар</th>
+                    <th>Кол-во</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      Молоко
+                      <div class="bar"><i style="width: 72%"></i></div>
+                    </td>
+                    <td>36</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      Хлеб
+                      <div class="bar"><i style="width: 58%"></i></div>
+                    </td>
+                    <td>29</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      Яйца
+                      <div class="bar warn"><i style="width: 34%"></i></div>
+                    </td>
+                    <td>17</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      Вода
+                      <div class="bar"><i style="width: 80%"></i></div>
+                    </td>
+                    <td>40</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      Сыр
+                      <div class="bar"><i style="width: 48%"></i></div>
+                    </td>
+                    <td>24</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <div class="section-placeholder ops-only">
+        <strong>Операции</strong>
+        Заказы, ожидание поставок, продажи, вывод средств, журнал.
+      </div>
+      <div class="section-placeholder auto-only">
+        <strong>Автоматика</strong>
+        Правила автозаказа и видимость срабатываний в истории.
+      </div>
+      <div class="section-placeholder reports-only">
+        <strong>Отчёты</strong>
+        Итоги по кассе, продажам и выводам (бывший «Итоги»).
+      </div>
+      <div class="section-placeholder growth-only">
+        <strong>Развитие</strong>
+        Этапы ларёк → магазин → сеть и условия перехода.
+      </div>
+    </main>
+
+    <!-- Adaptation drawer -->
+    <div class="drawer-backdrop" id="adaptation-backdrop" hidden></div>
+    <aside
+      class="drawer"
+      id="adaptation-drawer"
+      aria-hidden="true"
+      aria-labelledby="adaptation-title"
+    >
+      <div class="drawer-head">
+        <h2 id="adaptation-title">Адаптация спроса</h2>
+        <button type="button" class="icon-btn" id="adaptation-close" aria-label="Закрыть">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 6l12 12M18 6 6 18" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div class="drawer-body">
+        <p class="hint">
+          Множители меняются по накопленным продажам и влияют только на будущие дни. Параметры
+          видны и сбрасываются явно.
+        </p>
+        <table class="adapt-table" aria-label="Адаптация">
+          <thead>
+            <tr>
+              <th>Товар</th>
+              <th>База</th>
+              <th>Множ.</th>
+              <th>/день</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Молоко</td>
+              <td>8</td>
+              <td class="mul">×1.12</td>
+              <td>9</td>
+            </tr>
+            <tr>
+              <td>Хлеб</td>
+              <td>10</td>
+              <td class="mul">×1.05</td>
+              <td>11</td>
+            </tr>
+            <tr>
+              <td>Яйца</td>
+              <td>4</td>
+              <td class="mul">×1.00</td>
+              <td>4</td>
+            </tr>
+            <tr>
+              <td>Вода</td>
+              <td>6</td>
+              <td class="mul">×1.08</td>
+              <td>6</td>
+            </tr>
+            <tr>
+              <td>Сыр</td>
+              <td>3</td>
+              <td class="mul">×1.00</td>
+              <td>3</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="drawer-foot">
+        <button type="button" class="btn" style="color: #b91c1c; border-color: #fecaca">
+          Сбросить адаптацию
+        </button>
+        <button type="button" class="btn btn-primary" id="adaptation-done">Готово</button>
+      </div>
+    </aside>
+
+    <!-- Settings fullscreen modal -->
+    <div class="modal-backdrop" id="settings-backdrop" hidden></div>
+    <div
+      class="modal"
+      id="settings-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
+      aria-hidden="true"
+    >
+      <div class="modal-head">
+        <h2 id="settings-title">Настройки</h2>
+        <button type="button" class="icon-btn" id="settings-close" aria-label="Закрыть настройки">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M6 6l12 12M18 6 6 18" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-grid">
+          <div class="settings-card">
+            <h3>Состояние симулятора</h3>
+            <p>Экспорт и импорт JSON для бэкапа и проверки. Сброс возвращает к старту.</p>
+            <div class="sim-controls">
+              <button type="button" class="btn btn-primary">Экспорт JSON</button>
+              <button type="button" class="btn">Импорт JSON</button>
+              <button type="button" class="btn" style="color: #b91c1c; border-color: #fecaca">
+                Сброс
+              </button>
+            </div>
+          </div>
+          <div class="settings-card">
+            <h3>Правила этапов</h3>
+            <p>
+              Достаточно выполнить любое из условий перехода (логика «ИЛИ»). Подробности — в разделе
+              «Развитие».
+            </p>
+            <button type="button" class="btn">Открыть развитие</button>
+          </div>
+          <div class="settings-card">
+            <h3>Отображение</h3>
+            <p>Плотность таблиц, формат денег, порог «низкого остатка».</p>
+            <button type="button" class="btn" disabled>Позже</button>
+          </div>
+          <div class="settings-card">
+            <h3>О симуляторе</h3>
+            <p>Операционный симулятор розничной сети · localStorage · GitHub Pages.</p>
+            <div class="meta" style="font-family: var(--mono); font-size: 12px; color: var(--muted)">
+              schema v1 · mock UI
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-primary" id="settings-done">Закрыть</button>
+      </div>
+    </div>
+
+    <script>
+      const body = document.body
+      const navButtons = [...document.querySelectorAll('.nav-btn')]
+      const adaptationToggle = document.getElementById('adaptation-toggle')
+      const adaptationDrawer = document.getElementById('adaptation-drawer')
+      const adaptationBackdrop = document.getElementById('adaptation-backdrop')
+      const adaptationClose = document.getElementById('adaptation-close')
+      const adaptationDone = document.getElementById('adaptation-done')
+      const settingsOpen = document.getElementById('settings-open')
+      const settingsModal = document.getElementById('settings-modal')
+      const settingsBackdrop = document.getElementById('settings-backdrop')
+      const settingsClose = document.getElementById('settings-close')
+      const settingsDone = document.getElementById('settings-done')
+
+      function setScreen(screen) {
+        body.classList.remove('hide-main', 'show-ops', 'show-auto', 'show-reports', 'show-growth')
+        navButtons.forEach((btn) => {
+          btn.setAttribute('aria-selected', String(btn.dataset.screen === screen))
+        })
+        if (screen === 'main') return
+        body.classList.add('hide-main')
+        if (screen === 'ops') body.classList.add('show-ops')
+        if (screen === 'auto') body.classList.add('show-auto')
+        if (screen === 'reports') body.classList.add('show-reports')
+        if (screen === 'growth') body.classList.add('show-growth')
+      }
+
+      navButtons.forEach((btn) => {
+        btn.addEventListener('click', () => setScreen(btn.dataset.screen))
+      })
+
+      function openAdaptation() {
+        adaptationBackdrop.hidden = false
+        adaptationDrawer.classList.add('open')
+        adaptationBackdrop.classList.add('open')
+        adaptationDrawer.setAttribute('aria-hidden', 'false')
+        adaptationToggle.classList.add('active')
+        adaptationToggle.setAttribute('aria-expanded', 'true')
+      }
+
+      function closeAdaptation() {
+        adaptationDrawer.classList.remove('open')
+        adaptationBackdrop.classList.remove('open')
+        adaptationDrawer.setAttribute('aria-hidden', 'true')
+        adaptationToggle.classList.remove('active')
+        adaptationToggle.setAttribute('aria-expanded', 'false')
+        window.setTimeout(() => {
+          adaptationBackdrop.hidden = true
+        }, 200)
+      }
+
+      function openSettings() {
+        settingsBackdrop.hidden = false
+        settingsModal.classList.add('open')
+        settingsBackdrop.classList.add('open')
+        settingsModal.setAttribute('aria-hidden', 'false')
+      }
+
+      function closeSettings() {
+        settingsModal.classList.remove('open')
+        settingsBackdrop.classList.remove('open')
+        settingsModal.setAttribute('aria-hidden', 'true')
+        window.setTimeout(() => {
+          settingsBackdrop.hidden = true
+        }, 180)
+      }
+
+      adaptationToggle.addEventListener('click', () => {
+        if (adaptationDrawer.classList.contains('open')) closeAdaptation()
+        else openAdaptation()
+      })
+      adaptationClose.addEventListener('click', closeAdaptation)
+      adaptationDone.addEventListener('click', closeAdaptation)
+      adaptationBackdrop.addEventListener('click', closeAdaptation)
+
+      settingsOpen.addEventListener('click', openSettings)
+      settingsClose.addEventListener('click', closeSettings)
+      settingsDone.addEventListener('click', closeSettings)
+      settingsBackdrop.addEventListener('click', closeSettings)
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return
+        if (settingsModal.classList.contains('open')) closeSettings()
+        else if (adaptationDrawer.classList.contains('open')) closeAdaptation()
+      })
+    </script>
+  </body>
+</html>

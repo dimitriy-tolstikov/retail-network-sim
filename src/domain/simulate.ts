@@ -1,0 +1,81 @@
+import { getStoreStockQuantity, runAutomation } from './automation'
+import { getDailyDemand, updateAdaptationAfterSales, type ProductSales } from './demand'
+import { applySale } from './operations'
+import { deliverPendingOrders } from './orders'
+import { chargeDailyRent } from './rent'
+import { DomainError, type SimulationState } from './types'
+
+export interface SimulateDaysOptions {
+  days: number
+  idFactory: () => string
+  /** Base ISO timestamp; day index is appended for stable ordering within the batch. */
+  nowIso?: string
+}
+
+/**
+ * Simulate N days of deliveries → demand sales → rent → automation orders.
+ *
+ * Per day:
+ * 1. Deliver pending orders due today (stock arrives; cash already paid).
+ * 2. For each store × catalog product: sell min(demand, stock) via applySale.
+ * 3. Charge daily rent per store.
+ * 4. runAutomation: place delayed orders for the next day when stock is low.
+ * 5. day += 1
+ *
+ * After the full batch: updateAdaptationAfterSales once so adaptation affects
+ * only future simulations.
+ */
+export function simulateDays(
+  state: SimulationState,
+  options: SimulateDaysOptions,
+): SimulationState {
+  if (!Number.isInteger(options.days) || options.days <= 0) {
+    throw new DomainError('INVALID_QUANTITY', 'Число дней должно быть целым положительным числом')
+  }
+
+  const baseIso = options.nowIso ?? new Date().toISOString()
+  let next = state
+  const aggregatedSales: ProductSales[] = []
+
+  for (let dayOffset = 0; dayOffset < options.days; dayOffset += 1) {
+    const at = dayTimestamp(baseIso, dayOffset)
+
+    next = deliverPendingOrders(next, { at, idFactory: options.idFactory })
+
+    for (const store of next.stores) {
+      for (const product of next.catalog) {
+        const demand = getDailyDemand(next, product.id)
+        if (demand <= 0) continue
+
+        const currentStore = next.stores.find((item) => item.id === store.id)!
+        const available = getStoreStockQuantity(currentStore, product.id)
+        const quantity = Math.min(demand, available)
+        if (quantity <= 0) continue
+
+        next = applySale(next, {
+          storeId: store.id,
+          productId: product.id,
+          quantity,
+          at,
+          operationId: options.idFactory(),
+        })
+        aggregatedSales.push({ productId: product.id, quantity })
+      }
+    }
+
+    next = chargeDailyRent(next, { at, idFactory: options.idFactory })
+    next = runAutomation(next, { at, idFactory: options.idFactory })
+    next = { ...next, day: next.day + 1 }
+  }
+
+  return updateAdaptationAfterSales(next, aggregatedSales)
+}
+
+function dayTimestamp(baseIso: string, dayOffset: number): string {
+  const date = new Date(baseIso)
+  if (Number.isNaN(date.getTime())) {
+    return `${baseIso}+day-${dayOffset}`
+  }
+  date.setUTCDate(date.getUTCDate() + dayOffset)
+  return date.toISOString()
+}

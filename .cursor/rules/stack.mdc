@@ -1,0 +1,20 @@
+---
+description: Project stack and layering for the retail network simulator
+alwaysApply: true
+---
+
+# Stack and layers
+
+- TypeScript + React + Vite + Ant Design
+- Pure frontend: `localStorage` + JSON import/export, GitHub Pages (`base: './'`)
+- Simulator UX, not a game
+- Import via `@/` alias into `src/`
+
+Layers:
+
+- `domain/` — pure functions and types
+- `storage/` — persistence and serialization
+- `ui/` — Ant Design screens/components
+- `app/` — composition root
+
+Do not introduce a backend or a global state library unless explicitly requested.

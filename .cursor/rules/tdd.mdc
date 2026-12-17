@@ -1,0 +1,23 @@
+---
+description: TDD workflow — test first, then code; bugfix starts with a failing test
+alwaysApply: true
+---
+
+# TDD
+
+Follow `AGENTS.md`.
+
+When adding behavior:
+
+1. Write a failing test in `src/**/*.test.ts(x)`.
+2. Run `npm run test` (or `test:watch`) and confirm it fails for the right reason.
+3. Implement the minimum code to pass.
+4. Refactor only while tests stay green.
+
+When fixing a bug:
+
+1. Add a regression test that fails.
+2. Fix the code.
+3. Do not claim the bug fixed without the new test.
+
+Domain logic belongs in `src/domain/` and must not import React or Ant Design.

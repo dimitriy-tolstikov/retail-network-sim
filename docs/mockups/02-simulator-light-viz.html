@@ -1,0 +1,1442 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Макет B — симулятор + лёгкая визуализация</title>
+    <style>
+      :root {
+        --teal-900: #0b4f4a;
+        --teal-800: #0f766e;
+        --teal-700: #0d9488;
+        --teal-100: #ccfbf1;
+        --teal-50: #f0fdfa;
+        --ink: #14212b;
+        --ink-soft: #475569;
+        --muted: #64748b;
+        --line: #e2e8f0;
+        --line-strong: #cbd5e1;
+        --surface: #ffffff;
+        --bg: #f4f7f7;
+        --bg-soft: #eef3f3;
+        --warn: #b45309;
+        --warn-bg: #fffbeb;
+        --danger: #b91c1c;
+        --danger-bg: #fef2f2;
+        --ok: #15803d;
+        --ok-bg: #f0fdf4;
+        --future: #94a3b8;
+        --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
+        --radius: 10px;
+        --font: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        --mono: 'IBM Plex Mono', 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--font);
+        color: var(--ink);
+        background: var(--bg);
+        line-height: 1.45;
+      }
+
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+
+      .mock-banner {
+        background: linear-gradient(90deg, #0f766e 0%, #115e59 55%, #0f172a 100%);
+        color: #ecfeff;
+        text-align: center;
+        padding: 10px 16px;
+        font-size: 13px;
+        letter-spacing: 0.02em;
+        font-weight: 600;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      }
+
+      .mock-banner span {
+        opacity: 0.85;
+        font-weight: 500;
+        margin-left: 8px;
+      }
+
+      .app-header {
+        background: var(--teal-800);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 24px;
+        flex-wrap: wrap;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 650;
+        font-size: 17px;
+      }
+
+      .brand-mark {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.16);
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .header-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        appearance: none;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 7px 12px;
+        cursor: default;
+        background: #fff;
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 550;
+        transition:
+          background 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .btn:hover {
+        background: #f8fafc;
+      }
+
+      .btn-ghost {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+        border-color: rgba(255, 255, 255, 0.22);
+      }
+
+      .btn-ghost:hover {
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      .btn-primary {
+        background: var(--teal-800);
+        color: #fff;
+      }
+
+      .btn-primary:hover {
+        background: var(--teal-900);
+      }
+
+      .btn-outline {
+        background: #fff;
+        border-color: var(--line-strong);
+        color: var(--ink);
+      }
+
+      .btn-sm {
+        padding: 5px 10px;
+        font-size: 12px;
+      }
+
+      .layout {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 20px 20px 48px;
+        display: grid;
+        gap: 16px;
+      }
+
+      .kpi-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .kpi {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 14px 16px;
+        min-height: 88px;
+      }
+
+      .kpi-label {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .kpi-value {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .kpi-sub {
+        margin-top: 4px;
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 2px 9px;
+        font-size: 11px;
+        font-weight: 600;
+        border: 1px solid transparent;
+        white-space: nowrap;
+      }
+
+      .chip-ok {
+        background: var(--ok-bg);
+        color: var(--ok);
+        border-color: #bbf7d0;
+      }
+
+      .chip-warn {
+        background: var(--warn-bg);
+        color: var(--warn);
+        border-color: #fde68a;
+      }
+
+      .chip-danger {
+        background: var(--danger-bg);
+        color: var(--danger);
+        border-color: #fecaca;
+      }
+
+      .chip-neutral {
+        background: #f1f5f9;
+        color: #475569;
+        border-color: #e2e8f0;
+      }
+
+      .chip-teal {
+        background: var(--teal-50);
+        color: var(--teal-900);
+        border-color: #99f6e4;
+      }
+
+      .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .grid-main {
+        display: grid;
+        grid-template-columns: 1.45fr 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+
+      .grid-ops {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 16px;
+        align-items: start;
+      }
+
+      .grid-bottom {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .card-h {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+        background: linear-gradient(180deg, #fff 0%, #fbfdfe 100%);
+      }
+
+      .card-h h2 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 650;
+      }
+
+      .card-h p {
+        margin: 4px 0 0;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .card-b {
+        padding: 16px;
+      }
+
+      .card.muted-future {
+        opacity: 0.62;
+        filter: grayscale(0.15);
+        background: repeating-linear-gradient(-45deg, #fff, #fff 10px, #f8fafc 10px, #f8fafc 20px);
+      }
+
+      .card.muted-future .card-h {
+        background: #f8fafc;
+      }
+
+      .future-tag {
+        font-size: 11px;
+        color: var(--future);
+        border: 1px dashed #cbd5e1;
+        border-radius: 6px;
+        padding: 2px 8px;
+        font-weight: 600;
+      }
+
+      /* Stage diagram */
+      .stage-flow {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr auto 1fr;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 14px;
+      }
+
+      .stage-node {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        background: #fff;
+        min-height: 92px;
+      }
+
+      .stage-node.active {
+        border-color: #5eead4;
+        background: var(--teal-50);
+        box-shadow: inset 0 0 0 1px rgba(15, 118, 110, 0.08);
+      }
+
+      .stage-node.locked {
+        background: #f8fafc;
+        color: var(--muted);
+      }
+
+      .stage-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-weight: 650;
+        font-size: 13px;
+        margin-bottom: 6px;
+      }
+
+      .stage-meta {
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+
+      .stage-node.locked .stage-meta {
+        color: var(--muted);
+      }
+
+      .stage-arrow {
+        color: var(--teal-700);
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .unlock-box {
+        border: 1px dashed #99f6e4;
+        background: var(--teal-50);
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 12px;
+        color: var(--teal-900);
+        display: grid;
+        gap: 4px;
+      }
+
+      .unlock-box strong {
+        font-size: 12px;
+      }
+
+      /* Schematic */
+      .schematic {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 14px;
+      }
+
+      .schematic-block {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        background: #fff;
+        min-height: 110px;
+      }
+
+      .schematic-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin-bottom: 8px;
+        font-weight: 650;
+      }
+
+      .schematic-viz {
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        min-height: 56px;
+      }
+
+      .register {
+        width: 54px;
+        height: 42px;
+        border-radius: 8px;
+        border: 2px solid var(--teal-800);
+        background: linear-gradient(180deg, #fff 0%, #ecfeff 100%);
+        position: relative;
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+        font-weight: 700;
+        color: var(--teal-900);
+      }
+
+      .register::after {
+        content: '';
+        position: absolute;
+        bottom: -8px;
+        left: 8px;
+        right: 8px;
+        height: 6px;
+        border-radius: 0 0 4px 4px;
+        background: #99f6e4;
+      }
+
+      .warehouse {
+        flex: 1;
+        height: 48px;
+        border-radius: 8px;
+        border: 2px dashed #94a3b8;
+        background: repeating-linear-gradient(
+          90deg,
+          #f8fafc,
+          #f8fafc 12px,
+          #eef2f7 12px,
+          #eef2f7 24px
+        );
+        display: grid;
+        place-items: center;
+        font-size: 11px;
+        font-weight: 650;
+        color: var(--ink-soft);
+      }
+
+      .product-list {
+        display: grid;
+        gap: 6px;
+      }
+
+      .product-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: #f8fafc;
+        border: 1px solid #eef2f7;
+      }
+
+      .product-row .qty {
+        font-variant-numeric: tabular-nums;
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--ink-soft);
+      }
+
+      /* Demand chart */
+      .viz-row {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 12px;
+      }
+
+      .spark-wrap {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px;
+        background: #fff;
+      }
+
+      .spark-title {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 8px;
+        font-size: 12px;
+        color: var(--ink-soft);
+        font-weight: 600;
+      }
+
+      .bars {
+        display: flex;
+        align-items: flex-end;
+        gap: 6px;
+        height: 72px;
+      }
+
+      .bar {
+        flex: 1;
+        border-radius: 4px 4px 2px 2px;
+        background: linear-gradient(180deg, var(--teal-700), var(--teal-800));
+        min-width: 8px;
+        opacity: 0.9;
+      }
+
+      .bar.dim {
+        background: #cbd5e1;
+        opacity: 1;
+      }
+
+      .sparkline {
+        width: 100%;
+        height: 72px;
+        display: block;
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      /* Tables */
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+        align-items: center;
+      }
+
+      .field {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: #fff;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        padding: 6px 10px;
+        min-width: 180px;
+        flex: 1;
+      }
+
+      .field input,
+      .field select {
+        border: 0;
+        outline: none;
+        width: 100%;
+        background: transparent;
+        color: var(--ink);
+        font-size: 13px;
+      }
+
+      .field-label {
+        font-size: 11px;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .select-mini {
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        padding: 6px 10px;
+        background: #fff;
+        color: var(--ink);
+        font-size: 13px;
+        min-width: 140px;
+      }
+
+      .table-wrap {
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12.5px;
+        min-width: 560px;
+      }
+
+      th,
+      td {
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: middle;
+      }
+
+      th {
+        background: #f8fafc;
+        color: var(--ink-soft);
+        font-weight: 650;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+
+      tr:last-child td {
+        border-bottom: 0;
+      }
+
+      tr:hover td {
+        background: #f8fffe;
+      }
+
+      .num {
+        font-variant-numeric: tabular-nums;
+        font-family: var(--mono);
+        font-size: 12px;
+        text-align: right;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 6px;
+        padding: 2px 7px;
+        font-size: 11px;
+        font-weight: 650;
+        border: 1px solid transparent;
+      }
+
+      .tag-sale {
+        background: #ecfeff;
+        color: #0f766e;
+        border-color: #99f6e4;
+      }
+
+      .tag-supply {
+        background: #eff6ff;
+        color: #1d4ed8;
+        border-color: #bfdbfe;
+      }
+
+      .tag-auto {
+        background: #f5f3ff;
+        color: #6d28d9;
+        border-color: #ddd6fe;
+      }
+
+      .tag-owner {
+        background: #fff7ed;
+        color: #c2410c;
+        border-color: #fed7aa;
+      }
+
+      /* Reconciliation */
+      .recon {
+        display: grid;
+        gap: 8px;
+      }
+
+      .recon-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 13px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: #f8fafc;
+        border: 1px solid #eef2f7;
+      }
+
+      .recon-row.total {
+        background: var(--teal-50);
+        border-color: #99f6e4;
+        font-weight: 700;
+      }
+
+      .recon-note {
+        margin-top: 10px;
+        font-size: 12px;
+        color: var(--ink-soft);
+        padding: 10px;
+        border-left: 3px solid var(--teal-700);
+        background: #f8fffe;
+      }
+
+      /* Automation / admin */
+      .rule {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 10px;
+        background: #fff;
+      }
+
+      .rule:last-child {
+        margin-bottom: 0;
+      }
+
+      .rule-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+
+      .rule-title {
+        font-weight: 650;
+        font-size: 13px;
+      }
+
+      .rule-body {
+        font-size: 12px;
+        color: var(--ink-soft);
+      }
+
+      .param-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+
+      .param {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+        background: #fff;
+      }
+
+      .param label {
+        display: block;
+        font-size: 11px;
+        color: var(--muted);
+        margin-bottom: 4px;
+        font-weight: 600;
+      }
+
+      .param .value {
+        font-size: 14px;
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .param .hint {
+        margin-top: 2px;
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .admin-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+
+      /* Compliance */
+      .checklist {
+        display: grid;
+        gap: 8px;
+      }
+
+      .check-item {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 10px;
+        align-items: start;
+        padding: 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+      }
+
+      .check-box {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border: 2px solid var(--teal-800);
+        display: grid;
+        place-items: center;
+        margin-top: 1px;
+        font-size: 11px;
+        color: #fff;
+        background: var(--teal-800);
+        font-weight: 700;
+      }
+
+      .check-box.open {
+        background: #fff;
+        color: transparent;
+        border-color: #94a3b8;
+      }
+
+      .check-text {
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .check-meta {
+        font-size: 12px;
+        color: var(--ink-soft);
+        margin-top: 2px;
+        font-weight: 400;
+      }
+
+      .risk-meter {
+        margin-top: 12px;
+        border: 1px solid #fecaca;
+        background: var(--danger-bg);
+        border-radius: 8px;
+        padding: 10px 12px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      .risk-meter strong {
+        color: var(--danger);
+        font-size: 13px;
+      }
+
+      .risk-meter span {
+        font-size: 12px;
+        color: #7f1d1d;
+      }
+
+      /* Future panels content */
+      .ghost-list {
+        display: grid;
+        gap: 8px;
+      }
+
+      .ghost-item {
+        height: 36px;
+        border-radius: 8px;
+        border: 1px dashed #cbd5e1;
+        background: #f8fafc;
+        display: flex;
+        align-items: center;
+        padding: 0 12px;
+        color: var(--future);
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .caption {
+        margin-top: 8px;
+        padding: 16px 18px;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink-soft);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .caption strong {
+        color: var(--ink);
+      }
+
+      .footer-note {
+        text-align: center;
+        font-size: 11px;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+
+      @media (max-width: 1100px) {
+        .kpi-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .grid-main,
+        .grid-ops,
+        .grid-bottom {
+          grid-template-columns: 1fr;
+        }
+
+        .stage-flow {
+          grid-template-columns: 1fr;
+        }
+
+        .stage-arrow {
+          transform: rotate(90deg);
+          justify-self: center;
+        }
+
+        .viz-row,
+        .schematic,
+        .param-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .layout {
+          padding: 12px 12px 32px;
+        }
+
+        .kpi-strip {
+          grid-template-columns: 1fr;
+        }
+
+        .app-header {
+          padding: 12px 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mock-banner">
+      Макет B — симулятор + лёгкая визуализация
+      <span>· операционный UI, не игровая сцена</span>
+    </div>
+
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark">RNS</div>
+        <div>Retail Network Sim · От ларька до сети</div>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-ghost" type="button">Экспорт JSON</button>
+        <button class="btn btn-ghost" type="button">Импорт JSON</button>
+        <button class="btn btn-ghost" type="button">Сброс адаптации</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- KPI strip -->
+      <section class="kpi-strip" aria-label="Ключевые показатели">
+        <article class="kpi">
+          <div class="kpi-label">
+            Этап
+            <span class="chip chip-teal"><span class="dot"></span>активный</span>
+          </div>
+          <div class="kpi-value">Ларёк</div>
+          <div class="kpi-sub">Следующий: Магазин · разблокировка вручную</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Касса магазина</div>
+          <div class="kpi-value">42&nbsp;350 ₽</div>
+          <div class="kpi-sub">Δ за период: +6&nbsp;120 ₽</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">Деньги владельца</div>
+          <div class="kpi-value">18&nbsp;000 ₽</div>
+          <div class="kpi-sub">Отдельно от кассы магазина</div>
+        </article>
+        <article class="kpi">
+          <div class="kpi-label">
+            Остатки
+            <span class="chip chip-warn"><span class="dot"></span>2 алерта</span>
+          </div>
+          <div class="kpi-value">14 SKU</div>
+          <div class="kpi-sub">Молоко — низкий запас · Хлеб — ниже порога</div>
+        </article>
+      </section>
+
+      <!-- Stage + schematic + demand -->
+      <section class="grid-main">
+        <article class="card">
+          <div class="card-h">
+            <div>
+              <h2>Этапы сети</h2>
+              <p>Ручной апгрейд с прозрачными условиями разблокировки</p>
+            </div>
+            <button class="btn btn-primary btn-sm" type="button">Перейти к магазину</button>
+          </div>
+          <div class="card-b">
+            <div class="stage-flow" aria-label="Диаграмма этапов">
+              <div class="stage-node active">
+                <div class="stage-title">
+                  Ларёк
+                  <span class="chip chip-ok">сейчас</span>
+                </div>
+                <div class="stage-meta">1 касса · 1 склад · 1 список товаров</div>
+              </div>
+              <div class="stage-arrow" aria-hidden="true">→</div>
+              <div class="stage-node locked">
+                <div class="stage-title">
+                  Магазин
+                  <span class="chip chip-neutral">закрыт</span>
+                </div>
+                <div class="stage-meta">2+ кассы · 1 склад · шире ассортимент</div>
+              </div>
+              <div class="stage-arrow" aria-hidden="true">→</div>
+              <div class="stage-node locked">
+                <div class="stage-title">
+                  Сеть
+                  <span class="chip chip-neutral">закрыт</span>
+                </div>
+                <div class="stage-meta">Несколько точек · склады без касс</div>
+              </div>
+            </div>
+
+            <div class="unlock-box">
+              <strong>Условие перехода → Магазин</strong>
+              <div>
+                Касса ≥ 80&nbsp;000 ₽ · накопленные продажи ≥ 200 ед. · нет критичных алертов
+                остатков. После апгрейда: вторая касса и расширенные правила автозаказа.
+              </div>
+            </div>
+
+            <div class="schematic" aria-label="Схема ларька">
+              <div class="schematic-block">
+                <div class="schematic-label">Схема точки · ларёк</div>
+                <div class="schematic-viz">
+                  <div class="register">Касса 1</div>
+                  <div class="warehouse">Склад 1</div>
+                </div>
+              </div>
+              <div class="schematic-block">
+                <div class="schematic-label">Список товаров</div>
+                <div class="product-list">
+                  <div class="product-row">
+                    <span>Хлеб белый</span><span class="qty">12 / мин 20</span>
+                  </div>
+                  <div class="product-row">
+                    <span>Молоко 1 л</span><span class="qty">8 / мин 15</span>
+                  </div>
+                  <div class="product-row">
+                    <span>Вода 0.5 л</span><span class="qty">46 / мин 10</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-h">
+            <div>
+              <h2>Спрос и комплаенс · лёгкая визуализация</h2>
+              <p>Спарклайн / бары по дням · статусы требований</p>
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="viz-row">
+              <div class="spark-wrap">
+                <div class="spark-title">
+                  <span>Спрос (ед./день)</span>
+                  <span class="chip chip-teal">адаптация вкл.</span>
+                </div>
+                <svg
+                  class="sparkline"
+                  viewBox="0 0 240 72"
+                  role="img"
+                  aria-label="Спарклайн спроса"
+                >
+                  <defs>
+                    <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#0d9488" stop-opacity="0.28" />
+                      <stop offset="100%" stop-color="#0d9488" stop-opacity="0.02" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M0,48 L20,44 L40,50 L60,36 L80,40 L100,28 L120,32 L140,22 L160,26 L180,18 L200,24 L220,16 L240,20 L240,72 L0,72 Z"
+                    fill="url(#area)"
+                  />
+                  <path
+                    d="M0,48 L20,44 L40,50 L60,36 L80,40 L100,28 L120,32 L140,22 L160,26 L180,18 L200,24 L220,16 L240,20"
+                    fill="none"
+                    stroke="#0f766e"
+                    stroke-width="2.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <circle cx="240" cy="20" r="3.5" fill="#0f766e" />
+                </svg>
+                <div class="legend">
+                  Прогноз на основе накопленных продаж · влияет только на будущие действия
+                </div>
+              </div>
+
+              <div class="spark-wrap">
+                <div class="spark-title">
+                  <span>Продажи за 7 дней</span>
+                  <span>ср. 31</span>
+                </div>
+                <div class="bars" aria-hidden="true">
+                  <div class="bar" style="height: 42%"></div>
+                  <div class="bar" style="height: 55%"></div>
+                  <div class="bar dim" style="height: 28%"></div>
+                  <div class="bar" style="height: 68%"></div>
+                  <div class="bar" style="height: 74%"></div>
+                  <div class="bar" style="height: 61%"></div>
+                  <div class="bar" style="height: 88%"></div>
+                </div>
+                <div class="legend">Пн · Вт · Ср · Чт · Пт · Сб · Вс</div>
+              </div>
+            </div>
+
+            <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px">
+              <span class="chip chip-ok"><span class="dot"></span>ККМ зарегистрирована</span>
+              <span class="chip chip-ok"><span class="dot"></span>Чеки в ОФД</span>
+              <span class="chip chip-warn"><span class="dot"></span>Декларация НДС — срок</span>
+              <span class="chip chip-danger"
+                ><span class="dot"></span>Штрафной риск: маркировка</span
+              >
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Operations + reconciliation -->
+      <section class="grid-ops">
+        <article class="card">
+          <div class="card-h">
+            <div>
+              <h2>Операции</h2>
+              <p>Поиск и фильтры · история с влиянием на остатки и кассу</p>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button class="btn btn-outline btn-sm" type="button">Поставка</button>
+              <button class="btn btn-primary btn-sm" type="button">Продажа</button>
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="toolbar">
+              <label class="field">
+                <span class="field-label">Поиск</span>
+                <input type="search" value="молоко" readonly aria-label="Поиск по операциям" />
+              </label>
+              <select class="select-mini" aria-label="Тип операции" disabled>
+                <option>Все типы</option>
+                <option selected>Продажа</option>
+                <option>Поставка</option>
+                <option>Автозаказ</option>
+                <option>Вывод владельцу</option>
+              </select>
+              <select class="select-mini" aria-label="Период" disabled>
+                <option selected>Сегодня</option>
+                <option>7 дней</option>
+                <option>Период…</option>
+              </select>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Время</th>
+                    <th>Тип</th>
+                    <th>Товар</th>
+                    <th class="num">Кол-во</th>
+                    <th class="num">Сумма</th>
+                    <th>Эффект</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>14:22</td>
+                    <td><span class="tag tag-sale">Продажа</span></td>
+                    <td>Молоко 1 л</td>
+                    <td class="num">2</td>
+                    <td class="num">178 ₽</td>
+                    <td>stock −2 · cash +178</td>
+                  </tr>
+                  <tr>
+                    <td>13:05</td>
+                    <td><span class="tag tag-auto">Автозаказ</span></td>
+                    <td>Хлеб белый</td>
+                    <td class="num">30</td>
+                    <td class="num">−1&nbsp;350 ₽</td>
+                    <td>stock +30 · cash −1350</td>
+                  </tr>
+                  <tr>
+                    <td>11:40</td>
+                    <td><span class="tag tag-supply">Поставка</span></td>
+                    <td>Вода 0.5 л</td>
+                    <td class="num">48</td>
+                    <td class="num">−960 ₽</td>
+                    <td>stock +48 · cash −960</td>
+                  </tr>
+                  <tr>
+                    <td>10:12</td>
+                    <td><span class="tag tag-sale">Продажа</span></td>
+                    <td>Молоко 1 л</td>
+                    <td class="num">1</td>
+                    <td class="num">89 ₽</td>
+                    <td>stock −1 · cash +89</td>
+                  </tr>
+                  <tr>
+                    <td>09:30</td>
+                    <td><span class="tag tag-owner">Вывод</span></td>
+                    <td>— владелец</td>
+                    <td class="num">—</td>
+                    <td class="num">−5&nbsp;000 ₽</td>
+                    <td>cash −5000 · owner +5000</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-h">
+            <div>
+              <h2>Сверка итогов периода</h2>
+              <p>Итоги должны сходиться с записями операций</p>
+            </div>
+            <span class="chip chip-ok"><span class="dot"></span>сходится</span>
+          </div>
+          <div class="card-b">
+            <div class="recon">
+              <div class="recon-row">
+                <span>Выручка (продажи)</span>
+                <span class="num">12&nbsp;480 ₽</span>
+              </div>
+              <div class="recon-row">
+                <span>Закупки / поставки</span>
+                <span class="num">−5&nbsp;160 ₽</span>
+              </div>
+              <div class="recon-row">
+                <span>Автозаказы</span>
+                <span class="num">−1&nbsp;350 ₽</span>
+              </div>
+              <div class="recon-row">
+                <span>Налоги / пошлины (оценка)</span>
+                <span class="num">−850 ₽</span>
+              </div>
+              <div class="recon-row">
+                <span>Вывод владельцу</span>
+                <span class="num">−5&nbsp;000 ₽</span>
+              </div>
+              <div class="recon-row total">
+                <span>Δ кассы магазина</span>
+                <span class="num">+120 ₽</span>
+              </div>
+            </div>
+            <div class="recon-note">
+              Деньги владельца не входят в кассу магазина. Результат периода = выручка − закупки −
+              автозаказы − налоги/штрафы; вывод владельцу уменьшает кассу и увеличивает «деньги
+              владельца».
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Automation, adaptation, compliance -->
+      <section class="grid-bottom">
+        <article class="card">
+          <div class="card-h">
+            <div>
+              <h2>Автоматизация</h2>
+              <p>Правила покупки / настройки · видимы в истории</p>
+            </div>
+            <button class="btn btn-outline btn-sm" type="button">Купить правило</button>
+          </div>
+          <div class="card-b">
+            <div class="rule">
+              <div class="rule-top">
+                <div class="rule-title">Автозаказ при низком остатке</div>
+                <span class="chip chip-ok">активно</span>
+              </div>
+              <div class="rule-body">
+                Если остаток &lt; минимума → заказ партии 30 ед. · сработало сегодня в 13:05 (Хлеб
+                белый).
+              </div>
+            </div>
+            <div class="rule">
+              <div class="rule-top">
+                <div class="rule-title">Ночной отчёт по кассе</div>
+                <span class="chip chip-neutral">купить</span>
+              </div>
+              <div class="rule-body">
+                Стоимость: 2&nbsp;500 ₽ · ежедневная сводка выручки и алертов.
+              </div>
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-primary btn-sm" type="button">Настроить пороги</button>
+              <button class="btn btn-outline btn-sm" type="button">Журнал срабатываний</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-h">
+            <div>
+              <h2>Адаптация / админ</h2>
+              <p>Налоги, пошлины, штрафы, параметры спроса + сброс</p>
+            </div>
+          </div>
+          <div class="card-b">
+            <div class="param-grid">
+              <div class="param">
+                <label>НДС</label>
+                <div class="value">20%</div>
+                <div class="hint">ставка · влияет на будущие итоги</div>
+              </div>
+              <div class="param">
+                <label>Пошлины</label>
+                <div class="value">3%</div>
+                <div class="hint">на импортные позиции</div>
+              </div>
+              <div class="param">
+                <label>Штраф (база)</label>
+                <div class="value">5&nbsp;000 ₽</div>
+                <div class="hint">при нарушении чек-листа</div>
+              </div>
+              <div class="param">
+                <label>Спрос · чувствительность</label>
+                <div class="value">1.18</div>
+                <div class="hint">по накопленным продажам</div>
+              </div>
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-outline btn-sm" type="button">Изменить параметры</button>
+              <button class="btn btn-outline btn-sm" type="button">Сбросить адаптацию</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-h">
+            <div>
+              <h2>Гос. комплаенс</h2>
+              <p>Чек-лист требований · риск штрафа</p>
+            </div>
+            <span class="chip chip-warn">риск средний</span>
+          </div>
+          <div class="card-b">
+            <div class="checklist">
+              <div class="check-item">
+                <div class="check-box" aria-hidden="true">✓</div>
+                <div>
+                  <div class="check-text">Регистрация ККМ</div>
+                  <div class="check-meta">Документ загружен · проверено</div>
+                </div>
+                <span class="chip chip-ok">ok</span>
+              </div>
+              <div class="check-item">
+                <div class="check-box" aria-hidden="true">✓</div>
+                <div>
+                  <div class="check-text">Передача чеков в ОФД</div>
+                  <div class="check-meta">Задержка &lt; 24 ч</div>
+                </div>
+                <span class="chip chip-ok">ok</span>
+              </div>
+              <div class="check-item">
+                <div class="check-box open" aria-hidden="true"></div>
+                <div>
+                  <div class="check-text">Декларация НДС за квартал</div>
+                  <div class="check-meta">Срок через 6 дней</div>
+                </div>
+                <span class="chip chip-warn">срок</span>
+              </div>
+              <div class="check-item">
+                <div class="check-box open" aria-hidden="true"></div>
+                <div>
+                  <div class="check-text">Маркировка молочной продукции</div>
+                  <div class="check-meta">2 SKU без кодов · риск штрафа</div>
+                </div>
+                <span class="chip chip-danger">риск</span>
+              </div>
+            </div>
+            <div class="risk-meter">
+              <strong>Штрафной риск: 5&nbsp;000–15&nbsp;000 ₽</strong>
+              <span>Закройте маркировку, чтобы снизить риск до низкого.</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Future network hooks -->
+      <section class="grid-ops">
+        <article class="card muted-future">
+          <div class="card-h">
+            <div>
+              <h2>Оборудование сети</h2>
+              <p>Хук будущего этапа · склады без касс, парк устройств</p>
+            </div>
+            <span class="future-tag">сеть · позже</span>
+          </div>
+          <div class="card-b">
+            <div class="ghost-list">
+              <div class="ghost-item">Склад «Северный» — без касс · только остатки</div>
+              <div class="ghost-item">Склад «Южный» — без касс · кросс-докинг</div>
+              <div class="ghost-item">Терминалы / весы / принтеры этикеток</div>
+            </div>
+          </div>
+        </article>
+        <article class="card muted-future">
+          <div class="card-h">
+            <div>
+              <h2>Флот / логистика</h2>
+              <p>Хук будущего этапа · доставки между точками</p>
+            </div>
+            <span class="future-tag">сеть · позже</span>
+          </div>
+          <div class="card-b">
+            <div class="ghost-list">
+              <div class="ghost-item">Фургон #1 — маршрут склад → точки</div>
+              <div class="ghost-item">Фургон #2 — не назначен</div>
+              <div class="ghost-item">Окно поставок · слоты 06:00–10:00</div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <div class="caption">
+        <strong>Идея макета:</strong>
+        операционный симулятор учёта с ясными KPI, таблицами операций и сверкой итогов. «Лёгкая
+        визуализация» — схема этапа ларёк→магазин→сеть, мини-схема «1 касса / 1 склад», спарклайн
+        спроса и чипы комплаенса — без игровой сцены с покупателями. Адаптация и автоматизация видны
+        как параметры и журнал, а не как анимация мира.
+      </div>
+      <div class="footer-note">Статические данные · только макет · без сборки</div>
+    </main>
+  </body>
+</html>

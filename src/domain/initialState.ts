@@ -1,0 +1,61 @@
+import { DEFAULT_BASELINE_DEMAND } from './demand'
+import { STALL_STARTING_CASH_CENTS } from './economy'
+import type { AdaptationState, Product, SimulationState } from './types'
+
+/** Realistic retail prices (rubles × 100). Cost ≈ 60–70% of shelf price. */
+const STALL_CATALOG: Product[] = [
+  { id: 'prod-milk', name: 'Молоко', costCents: 7_000, priceCents: 10_000 },
+  { id: 'prod-bread', name: 'Хлеб', costCents: 3_000, priceCents: 5_000 },
+  { id: 'prod-eggs', name: 'Яйца', costCents: 8_000, priceCents: 12_000 },
+  { id: 'prod-water', name: 'Вода', costCents: 2_000, priceCents: 4_000 },
+  { id: 'prod-cheese', name: 'Сыр', costCents: 25_000, priceCents: 35_000 },
+]
+
+function createStallAdaptation(): AdaptationState {
+  const demandMultipliers: Record<string, number> = {}
+  const baselineDemand: Record<string, number> = {}
+  for (const product of STALL_CATALOG) {
+    demandMultipliers[product.id] = 1
+    baselineDemand[product.id] = DEFAULT_BASELINE_DEMAND[product.id]!
+  }
+  return {
+    baselineDemand,
+    demandMultipliers,
+  }
+}
+
+/**
+ * Default automation rule is disabled so the player can review thresholds
+ * before enabling auto-orders (minStock=15, orderQty=40).
+ */
+export function createInitialState(): SimulationState {
+  const firstProductId = STALL_CATALOG[0]!.id
+
+  return {
+    stage: 'stall',
+    day: 1,
+    ownerCashCents: 0,
+    catalog: STALL_CATALOG.map((product) => ({ ...product })),
+    operations: [],
+    pendingOrders: [],
+    cashRegisters: 1,
+    automationRules: [
+      {
+        id: 'rule-auto-order-1',
+        productId: firstProductId,
+        minStock: 15,
+        orderQty: 40,
+        enabled: false,
+      },
+    ],
+    adaptation: createStallAdaptation(),
+    stores: [
+      {
+        id: 'store-1',
+        name: 'Ларёк №1',
+        cashCents: STALL_STARTING_CASH_CENTS,
+        stock: [],
+      },
+    ],
+  }
+}

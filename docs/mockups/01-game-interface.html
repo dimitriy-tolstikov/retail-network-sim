@@ -1,0 +1,1277 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Макет A — игровой интерфейс · От ларька до сети</title>
+    <style>
+      :root {
+        --sky-top: #7ec8e3;
+        --sky-mid: #b8dff0;
+        --sky-bot: #e8f4c8;
+        --ground: #6b9e4a;
+        --ground-dark: #557c3a;
+        --wood: #c48a4a;
+        --wood-dark: #9a6a35;
+        --awning: #e85d4c;
+        --awning-stripe: #f4a261;
+        --panel: #fff8ef;
+        --panel-border: #d4b896;
+        --ink: #2c2416;
+        --muted: #6b5e4a;
+        --hud-gold: #f0c14b;
+        --hud-gold-dark: #c9972a;
+        --hud-teal: #2a9d8f;
+        --hud-rose: #e76f51;
+        --hud-sky: #3d8bfd;
+        --shadow: 0 8px 24px rgba(44, 36, 22, 0.18);
+        --radius: 16px;
+        --font: 'Segoe UI', 'Trebuchet MS', 'Helvetica Neue', Arial, sans-serif;
+        --font-display: 'Segoe UI', 'Trebuchet MS', Geneva, Verdana, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: var(--font);
+        color: var(--ink);
+        background: #3a2f22;
+        line-height: 1.4;
+      }
+
+      /* —— Top banner —— */
+      .mock-banner {
+        background: linear-gradient(90deg, #1f4e5f, #2a6f7a 40%, #1f4e5f);
+        color: #e8f6f8;
+        text-align: center;
+        padding: 0.65rem 1rem;
+        font-size: 0.95rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        border-bottom: 3px solid #f0c14b;
+        position: sticky;
+        top: 0;
+        z-index: 50;
+      }
+
+      .mock-banner span {
+        opacity: 0.75;
+        font-weight: 500;
+        margin-left: 0.5rem;
+        letter-spacing: 0;
+      }
+
+      /* —— Shell —— */
+      .shell {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 1rem 1.25rem 2rem;
+      }
+
+      /* —— HUD —— */
+      .hud {
+        display: grid;
+        grid-template-columns: 1.4fr repeat(4, 1fr);
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+      }
+
+      .hud-card {
+        background: var(--panel);
+        border: 2px solid var(--panel-border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 0.75rem 0.9rem;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .hud-card::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 5px;
+        background: var(--accent, var(--hud-gold));
+      }
+
+      .hud-card.stage {
+        --accent: var(--hud-teal);
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+      }
+
+      .hud-card.cash {
+        --accent: var(--hud-gold);
+      }
+      .hud-card.owner {
+        --accent: var(--hud-rose);
+      }
+      .hud-card.stock {
+        --accent: var(--hud-sky);
+      }
+      .hud-card.day {
+        --accent: #8d6cab;
+      }
+
+      .stage-badge {
+        width: 52px;
+        height: 52px;
+        border-radius: 14px;
+        background: linear-gradient(145deg, #2a9d8f, #1d7a6f);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 1.5rem;
+        flex-shrink: 0;
+        box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.15);
+      }
+
+      .hud-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        font-weight: 700;
+      }
+
+      .hud-value {
+        font-size: 1.35rem;
+        font-weight: 800;
+        font-family: var(--font-display);
+        margin-top: 0.15rem;
+      }
+
+      .hud-sub {
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-top: 0.15rem;
+      }
+
+      .stage-path {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.35rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+
+      .stage-path .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #c9b8a0;
+      }
+
+      .stage-path .dot.on {
+        background: var(--hud-teal);
+        box-shadow: 0 0 0 3px rgba(42, 157, 143, 0.25);
+      }
+
+      .stage-path .dot.next {
+        background: #f0c14b;
+      }
+
+      .stage-path .sep {
+        color: #c9b8a0;
+        font-size: 0.7rem;
+      }
+
+      /* —— Main layout —— */
+      .main {
+        display: grid;
+        grid-template-columns: 1.55fr 1fr;
+        gap: 1rem;
+        align-items: start;
+      }
+
+      /* —— World / stall scene —— */
+      .world {
+        background: var(--panel);
+        border: 2px solid var(--panel-border);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .world-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.75rem 1rem;
+        background: linear-gradient(180deg, #fff1dc, #f5e2c4);
+        border-bottom: 2px solid var(--panel-border);
+      }
+
+      .world-header h2 {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 800;
+      }
+
+      .world-header .tag {
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #1d7a6f;
+        background: rgba(42, 157, 143, 0.15);
+        padding: 0.3rem 0.65rem;
+        border-radius: 999px;
+        border: 1px solid rgba(42, 157, 143, 0.35);
+      }
+
+      .scene {
+        position: relative;
+        height: 340px;
+        background: linear-gradient(
+          180deg,
+          var(--sky-top) 0%,
+          var(--sky-mid) 45%,
+          var(--sky-bot) 72%,
+          var(--ground) 72%,
+          var(--ground-dark) 100%
+        );
+        overflow: hidden;
+      }
+
+      /* clouds */
+      .cloud {
+        position: absolute;
+        background: rgba(255, 255, 255, 0.85);
+        border-radius: 40px;
+        opacity: 0.9;
+        animation: drift 28s linear infinite;
+      }
+
+      .cloud::before,
+      .cloud::after {
+        content: '';
+        position: absolute;
+        background: inherit;
+        border-radius: 50%;
+      }
+
+      .cloud-a {
+        width: 80px;
+        height: 28px;
+        top: 28px;
+        left: -100px;
+      }
+      .cloud-a::before {
+        width: 36px;
+        height: 36px;
+        top: -18px;
+        left: 12px;
+      }
+      .cloud-a::after {
+        width: 28px;
+        height: 28px;
+        top: -12px;
+        left: 40px;
+      }
+
+      .cloud-b {
+        width: 110px;
+        height: 32px;
+        top: 55px;
+        left: -160px;
+        animation-duration: 36s;
+        animation-delay: -12s;
+        opacity: 0.7;
+      }
+      .cloud-b::before {
+        width: 44px;
+        height: 44px;
+        top: -22px;
+        left: 18px;
+      }
+      .cloud-b::after {
+        width: 34px;
+        height: 34px;
+        top: -14px;
+        left: 55px;
+      }
+
+      @keyframes drift {
+        from {
+          transform: translateX(0);
+        }
+        to {
+          transform: translateX(920px);
+        }
+      }
+
+      /* stall */
+      .stall {
+        position: absolute;
+        left: 50%;
+        bottom: 38px;
+        transform: translateX(-50%);
+        width: 280px;
+        height: 200px;
+        z-index: 5;
+      }
+
+      .stall-awning {
+        position: absolute;
+        top: 0;
+        left: 10px;
+        right: 10px;
+        height: 48px;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--awning) 0 28px,
+          var(--awning-stripe) 28px 56px
+        );
+        border-radius: 8px 8px 0 0;
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.12);
+        z-index: 3;
+      }
+
+      .stall-awning::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -10px;
+        height: 14px;
+        background: inherit;
+        clip-path: polygon(
+          0 0,
+          12.5% 100%,
+          25% 0,
+          37.5% 100%,
+          50% 0,
+          62.5% 100%,
+          75% 0,
+          87.5% 100%,
+          100% 0,
+          100% 0,
+          0 0
+        );
+      }
+
+      .stall-sign {
+        position: absolute;
+        top: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 4;
+        background: #fff8ef;
+        border: 2px solid var(--wood-dark);
+        border-radius: 8px;
+        padding: 0.2rem 0.7rem;
+        font-weight: 800;
+        font-size: 0.85rem;
+        white-space: nowrap;
+        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.1);
+      }
+
+      .stall-body {
+        position: absolute;
+        top: 48px;
+        left: 24px;
+        right: 24px;
+        bottom: 0;
+        background: linear-gradient(180deg, #e8c49a, var(--wood));
+        border: 3px solid var(--wood-dark);
+        border-radius: 0 0 10px 10px;
+        z-index: 2;
+      }
+
+      .stall-counter {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 42px;
+        height: 28px;
+        background: var(--wood-dark);
+        border-radius: 4px;
+        z-index: 3;
+      }
+
+      .stall-shelf {
+        position: absolute;
+        left: 18px;
+        right: 18px;
+        top: 18px;
+        height: 56px;
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        align-items: flex-end;
+        z-index: 3;
+      }
+
+      .crate {
+        width: 36px;
+        height: 28px;
+        border-radius: 4px 4px 2px 2px;
+        border: 2px solid rgba(0, 0, 0, 0.15);
+        position: relative;
+      }
+
+      .crate::after {
+        content: '';
+        position: absolute;
+        left: 4px;
+        right: 4px;
+        top: 40%;
+        height: 2px;
+        background: rgba(255, 255, 255, 0.35);
+      }
+
+      .crate.apples {
+        background: #e85d4c;
+      }
+      .crate.bread {
+        background: #e9c46a;
+      }
+      .crate.milk {
+        background: #a8dadc;
+      }
+      .crate.veg {
+        background: #52b788;
+      }
+
+      .register {
+        position: absolute;
+        right: 22px;
+        bottom: 72px;
+        width: 34px;
+        height: 26px;
+        background: #457b9d;
+        border-radius: 4px;
+        border: 2px solid #1d3557;
+        z-index: 4;
+      }
+
+      .register::before {
+        content: '';
+        position: absolute;
+        top: 4px;
+        left: 4px;
+        right: 4px;
+        height: 8px;
+        background: #a8dadc;
+        border-radius: 2px;
+      }
+
+      .vendor {
+        position: absolute;
+        left: 70px;
+        bottom: 72px;
+        z-index: 4;
+        width: 36px;
+        height: 58px;
+      }
+
+      .vendor .head {
+        width: 22px;
+        height: 22px;
+        background: #f4d5b8;
+        border-radius: 50%;
+        margin: 0 auto;
+        border: 2px solid #c48a6a;
+      }
+
+      .vendor .body {
+        width: 28px;
+        height: 30px;
+        margin: 2px auto 0;
+        background: #264653;
+        border-radius: 8px 8px 4px 4px;
+      }
+
+      .vendor .apron {
+        width: 22px;
+        height: 18px;
+        margin: -16px auto 0;
+        background: #e9c46a;
+        border-radius: 0 0 6px 6px;
+      }
+
+      /* customers */
+      .customers {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        pointer-events: none;
+      }
+
+      .customer {
+        position: absolute;
+        bottom: 42px;
+        width: 32px;
+        height: 64px;
+        animation: bob 2.4s ease-in-out infinite;
+      }
+
+      .customer .head {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        margin: 0 auto;
+        border: 2px solid rgba(0, 0, 0, 0.12);
+      }
+
+      .customer .body {
+        width: 24px;
+        height: 34px;
+        margin: 2px auto 0;
+        border-radius: 10px 10px 6px 6px;
+      }
+
+      .customer .legs {
+        display: flex;
+        justify-content: center;
+        gap: 4px;
+        margin-top: 1px;
+      }
+
+      .customer .legs span {
+        width: 7px;
+        height: 10px;
+        border-radius: 0 0 3px 3px;
+        background: #2c2416;
+      }
+
+      .c1 {
+        left: 12%;
+        animation-delay: 0s;
+      }
+      .c1 .head {
+        background: #f2c4a0;
+      }
+      .c1 .body {
+        background: #e76f51;
+      }
+
+      .c2 {
+        left: 22%;
+        animation-delay: 0.4s;
+      }
+      .c2 .head {
+        background: #d4a373;
+      }
+      .c2 .body {
+        background: #457b9d;
+      }
+
+      .c3 {
+        right: 18%;
+        left: auto;
+        animation-delay: 0.8s;
+      }
+      .c3 .head {
+        background: #e8c4a8;
+      }
+      .c3 .body {
+        background: #2a9d8f;
+      }
+
+      .c4 {
+        right: 8%;
+        left: auto;
+        bottom: 48px;
+        animation-delay: 1.2s;
+        opacity: 0.85;
+        transform: scale(0.92);
+      }
+      .c4 .head {
+        background: #c9a27a;
+      }
+      .c4 .body {
+        background: #9b5de5;
+      }
+
+      @keyframes bob {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-4px);
+        }
+      }
+
+      .speech {
+        position: absolute;
+        background: #fff;
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        padding: 0.25rem 0.55rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        white-space: nowrap;
+        top: -28px;
+        left: 50%;
+        transform: translateX(-50%);
+        box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+      }
+
+      .speech::after {
+        content: '';
+        position: absolute;
+        bottom: -7px;
+        left: 50%;
+        margin-left: -5px;
+        border: 5px solid transparent;
+        border-top-color: var(--ink);
+      }
+
+      .speech::before {
+        content: '';
+        position: absolute;
+        bottom: -4px;
+        left: 50%;
+        margin-left: -4px;
+        border: 4px solid transparent;
+        border-top-color: #fff;
+        z-index: 1;
+      }
+
+      .day-badge {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 10;
+        background: rgba(255, 248, 239, 0.92);
+        border: 2px solid var(--panel-border);
+        border-radius: 12px;
+        padding: 0.35rem 0.65rem;
+        font-weight: 800;
+        font-size: 0.8rem;
+        box-shadow: var(--shadow);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+
+      .day-badge .sun {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #f0c14b;
+        box-shadow: 0 0 0 3px rgba(240, 193, 75, 0.35);
+      }
+
+      .queue-hint {
+        position: absolute;
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 10;
+        font-size: 0.75rem;
+        font-weight: 700;
+        color: #fff;
+        background: rgba(44, 36, 22, 0.55);
+        padding: 0.25rem 0.7rem;
+        border-radius: 999px;
+        backdrop-filter: blur(2px);
+      }
+
+      /* —— Actions —— */
+      .actions {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.55rem;
+        padding: 0.85rem 1rem 1rem;
+        background: linear-gradient(180deg, #fff8ef, #f3e6d2);
+        border-top: 2px solid var(--panel-border);
+      }
+
+      .action-btn {
+        appearance: none;
+        border: 2px solid transparent;
+        border-radius: 14px;
+        padding: 0.7rem 0.5rem;
+        font: inherit;
+        font-weight: 800;
+        font-size: 0.82rem;
+        cursor: default;
+        color: #fff;
+        text-align: center;
+        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.18);
+        transform: translateY(0);
+        user-select: none;
+      }
+
+      .action-btn small {
+        display: block;
+        font-weight: 600;
+        font-size: 0.68rem;
+        opacity: 0.85;
+        margin-top: 0.15rem;
+      }
+
+      .action-btn.supply {
+        background: linear-gradient(180deg, #3db89a, #2a9d8f);
+        border-color: #1d7a6f;
+      }
+      .action-btn.sell {
+        background: linear-gradient(180deg, #f0a04b, #e76f51);
+        border-color: #c45c3f;
+      }
+      .action-btn.withdraw {
+        background: linear-gradient(180deg, #6aa8ff, #3d8bfd);
+        border-color: #2a6fd0;
+      }
+      .action-btn.days {
+        background: linear-gradient(180deg, #b08fd4, #8d6cab);
+        border-color: #6e5288;
+      }
+      .action-btn.auto {
+        background: linear-gradient(180deg, #5cb8c4, #3d8e98);
+        border-color: #2f6f77;
+      }
+      .action-btn.upgrade {
+        background: linear-gradient(180deg, #f5d76e, #f0c14b);
+        border-color: #c9972a;
+        color: #2c2416;
+      }
+
+      /* —— Side column —— */
+      .side {
+        display: flex;
+        flex-direction: column;
+        gap: 0.85rem;
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 2px solid var(--panel-border);
+        border-radius: 18px;
+        box-shadow: var(--shadow);
+        overflow: hidden;
+      }
+
+      .panel-h {
+        padding: 0.65rem 0.9rem;
+        background: linear-gradient(180deg, #fff1dc, #f5e2c4);
+        border-bottom: 2px solid var(--panel-border);
+        font-weight: 800;
+        font-size: 0.92rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .panel-h .chip {
+        font-size: 0.7rem;
+        font-weight: 700;
+        background: rgba(61, 139, 253, 0.12);
+        color: #2a6fd0;
+        padding: 0.2rem 0.5rem;
+        border-radius: 999px;
+        border: 1px solid rgba(61, 139, 253, 0.3);
+      }
+
+      .panel-b {
+        padding: 0.75rem 0.9rem;
+      }
+
+      /* inventory list */
+      .inv-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.45rem;
+      }
+
+      .inv-item {
+        display: grid;
+        grid-template-columns: 36px 1fr auto;
+        gap: 0.55rem;
+        align-items: center;
+        padding: 0.45rem 0.5rem;
+        background: #fff;
+        border: 1px solid #ead9c0;
+        border-radius: 12px;
+      }
+
+      .inv-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-size: 1.1rem;
+        font-weight: 800;
+        color: #fff;
+      }
+
+      .inv-icon.a {
+        background: #e85d4c;
+      }
+      .inv-icon.b {
+        background: #e9c46a;
+        color: #2c2416;
+      }
+      .inv-icon.c {
+        background: #457b9d;
+      }
+      .inv-icon.d {
+        background: #52b788;
+      }
+
+      .inv-name {
+        font-weight: 700;
+        font-size: 0.88rem;
+      }
+
+      .inv-meta {
+        font-size: 0.72rem;
+        color: var(--muted);
+      }
+
+      .inv-qty {
+        font-weight: 800;
+        font-size: 0.95rem;
+        text-align: right;
+      }
+
+      .inv-qty span {
+        display: block;
+        font-size: 0.68rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      /* stage roadmap */
+      .roadmap {
+        display: flex;
+        flex-direction: column;
+        gap: 0.55rem;
+      }
+
+      .road-step {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: 0.55rem;
+        align-items: start;
+      }
+
+      .road-num {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 0.78rem;
+        color: #fff;
+        background: #c9b8a0;
+      }
+
+      .road-step.done .road-num {
+        background: var(--hud-teal);
+      }
+      .road-step.current .road-num {
+        background: var(--hud-gold-dark);
+        color: #fff;
+        box-shadow: 0 0 0 3px rgba(240, 193, 75, 0.35);
+      }
+
+      .road-title {
+        font-weight: 800;
+        font-size: 0.88rem;
+      }
+
+      .road-desc {
+        font-size: 0.75rem;
+        color: var(--muted);
+        margin-top: 0.1rem;
+      }
+
+      .progress-bar {
+        margin-top: 0.35rem;
+        height: 8px;
+        background: #ead9c0;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+
+      .progress-bar > i {
+        display: block;
+        height: 100%;
+        width: 42%;
+        background: linear-gradient(90deg, #f0c14b, #e76f51);
+        border-radius: 999px;
+      }
+
+      /* automation + log */
+      .auto-card {
+        background: #fff;
+        border: 1px dashed #c9b8a0;
+        border-radius: 12px;
+        padding: 0.65rem 0.75rem;
+        font-size: 0.82rem;
+      }
+
+      .auto-card strong {
+        color: var(--hud-teal);
+      }
+
+      .log {
+        margin: 0.65rem 0 0;
+        padding: 0;
+        list-style: none;
+        max-height: 140px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+      }
+
+      .log li {
+        font-size: 0.75rem;
+        padding: 0.4rem 0.55rem;
+        background: #fff;
+        border-radius: 8px;
+        border-left: 3px solid #c9b8a0;
+        color: var(--muted);
+      }
+
+      .log li.sale {
+        border-left-color: var(--hud-rose);
+      }
+      .log li.supply {
+        border-left-color: var(--hud-teal);
+      }
+      .log li.auto {
+        border-left-color: #3d8e98;
+      }
+      .log li .t {
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .locked {
+        margin-top: 0.65rem;
+        padding: 0.55rem 0.7rem;
+        background: rgba(232, 93, 76, 0.08);
+        border: 1px solid rgba(232, 93, 76, 0.25);
+        border-radius: 12px;
+        font-size: 0.75rem;
+        color: #a33b2e;
+        font-weight: 600;
+      }
+
+      /* —— Caption —— */
+      .caption {
+        margin-top: 1.25rem;
+        padding: 0.9rem 1.1rem;
+        background: rgba(255, 248, 239, 0.12);
+        border: 1px solid rgba(255, 248, 239, 0.2);
+        border-radius: 14px;
+        color: #e8dcc8;
+        font-size: 0.88rem;
+        line-height: 1.55;
+      }
+
+      .caption strong {
+        color: #f0c14b;
+      }
+
+      /* —— Responsive —— */
+      @media (max-width: 960px) {
+        .hud {
+          grid-template-columns: 1fr 1fr;
+        }
+        .hud-card.stage {
+          grid-column: 1 / -1;
+        }
+        .main {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .hud {
+          grid-template-columns: 1fr;
+        }
+        .actions {
+          grid-template-columns: 1fr 1fr;
+        }
+        .scene {
+          height: 300px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mock-banner">
+      Макет A — игровой интерфейс
+      <span>· От ларька до сети</span>
+    </div>
+
+    <div class="shell">
+      <!-- HUD -->
+      <header class="hud" aria-label="Игровые показатели">
+        <div class="hud-card stage">
+          <div class="stage-badge" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <rect x="4" y="12" width="20" height="12" rx="2" fill="#fff" opacity="0.95" />
+              <path
+                d="M3 12 L14 5 L25 12"
+                stroke="#fff"
+                stroke-width="2.5"
+                fill="none"
+                stroke-linejoin="round"
+              />
+              <rect x="11" y="16" width="6" height="8" rx="1" fill="#1d7a6f" />
+            </svg>
+          </div>
+          <div>
+            <div class="hud-label">Этап бизнеса</div>
+            <div class="hud-value">Ларёк</div>
+            <div class="stage-path" aria-hidden="true">
+              <span class="dot on" title="Ларёк"></span>
+              <span class="sep">→</span>
+              <span class="dot next" title="Магазин"></span>
+              <span class="sep">→</span>
+              <span class="dot" title="Сеть"></span>
+            </div>
+            <div class="hud-sub">1 касса · 1 склад · 1 список товаров</div>
+          </div>
+        </div>
+
+        <div class="hud-card cash">
+          <div class="hud-label">Касса ларька</div>
+          <div class="hud-value">12&nbsp;450 ₽</div>
+          <div class="hud-sub">+840 ₽ сегодня</div>
+        </div>
+
+        <div class="hud-card owner">
+          <div class="hud-label">Деньги владельца</div>
+          <div class="hud-value">3&nbsp;200 ₽</div>
+          <div class="hud-sub">выведено из кассы</div>
+        </div>
+
+        <div class="hud-card stock">
+          <div class="hud-label">Остаток на складе</div>
+          <div class="hud-value">148 шт.</div>
+          <div class="hud-sub">4 позиции</div>
+        </div>
+
+        <div class="hud-card day">
+          <div class="hud-label">Игровой день</div>
+          <div class="hud-value">День 7</div>
+          <div class="hud-sub">утро · очередь 4</div>
+        </div>
+      </header>
+
+      <div class="main">
+        <!-- World scene -->
+        <section class="world" aria-label="Сцена ларька">
+          <div class="world-header">
+            <h2>Уличный ларёк «Уголок»</h2>
+            <span class="tag">Мир игры · сцена</span>
+          </div>
+
+          <div class="scene">
+            <div class="day-badge"><span class="sun" aria-hidden="true"></span> День 7</div>
+
+            <div class="cloud cloud-a" aria-hidden="true"></div>
+            <div class="cloud cloud-b" aria-hidden="true"></div>
+
+            <!-- Stall -->
+            <div class="stall" aria-hidden="true">
+              <div class="stall-awning"></div>
+              <div class="stall-sign">Уголок</div>
+              <div class="stall-body">
+                <div class="stall-shelf">
+                  <div class="crate apples"></div>
+                  <div class="crate bread"></div>
+                  <div class="crate milk"></div>
+                  <div class="crate veg"></div>
+                </div>
+                <div class="vendor">
+                  <div class="head"></div>
+                  <div class="body"></div>
+                  <div class="apron"></div>
+                </div>
+                <div class="register"></div>
+                <div class="stall-counter"></div>
+              </div>
+            </div>
+
+            <!-- Customers -->
+            <div class="customers" aria-hidden="true">
+              <div class="customer c1">
+                <div class="speech">Яблоки?</div>
+                <div class="head"></div>
+                <div class="body"></div>
+                <div class="legs"><span></span><span></span></div>
+              </div>
+              <div class="customer c2">
+                <div class="head"></div>
+                <div class="body"></div>
+                <div class="legs"><span></span><span></span></div>
+              </div>
+              <div class="customer c3">
+                <div class="speech">Хлеб!</div>
+                <div class="head"></div>
+                <div class="body"></div>
+                <div class="legs"><span></span><span></span></div>
+              </div>
+              <div class="customer c4">
+                <div class="head"></div>
+                <div class="body"></div>
+                <div class="legs"><span></span><span></span></div>
+              </div>
+            </div>
+
+            <div class="queue-hint">Покупатели у прилавка · очередь: 4</div>
+          </div>
+
+          <div class="actions" aria-label="Действия игрока">
+            <div class="action-btn supply">
+              Поставка
+              <small>склад ↑ · касса ↓</small>
+            </div>
+            <div class="action-btn sell">
+              Продажа
+              <small>остаток ↓ · выручка ↑</small>
+            </div>
+            <div class="action-btn withdraw">
+              Забрать себе
+              <small>касса → владелец</small>
+            </div>
+            <div class="action-btn days">
+              Прогнать дни
+              <small>поток операций</small>
+            </div>
+            <div class="action-btn auto">
+              Автозаказ
+              <small>правило автоматизации</small>
+            </div>
+            <div class="action-btn upgrade">
+              Улучшить → Магазин
+              <small>ручной переход этапа</small>
+            </div>
+          </div>
+        </section>
+
+        <!-- Side panels -->
+        <aside class="side">
+          <section class="panel">
+            <div class="panel-h">
+              Товары на витрине
+              <span class="chip">поиск / фильтр</span>
+            </div>
+            <div class="panel-b">
+              <ul class="inv-list">
+                <li class="inv-item">
+                  <div class="inv-icon a">Я</div>
+                  <div>
+                    <div class="inv-name">Яблоки</div>
+                    <div class="inv-meta">закуп 45 ₽ · цена 70 ₽</div>
+                  </div>
+                  <div class="inv-qty">42<span>на складе</span></div>
+                </li>
+                <li class="inv-item">
+                  <div class="inv-icon b">Х</div>
+                  <div>
+                    <div class="inv-name">Хлеб</div>
+                    <div class="inv-meta">закуп 28 ₽ · цена 45 ₽</div>
+                  </div>
+                  <div class="inv-qty">36<span>на складе</span></div>
+                </li>
+                <li class="inv-item">
+                  <div class="inv-icon c">М</div>
+                  <div>
+                    <div class="inv-name">Молоко</div>
+                    <div class="inv-meta">закуп 55 ₽ · цена 80 ₽</div>
+                  </div>
+                  <div class="inv-qty">24<span>на складе</span></div>
+                </li>
+                <li class="inv-item">
+                  <div class="inv-icon d">О</div>
+                  <div>
+                    <div class="inv-name">Огурцы</div>
+                    <div class="inv-meta">закуп 30 ₽ · цена 55 ₽</div>
+                  </div>
+                  <div class="inv-qty">46<span>на складе</span></div>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-h">Развитие сети</div>
+            <div class="panel-b">
+              <div class="roadmap">
+                <div class="road-step done">
+                  <div class="road-num">1</div>
+                  <div>
+                    <div class="road-title">Ларёк</div>
+                    <div class="road-desc">1 касса · 1 склад · один список товаров</div>
+                  </div>
+                </div>
+                <div class="road-step current">
+                  <div class="road-num">2</div>
+                  <div>
+                    <div class="road-title">Магазин</div>
+                    <div class="road-desc">несколько касс · один склад · больше потока</div>
+                    <div class="progress-bar" aria-hidden="true">
+                      <i></i>
+                    </div>
+                    <div class="road-desc" style="margin-top: 0.25rem">
+                      До апгрейда: касса ≥ 25&nbsp;000 ₽ · 3 дня подряд в плюсе
+                    </div>
+                  </div>
+                </div>
+                <div class="road-step">
+                  <div class="road-num">3</div>
+                  <div>
+                    <div class="road-title">Торговая сеть</div>
+                    <div class="road-desc">
+                      несколько магазинов · чистые склады · автопарк доставки
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-h">Автоматизация и журнал</div>
+            <div class="panel-b">
+              <div class="auto-card">
+                Правило: если остаток товара &lt; <strong>15</strong> — автозаказ
+                <strong>40</strong> шт.
+                <div style="margin-top: 0.35rem; color: var(--muted)">
+                  Статус: включено · видно в истории
+                </div>
+              </div>
+              <ul class="log">
+                <li class="auto"><span class="t">Автозаказ</span> · молоко ×40 · −2&nbsp;200 ₽</li>
+                <li class="sale"><span class="t">Продажа</span> · яблоки ×3 · +210 ₽</li>
+                <li class="supply"><span class="t">Поставка</span> · хлеб ×20 · −560 ₽</li>
+                <li class="sale"><span class="t">Продажа</span> · огурцы ×5 · +275 ₽</li>
+              </ul>
+              <div class="locked">
+                Позже: требования государства и штрафы появятся на этапе магазина / сети
+              </div>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <p class="caption">
+        <strong>Идея макета:</strong> интерфейс как «мир» — ларёк, покупатели и сцена показывают,
+        что происходит в бизнесе, а HUD и кнопки дают игроку быстрый доступ к деньгам, остаткам и
+        операциям. Таблицы и фильтры остаются рядом, но не вытесняют атмосферу. Статичный wireframe
+        для сравнения со «взрослым» учётным UI (Макет B).
+      </p>
+    </div>
+  </body>
+</html>
