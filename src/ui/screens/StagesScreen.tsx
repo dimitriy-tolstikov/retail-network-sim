@@ -60,14 +60,22 @@ export function StagesScreen({ state, runDomainAction }: ScreenProps) {
         Касс установлено: {state.cashRegisters}.
       </Typography.Paragraph>
 
-      <Card title="Оборудование" size="small">
-        <Space wrap>
-          <Typography.Text>
-            Новая касса — {formatMoney(CASH_REGISTER_COST_CENTS)} (+25% к спросу).
+      {state.stage !== 'stall' ? (
+        <Card title="Оборудование" size="small">
+          <Space wrap>
+            <Typography.Text>
+              Новая касса — {formatMoney(CASH_REGISTER_COST_CENTS)} (+25% к спросу).
+            </Typography.Text>
+            <Button onClick={handleBuyRegister}>Купить кассу</Button>
+          </Space>
+        </Card>
+      ) : (
+        <Card title="Оборудование" size="small">
+          <Typography.Text type="secondary">
+            Оборудование откроется после перехода на этап «Магазин».
           </Typography.Text>
-          <Button onClick={handleBuyRegister}>Купить кассу</Button>
-        </Space>
-      </Card>
+        </Card>
+      )}
 
       <Row gutter={[16, 16]}>
         {STAGE_ORDER.map((stage) => {

@@ -197,6 +197,13 @@ export function buyCashRegister(
   state: SimulationState,
   options: BuyCashRegisterOptions,
 ): SimulationState {
+  if (state.stage === 'stall') {
+    throw new DomainError(
+      'STAGE_REQUIREMENTS_NOT_MET',
+      'Покупка кассы доступна после перехода на этап «Магазин»',
+    )
+  }
+
   const storeId = options.storeId ?? state.stores[0]?.id
   if (!storeId) {
     throw new DomainError('STORE_NOT_FOUND', 'Нет магазина для покупки кассы')

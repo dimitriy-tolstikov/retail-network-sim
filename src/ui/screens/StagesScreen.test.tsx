@@ -17,6 +17,18 @@ describe('StagesScreen', () => {
     expect(within(shop).getByText(/расширенный ассортимент/i)).toBeInTheDocument()
     expect(within(shop).getByText(/1\s*000\s*000|1000000/)).toBeInTheDocument()
 
+    expect(screen.queryByRole('button', { name: 'Купить кассу' })).not.toBeInTheDocument()
+    expect(screen.getByText(/оборудование откроется после перехода/i)).toBeInTheDocument()
+  })
+
+  it('shows buy register on shop stage', () => {
+    renderUi(
+      <StagesScreen
+        {...createScreenProps({
+          state: createTestSimulation({ stage: 'shop', cashRegisters: 2 }),
+        })}
+      />,
+    )
     expect(screen.getByRole('button', { name: 'Купить кассу' })).toBeInTheDocument()
   })
 

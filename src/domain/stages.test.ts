@@ -173,8 +173,23 @@ describe('upgradeStage', () => {
 })
 
 describe('buyCashRegister', () => {
+  it('rejects on stall stage', () => {
+    const state = createTestSimulation({
+      stage: 'stall',
+      companyCashCents: CASH_REGISTER_COST_CENTS + 1_000,
+    })
+    try {
+      buyCashRegister(state, { at: '2026-01-01T00:00:00.000Z', operationId: 'op-reg' })
+      expect.fail('expected buyCashRegister to throw')
+    } catch (error) {
+      expect(error).toBeInstanceOf(DomainError)
+      expect((error as DomainError).code).toBe('STAGE_REQUIREMENTS_NOT_MET')
+    }
+  })
+
   it('deducts cost and increments cashRegisters', () => {
     const state = createTestSimulation({
+      stage: 'shop',
       cashRegisters: 1,
       companyCashCents: CASH_REGISTER_COST_CENTS + 1_000,
     })
@@ -194,6 +209,7 @@ describe('buyCashRegister', () => {
 
   it('rejects when cash is insufficient', () => {
     const state = createTestSimulation({
+      stage: 'shop',
       companyCashCents: 100,
     })
     expect(() =>
