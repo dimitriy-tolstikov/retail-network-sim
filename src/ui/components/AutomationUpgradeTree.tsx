@@ -1,46 +1,16 @@
-import { Button, Card, Space, Tag, Tooltip, Typography } from 'antd'
+import { Alert, Button, Space, Tag, Tooltip, Typography } from 'antd'
 import { useMemo } from 'react'
-import {
-  AUTOMATION_UNLOCKS,
-  getUnlockDef,
-  listUnlockStatuses,
-  type AutomationUnlockId,
-} from '@/domain/automationUnlockCatalog'
+import { listUnlockStatuses } from '@/domain/automationUnlockCatalog'
 import { buyAutomationUnlock } from '@/domain/automationUnlocks'
 import { formatMoney } from '@/domain/money'
 import { createOperationId } from '@/ui/constants'
 import type { ScreenProps } from '@/ui/screens/types'
-
-type TierKey = 'stall' | 'shop'
-
-const TIER_LABELS: Record<TierKey, string> = {
-  stall: 'Уровень I · ларёк',
-  shop: 'Уровень II · магазин и сеть',
-}
-
-function tierForUnlock(id: AutomationUnlockId): TierKey {
-  const def = getUnlockDef(id)
-  if (!def) return 'stall'
-  return def.minStage === 'stall' ? 'stall' : 'shop'
-}
-
-function dependencyDepth(
-  id: AutomationUnlockId,
-  cache = new Map<AutomationUnlockId, number>(),
-): number {
-  const cached = cache.get(id)
-  if (cached !== undefined) return cached
-
-  const def = getUnlockDef(id)
-  if (!def || def.requires.length === 0) {
-    cache.set(id, 0)
-    return 0
-  }
-
-  const depth = 1 + Math.max(...def.requires.map((req) => dependencyDepth(req, cache)))
-  cache.set(id, depth)
-  return depth
-}
+import {
+  buildUpgradeEdgePaths,
+  layoutPurchasableUnlockGraph,
+  UPGRADE_ARROW_LENGTH,
+  UPGRADE_WIRE_CORRIDOR,
+} from './automationUpgradeGraphLayout'
 
 function UnlockNodeCard({
   runDomainAction,
@@ -49,19 +19,23 @@ function UnlockNodeCard({
   runDomainAction: ScreenProps['runDomainAction']
   status: ReturnType<typeof listUnlockStatuses>[number]
 }) {
-  const { id, title, granted, canPurchase, costCents, blockedReason } = status
+  const { id, title, granted, canPurchase, costCents } = status
 
   let statusTag: React.ReactNode
   if (granted) {
-    statusTag = <Tag color="success">Куплено</Tag>
-  } else if (canPurchase) {
-    statusTag = <Tag color="processing">Доступно</Tag>
-  } else {
     statusTag = (
-      <Tooltip title={blockedReason ?? 'Модуль пока недоступен'}>
-        <Tag>Заблокировано</Tag>
-      </Tooltip>
+      <Tag color="success" style={{ margin: 0 }}>
+        Куплено
+      </Tag>
     )
+  } else if (canPurchase) {
+    statusTag = (
+      <Tag color="processing" style={{ margin: 0 }}>
+        Доступно
+      </Tag>
+    )
+  } else {
+    statusTag = <Tag style={{ margin: 0 }}>Закрыто</Tag>
   }
 
   function handleBuy(): void {
@@ -77,110 +51,210 @@ function UnlockNodeCard({
     costCents > 0 ? formatMoney(costCents) : granted ? 'В комплекте' : formatMoney(0)
 
   return (
-    <Card size="small" styles={{ body: { padding: 12 } }}>
-      <Space orientation="vertical" size={8} style={{ width: '100%' }}>
-        <Space wrap align="start" style={{ width: '100%', justifyContent: 'space-between' }}>
-          <Typography.Text strong>{title}</Typography.Text>
-          {statusTag}
-        </Space>
-        <Typography.Text type="secondary">{priceLabel}</Typography.Text>
-        {!granted && blockedReason ? (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {blockedReason}
-          </Typography.Text>
-        ) : null}
-        {canPurchase ? (
-          <Button
-            type="primary"
-            size="small"
-            onClick={handleBuy}
-            aria-label={`Купить ${title.toLowerCase()}`}
-          >
-            Купить
-          </Button>
-        ) : null}
-      </Space>
-    </Card>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateRows: canPurchase ? 'auto auto auto auto' : 'auto auto auto',
+        gap: 6,
+        height: '100%',
+        boxSizing: 'border-box',
+        padding: '8px 10px',
+        borderRadius: 8,
+        border: `1px solid ${
+          granted
+            ? 'var(--ant-color-success-border)'
+            : canPurchase
+              ? 'var(--ant-color-primary-border)'
+              : 'var(--ant-color-border-secondary)'
+        }`,
+        background: granted
+          ? 'var(--ant-color-success-bg)'
+          : canPurchase
+            ? 'var(--ant-color-bg-container)'
+            : 'var(--ant-color-fill-tertiary)',
+        overflow: 'hidden',
+      }}
+    >
+      <Typography.Text
+        strong
+        title={title}
+        style={{
+          fontSize: 12,
+          lineHeight: 1.3,
+          margin: 0,
+          display: '-webkit-box',
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+          color: granted || canPurchase ? undefined : 'var(--ant-color-text-tertiary)',
+        }}
+      >
+        {title}
+      </Typography.Text>
+
+      <div style={{ lineHeight: 1 }}>{statusTag}</div>
+
+      <Typography.Text
+        strong
+        title={priceLabel}
+        style={{
+          margin: 0,
+          fontSize: 12,
+          lineHeight: 1.35,
+          wordBreak: 'break-word',
+          color: granted ? 'var(--ant-color-text-secondary)' : 'var(--ant-color-text)',
+        }}
+      >
+        {priceLabel}
+      </Typography.Text>
+
+      {canPurchase ? (
+        <Button
+          type="primary"
+          size="small"
+          block
+          onClick={handleBuy}
+          aria-label={`Купить ${title.toLowerCase()}`}
+          style={{ fontSize: 12, paddingInline: 8, marginTop: 2 }}
+        >
+          Купить
+        </Button>
+      ) : null}
+    </div>
   )
 }
 
-export type AutomationUpgradeTreeProps = Pick<ScreenProps, 'state' | 'runDomainAction'>
+export type AutomationUpgradeTreeProps = Pick<ScreenProps, 'state' | 'runDomainAction'> & {
+  showCoreHint?: boolean
+}
 
-export function AutomationUpgradeTree({ state, runDomainAction }: AutomationUpgradeTreeProps) {
+export function AutomationUpgradeTree({
+  state,
+  runDomainAction,
+  showCoreHint,
+}: AutomationUpgradeTreeProps) {
   const statuses = useMemo(() => listUnlockStatuses(state), [state])
   const statusById = useMemo(() => new Map(statuses.map((item) => [item.id, item])), [statuses])
-
-  const purchasableIds = useMemo(
-    () => AUTOMATION_UNLOCKS.filter((def) => def.purchasable).map((def) => def.id),
-    [],
-  )
-
-  const tiers = useMemo(() => {
-    const grouped: Record<TierKey, AutomationUnlockId[]> = { stall: [], shop: [] }
-    for (const id of purchasableIds) {
-      grouped[tierForUnlock(id)].push(id)
-    }
-    for (const key of Object.keys(grouped) as TierKey[]) {
-      grouped[key].sort((a, b) => {
-        const depthDiff = dependencyDepth(a) - dependencyDepth(b)
-        if (depthDiff !== 0) return depthDiff
-        return (getUnlockDef(a)?.title ?? a).localeCompare(getUnlockDef(b)?.title ?? '', 'ru')
-      })
-    }
-    return grouped
-  }, [purchasableIds])
+  const graph = useMemo(() => layoutPurchasableUnlockGraph(), [])
+  const edgePaths = useMemo(() => buildUpgradeEdgePaths(graph), [graph])
 
   return (
-    <Card title="Дерево улучшений автоматизации" size="small">
-      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-        Покупайте модули за счёт кассы компании. Сначала откройте модуль автозаказа, затем
-        расширяйте правила по веткам.
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+      {showCoreHint ? (
+        <Alert
+          type="info"
+          showIcon
+          title="Купите модуль автозаказа"
+          description="После покупки откроется вкладка «Правила автоматики»."
+        />
+      ) : null}
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+        Дерево читается сверху вниз: сначала модуль автозаказа, ниже — ветки улучшений. Линии
+        показывают, что нужно купить раньше.
       </Typography.Paragraph>
 
-      <div aria-label="Дерево улучшений автоматизации">
-        {(Object.keys(tiers) as TierKey[]).map((tierKey) => (
-          <section key={tierKey} style={{ marginBottom: 24 }}>
-            <Typography.Title level={5} style={{ marginTop: 0 }}>
-              {TIER_LABELS[tierKey]}
-            </Typography.Title>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-                gap: 12,
-                alignItems: 'start',
-              }}
-            >
-              {tiers[tierKey].map((id) => {
-                const status = statusById.get(id)
-                if (!status) return null
-                const depth = dependencyDepth(id)
-                const def = getUnlockDef(id)
-                const parentId = def?.requires[def.requires.length - 1]
+      <div
+        aria-label="Дерево улучшений автоматизации"
+        style={{
+          overflowX: 'auto',
+          overflowY: 'auto',
+          maxWidth: '100%',
+          maxHeight: 'min(72vh, 920px)',
+          border: '1px solid var(--ant-color-border-secondary)',
+          borderRadius: 8,
+          background: 'var(--ant-color-fill-quaternary)',
+        }}
+      >
+        <div
+          style={{
+            position: 'relative',
+            width: graph.width,
+            height: graph.height,
+            minWidth: graph.width,
+            margin: '0 auto',
+          }}
+        >
+          <svg
+            width={graph.width}
+            height={graph.height}
+            style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+            role="img"
+            aria-label="Связи между улучшениями"
+          >
+            {graph.corridorDividerYs.map((y) => (
+              <line
+                key={y}
+                x1={12}
+                y1={y - UPGRADE_WIRE_CORRIDOR / 2}
+                x2={graph.width - 12}
+                y2={y - UPGRADE_WIRE_CORRIDOR / 2}
+                stroke="var(--ant-color-border-secondary)"
+                strokeDasharray="5 8"
+                opacity={0.55}
+              />
+            ))}
+            {graph.edges.map((edge, index) => (
+              <path
+                key={`${edge.from}->${edge.to}`}
+                d={edgePaths[index]}
+                fill="none"
+                stroke="var(--ant-color-text-quaternary)"
+                strokeWidth={1.5}
+                markerEnd="url(#upgrade-arrow)"
+              />
+            ))}
+            <defs>
+              <marker
+                id="upgrade-arrow"
+                markerUnits="userSpaceOnUse"
+                markerWidth={UPGRADE_ARROW_LENGTH}
+                markerHeight={UPGRADE_ARROW_LENGTH}
+                refX={UPGRADE_ARROW_LENGTH}
+                refY={UPGRADE_ARROW_LENGTH / 2}
+                orient="auto"
+                overflow="visible"
+              >
+                <path
+                  d={`M0,0 L${UPGRADE_ARROW_LENGTH},${UPGRADE_ARROW_LENGTH / 2} L0,${UPGRADE_ARROW_LENGTH} Z`}
+                  fill="var(--ant-color-text-quaternary)"
+                />
+              </marker>
+            </defs>
+          </svg>
 
-                return (
-                  <div
-                    key={id}
-                    data-unlock-id={id}
-                    style={{
-                      marginLeft: depth * 16,
-                      paddingLeft: depth > 0 ? 12 : 0,
-                      borderLeft:
-                        depth > 0 ? '2px solid var(--ant-color-border-secondary)' : undefined,
-                      position: 'relative',
-                    }}
-                    title={
-                      parentId ? `Требует: ${getUnlockDef(parentId)?.title ?? parentId}` : undefined
-                    }
-                  >
-                    <UnlockNodeCard runDomainAction={runDomainAction} status={status} />
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        ))}
+          {graph.nodes.map((node) => {
+            const status = statusById.get(node.id)
+            if (!status) return null
+
+            const tooltipTitle =
+              !status.granted && status.blockedReason ? status.blockedReason : undefined
+
+            const nodeEl = <UnlockNodeCard runDomainAction={runDomainAction} status={status} />
+
+            return (
+              <div
+                key={node.id}
+                data-unlock-id={node.id}
+                style={{
+                  position: 'absolute',
+                  left: node.x,
+                  top: node.y,
+                  width: node.width,
+                  height: node.height,
+                }}
+              >
+                {tooltipTitle ? (
+                  <Tooltip title={tooltipTitle} placement="bottom">
+                    <div style={{ height: '100%' }}>{nodeEl}</div>
+                  </Tooltip>
+                ) : (
+                  nodeEl
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
-    </Card>
+    </Space>
   )
 }

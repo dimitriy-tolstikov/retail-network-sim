@@ -13,13 +13,22 @@ describe('AutomationUpgradeTree', () => {
     renderUi(<AutomationUpgradeTree {...props} />)
 
     expect(screen.getByLabelText('Дерево улучшений автоматизации')).toBeInTheDocument()
+    expect(screen.getByLabelText('Связи между улучшениями')).toBeInTheDocument()
     expect(screen.getByText('Модуль автозаказа')).toBeInTheDocument()
-    expect(screen.getByText('Уровень I · ларёк')).toBeInTheDocument()
-    expect(screen.getByText('Уровень II · магазин и сеть')).toBeInTheDocument()
+  })
+
+  it('shows price and buy control for an affordable unlock', () => {
+    const state = createTestSimulation({ companyCashCents: 10_000_000 })
+    const props = createScreenProps({ state })
+
+    renderUi(<AutomationUpgradeTree {...props} />)
+
+    expect(screen.getByText('25 000,00 ₽')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Купить модуль автозаказа' })).toBeVisible()
   })
 
   it('calls domain action to buy auto-core when affordable', async () => {
-    const state = createTestSimulation({ companyCashCents: 5_000_000 })
+    const state = createTestSimulation({ companyCashCents: 10_000_000 })
     const runDomainAction = vi.fn((recipe: (current: typeof state) => typeof state) => {
       recipe(state)
     })
