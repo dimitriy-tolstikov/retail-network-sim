@@ -26,12 +26,12 @@ describe('isUnlockGranted', () => {
 describe('getUnlockCostCents', () => {
   it('applies stall premium for cond-days-cover and tier-abc on stall', () => {
     const stall = createTestSimulation({ stage: 'stall' })
-    expect(getUnlockCostCents(stall, 'cond-days-cover')).toBe(270_000)
-    expect(getUnlockCostCents(stall, 'tier-abc')).toBe(375_000)
+    expect(getUnlockCostCents(stall, 'cond-days-cover')).toBe(27_000_000)
+    expect(getUnlockCostCents(stall, 'tier-abc')).toBe(37_500_000)
 
     const shop = createTestSimulation({ stage: 'shop' })
-    expect(getUnlockCostCents(shop, 'cond-days-cover')).toBe(180_000)
-    expect(getUnlockCostCents(shop, 'tier-abc')).toBe(250_000)
+    expect(getUnlockCostCents(shop, 'cond-days-cover')).toBe(18_000_000)
+    expect(getUnlockCostCents(shop, 'tier-abc')).toBe(25_000_000)
   })
 })
 
@@ -39,11 +39,11 @@ describe('buyAutomationUnlock', () => {
   const opts = { at: '2026-01-01T00:00:00.000Z', operationId: 'op-unlock' }
 
   it('purchases auto-core and records operation', () => {
-    const state = createTestSimulation({ companyCashCents: 100_000 })
+    const state = createTestSimulation({ companyCashCents: 5_000_000 })
     const next = buyAutomationUnlock(state, 'auto-core', opts)
 
     expect(hasAutomationUnlock(next, 'auto-core')).toBe(true)
-    expect(next.companyCashCents).toBe(75_000)
+    expect(next.companyCashCents).toBe(2_500_000)
     expect(next.operations.some((op) => op.type === 'automation_unlock')).toBe(true)
   })
 

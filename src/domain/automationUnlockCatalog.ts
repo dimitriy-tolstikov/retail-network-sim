@@ -51,7 +51,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'auto-core',
     title: 'Модуль автозаказа',
-    costCents: 25_000,
+    costCents: 2_500_000,
     minStage: 'stall',
     requires: [],
     purchasable: true,
@@ -83,7 +83,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'auto-slot-2',
     title: 'Второй слот правила',
-    costCents: 15_000,
+    costCents: 1_500_000,
     minStage: 'stall',
     requires: ['auto-core'],
     purchasable: true,
@@ -91,7 +91,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'act-fill-to',
     title: 'Довести до уровня',
-    costCents: 35_000,
+    costCents: 3_500_000,
     minStage: 'stall',
     requires: ['auto-core'],
     purchasable: true,
@@ -99,7 +99,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'scope-stall-five',
     title: 'Пакет «весь ларёк»',
-    costCents: 45_000,
+    costCents: 4_500_000,
     minStage: 'stall',
     requires: ['auto-core'],
     purchasable: true,
@@ -107,7 +107,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'cond-pending',
     title: 'Учёт в пути',
-    costCents: 40_000,
+    costCents: 4_000_000,
     minStage: 'stall',
     requires: ['auto-core'],
     purchasable: true,
@@ -115,7 +115,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'preview-dry',
     title: 'Пробный прогон',
-    costCents: 20_000,
+    costCents: 2_000_000,
     minStage: 'stall',
     requires: ['auto-core'],
     purchasable: true,
@@ -123,7 +123,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'log-detail',
     title: 'Подробный журнал',
-    costCents: 18_000,
+    costCents: 1_800_000,
     minStage: 'stall',
     requires: ['auto-core'],
     purchasable: true,
@@ -131,7 +131,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'auto-slot-3',
     title: 'Третий слот',
-    costCents: 30_000,
+    costCents: 3_000_000,
     minStage: 'stall',
     requires: ['auto-slot-2'],
     purchasable: true,
@@ -139,7 +139,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'multi-policy-merge',
     title: 'Слияние конфликтов',
-    costCents: 45_000,
+    costCents: 4_500_000,
     minStage: 'stall',
     requires: ['auto-core'],
     purchasable: true,
@@ -147,7 +147,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'scope-full-catalog',
     title: 'Весь каталог этапа',
-    costCents: 120_000,
+    costCents: 12_000_000,
     minStage: 'shop',
     requires: ['auto-core', 'scope-stall-five'],
     purchasable: true,
@@ -155,7 +155,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'exclude-list',
     title: 'Исключения',
-    costCents: 70_000,
+    costCents: 7_000_000,
     minStage: 'shop',
     requires: ['scope-full-catalog'],
     purchasable: true,
@@ -163,8 +163,8 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'cond-days-cover',
     title: 'Запас в днях',
-    costCents: 180_000,
-    stallPremiumCostCents: 270_000,
+    costCents: 18_000_000,
+    stallPremiumCostCents: 27_000_000,
     minStage: 'stall',
     requires: ['auto-core'],
     purchasable: true,
@@ -172,7 +172,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'param-from-demand',
     title: 'Порог из спроса',
-    costCents: 90_000,
+    costCents: 9_000_000,
     minStage: 'shop',
     requires: ['cond-days-cover'],
     purchasable: true,
@@ -180,7 +180,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'stats-window-7',
     title: 'Статистика 7 дней',
-    costCents: 150_000,
+    costCents: 15_000_000,
     minStage: 'shop',
     requires: ['cond-days-cover'],
     purchasable: true,
@@ -188,7 +188,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'stats-window-30',
     title: 'Статистика 30 дней',
-    costCents: 220_000,
+    costCents: 22_000_000,
     minStage: 'shop',
     requires: ['stats-window-7'],
     purchasable: true,
@@ -196,8 +196,8 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'tier-abc',
     title: 'Классы ABC',
-    costCents: 250_000,
-    stallPremiumCostCents: 375_000,
+    costCents: 25_000_000,
+    stallPremiumCostCents: 37_500_000,
     minStage: 'stall',
     requires: ['stats-window-7'],
     purchasable: true,
@@ -205,7 +205,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'budget-daily',
     title: 'Лимит автозаказа',
-    costCents: 200_000,
+    costCents: 20_000_000,
     minStage: 'shop',
     requires: ['scope-full-catalog'],
     purchasable: true,
@@ -213,7 +213,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'priority-queue',
     title: 'Приоритеты',
-    costCents: 130_000,
+    costCents: 13_000_000,
     minStage: 'shop',
     requires: ['budget-daily'],
     purchasable: true,
@@ -221,7 +221,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'scope-per-store',
     title: 'По магазинам',
-    costCents: 160_000,
+    costCents: 16_000_000,
     minStage: 'shop',
     requires: ['scope-full-catalog'],
     purchasable: true,
@@ -229,7 +229,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'scope-store-override',
     title: 'Разные цели по точкам',
-    costCents: 95_000,
+    costCents: 9_500_000,
     minStage: 'shop',
     requires: ['scope-per-store'],
     purchasable: true,
@@ -237,7 +237,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'adapt-boost',
     title: 'Связка с адаптацией',
-    costCents: 110_000,
+    costCents: 11_000_000,
     minStage: 'shop',
     requires: ['cond-days-cover'],
     purchasable: true,
@@ -245,7 +245,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'auto-slot-5',
     title: 'Пятый слот политики',
-    costCents: 80_000,
+    costCents: 8_000_000,
     minStage: 'shop',
     requires: ['auto-slot-3'],
     purchasable: true,
@@ -253,7 +253,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'auto-slot-10',
     title: 'Десятый слот',
-    costCents: 350_000,
+    costCents: 35_000_000,
     minStage: 'shop',
     requires: ['auto-slot-5'],
     purchasable: true,
@@ -261,7 +261,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'template-presets',
     title: 'Шаблоны политик',
-    costCents: 60_000,
+    costCents: 6_000_000,
     minStage: 'shop',
     requires: ['cond-days-cover'],
     purchasable: true,
