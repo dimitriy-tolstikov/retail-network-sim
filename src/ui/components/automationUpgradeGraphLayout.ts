@@ -377,22 +377,87 @@ function simplifyPoints(points: PathPoint[]): PathPoint[] {
   return result
 }
 
-function occupiedNear(
-  value: number,
-  used: Iterable<number>,
-  pitch: number = UPGRADE_WIRE_PITCH - 0.5,
-): boolean {
-  for (const other of used) {
-    if (Math.abs(other - value) < pitch) return true
-  }
-  return false
-}
+type OrthoSeg = { x1: number; y1: number; x2: number; y2: number; vertical: boolean }
 
 type RoutePlan = {
   edgeIndex: number
+  channelX: number
   points: PathPoint[]
-  horizontalYs: number[]
-  verticalXs: number[]
+}
+
+type TrunkReservation = { x: number; yMin: number; yMax: number }
+
+function segmentsOfPoints(points: PathPoint[]): OrthoSeg[] {
+  const segments: OrthoSeg[] = []
+  for (let index = 1; index < points.length; index += 1) {
+    const a = points[index - 1]!
+    const b = points[index]!
+    if (Math.hypot(a.x - b.x, a.y - b.y) < 3) continue
+    segments.push({
+      x1: a.x,
+      y1: a.y,
+      x2: b.x,
+      y2: b.y,
+      vertical: Math.abs(a.x - b.x) < 0.5,
+    })
+  }
+  return segments
+}
+
+/** Interior orthogonal crossing (T-joints at shared endpoints do not count). */
+function segmentsCrossInterior(a: OrthoSeg, b: OrthoSeg): boolean {
+  if (a.vertical === b.vertical) return false
+  const vertical = a.vertical ? a : b
+  const horizontal = a.vertical ? b : a
+  const x = vertical.x1
+  const y = horizontal.y1
+  const yMin = Math.min(vertical.y1, vertical.y2)
+  const yMax = Math.max(vertical.y1, vertical.y2)
+  const xMin = Math.min(horizontal.x1, horizontal.x2)
+  const xMax = Math.max(horizontal.x1, horizontal.x2)
+  return x > xMin + 1 && x < xMax - 1 && y > yMin + 1 && y < yMax - 1
+}
+
+function segmentsOverlapParallel(a: OrthoSeg, b: OrthoSeg): boolean {
+  if (a.vertical !== b.vertical) return false
+  const pitch = UPGRADE_WIRE_PITCH - 0.5
+  if (a.vertical) {
+    if (Math.abs(a.x1 - b.x1) >= pitch) return false
+    return (
+      Math.min(Math.max(a.y1, a.y2), Math.max(b.y1, b.y2)) -
+        Math.max(Math.min(a.y1, a.y2), Math.min(b.y1, b.y2)) >=
+      10
+    )
+  }
+  if (Math.abs(a.y1 - b.y1) >= pitch) return false
+  return (
+    Math.min(Math.max(a.x1, a.x2), Math.max(b.x1, b.x2)) -
+      Math.max(Math.min(a.x1, a.x2), Math.min(b.x1, b.x2)) >=
+    10
+  )
+}
+
+function countPairConflicts(a: PathPoint[], b: PathPoint[]): { crosses: number; overlaps: number } {
+  const segsA = segmentsOfPoints(a)
+  const segsB = segmentsOfPoints(b)
+  let crosses = 0
+  let overlaps = 0
+  for (const segA of segsA) {
+    for (const segB of segsB) {
+      if (segmentsCrossInterior(segA, segB)) crosses += 1
+      if (segmentsOverlapParallel(segA, segB)) overlaps += 1
+    }
+  }
+  return { crosses, overlaps }
+}
+
+function routeConflictScore(candidate: PathPoint[], others: RoutePlan[]): number {
+  let score = 0
+  for (const other of others) {
+    const { crosses, overlaps } = countPairConflicts(candidate, other.points)
+    score += crosses * 100 + overlaps * 250
+  }
+  return score
 }
 
 function corridorBand(wireY: number): { min: number; max: number } {
@@ -409,7 +474,7 @@ function pickTrackY(
   toX: number,
   nodes: UpgradeGraphNode[],
   ignore: ReadonlySet<AutomationUnlockId>,
-  used: Set<number>,
+  used: ReadonlySet<number>,
 ): number {
   const candidates: number[] = [baseY]
   for (let lane = 1; lane <= 6; lane += 1) {
@@ -417,76 +482,94 @@ function pickTrackY(
   }
   for (const y of candidates) {
     if (y < band.min || y > band.max) continue
-    if (occupiedNear(y, used)) continue
+    if ([...used].some((other) => Math.abs(other - y) < UPGRADE_WIRE_PITCH - 0.5)) continue
     if (horizontalSegmentCrossesNode(y, fromX, toX, nodes, ignore)) continue
     return y
   }
   return clamp(baseY, band.min, band.max)
 }
 
-function nearestFreeGutter(
-  preferredX: number,
+function trunkConflictsReservation(
+  x: number,
   y1: number,
   y2: number,
-  gutters: number[],
-  nodes: UpgradeGraphNode[],
-  ignore: ReadonlySet<AutomationUnlockId>,
-  usedTrunks: Set<number>,
-): number {
-  const ranked = [...gutters].sort(
-    (a, b) => Math.abs(a - preferredX) - Math.abs(b - preferredX) || a - b,
-  )
-  for (const x of ranked) {
-    if (occupiedNear(x, usedTrunks)) continue
-    if (verticalSegmentCrossesNode(x, y1, y2, nodes, ignore)) continue
-    return x
-  }
-  for (const x of ranked) {
-    if (verticalSegmentCrossesNode(x, y1, y2, nodes, ignore)) continue
-    return x
-  }
-  return ranked[0] ?? preferredX
+  reserved: readonly TrunkReservation[],
+): boolean {
+  const yMin = Math.min(y1, y2)
+  const yMax = Math.max(y1, y2)
+  return reserved.some((item) => {
+    if (Math.abs(item.x - x) >= UPGRADE_WIRE_PITCH - 0.5) return false
+    return Math.min(item.yMax, yMax) - Math.max(item.yMin, yMin) >= 10
+  })
 }
 
-function pickEscapeY(
-  source: UpgradeGraphNode,
-  exitX: number,
-  channelX: number,
-  nodes: UpgradeGraphNode[],
-  ignore: ReadonlySet<AutomationUnlockId>,
-  used: Set<number>,
-): number {
-  const gapBottom = source.y + source.height + UPGRADE_SUB_ROW_GAP - 6
-  const band = {
-    min: source.y + source.height + 6,
-    max: Math.max(source.y + source.height + 6, gapBottom),
+function pathLength(points: PathPoint[]): number {
+  let length = 0
+  for (let index = 1; index < points.length; index += 1) {
+    const a = points[index - 1]!
+    const b = points[index]!
+    length += Math.hypot(a.x - b.x, a.y - b.y)
   }
-  return pickTrackY(
-    source.y + source.height + UPGRADE_WIRE_PITCH,
-    band,
-    exitX,
-    channelX,
-    nodes,
-    ignore,
-    used,
-  )
+  return length
 }
 
-function buildInitialRoute(
+function routeInterval(
   edge: UpgradeGraphEdge,
-  edgeIndex: number,
+  source: UpgradeGraphNode,
+  target: UpgradeGraphNode,
+): { left: number; right: number } {
+  // Allow gutters beside the source/target cards, not only the port X values —
+  // entry ports sit on the card, while clear vertical trunks run in adjacent gutters.
+  return {
+    left: Math.min(edge.exitX, edge.entryX, source.x - H_GAP / 2, target.x - H_GAP / 2),
+    right: Math.max(
+      edge.exitX,
+      edge.entryX,
+      source.x + source.width + H_GAP / 2,
+      target.x + target.width + H_GAP / 2,
+    ),
+  }
+}
+
+function zBendPenalty(channelX: number, interval: { left: number; right: number }): number {
+  // Channel outside the source/target span forces an avoidable Z and extra crossings.
+  if (channelX < interval.left - 1 || channelX > interval.right + 1) {
+    const overshoot =
+      channelX < interval.left ? interval.left - channelX : channelX - interval.right
+    return 800 + overshoot * 2
+  }
+  return 0
+}
+
+function cardEdgePenalty(channelX: number, nodes: UpgradeGraphNode[]): number {
+  let penalty = 0
+  for (const node of nodes) {
+    const distLeft = Math.abs(channelX - node.x)
+    const distRight = Math.abs(channelX - (node.x + node.width))
+    const dist = Math.min(distLeft, distRight)
+    if (dist < 6) penalty += 80
+    else if (dist < 12) penalty += 25
+  }
+  return penalty
+}
+
+function buildRoutePointsForChannel(
+  edge: UpgradeGraphEdge,
+  channelX: number,
   nodes: UpgradeGraphNode[],
   nodeById: Map<AutomationUnlockId, UpgradeGraphNode>,
   wireBelowLayer: Readonly<Record<number, number>>,
-  gutters: number[],
-  usedTrunks: Set<number>,
   usedHorizontal: Map<string, Set<number>>,
-): RoutePlan {
+): PathPoint[] | null {
   const ignore = new Set<AutomationUnlockId>([edge.from, edge.to])
   const tipY = edge.toY - UPGRADE_ARROW_GAP
   const stubTopY = tipY - UPGRADE_ENTRY_STUB
   const source = nodeById.get(edge.from)!
   const target = nodeById.get(edge.to)!
+
+  if (verticalSegmentCrossesNode(channelX, source.y + source.height, stubTopY, nodes, ignore)) {
+    return null
+  }
 
   const localApproachMax = stubTopY - 2
   const localApproachMin = Math.min(
@@ -494,66 +577,36 @@ function buildInitialRoute(
     Math.max(target.y - UPGRADE_SUB_ROW_GAP + 8, stubTopY - UPGRADE_WIRE_PITCH * 4),
   )
 
-  const escapeKey = `escape:${edge.from}`
   const approachKey = `approach:${edge.to}`
-  const escapeUsed = usedHorizontal.get(escapeKey) ?? new Set<number>()
   const approachUsed = usedHorizontal.get(approachKey) ?? new Set<number>()
-
-  // Direct vertical only when the whole drop stays in free space (no intermediate cards).
-  if (
-    Math.abs(edge.exitX - edge.entryX) < 0.5 &&
-    !verticalSegmentCrossesNode(edge.exitX, edge.fromY, tipY, nodes, ignore) &&
-    !occupiedNear(edge.exitX, usedTrunks)
-  ) {
-    usedTrunks.add(edge.exitX)
-    return {
-      edgeIndex,
-      points: simplifyPoints([
-        { x: edge.exitX, y: edge.fromY },
-        { x: edge.exitX, y: tipY },
-      ]),
-      horizontalYs: [],
-      verticalXs: [edge.exitX],
-    }
-  }
-
   const approachY = pickTrackY(
     stubTopY - UPGRADE_WIRE_PITCH,
     { min: localApproachMin, max: localApproachMax },
-    edge.entryX,
+    channelX,
     edge.entryX,
     nodes,
     ignore,
     approachUsed,
   )
 
-  // Escape sideways into a gutter immediately below the source card, then run the trunk
-  // only through gutters so lower sub-rows / deeper layers are never pierced.
-  const channelX = nearestFreeGutter(
-    (edge.exitX + edge.entryX) / 2,
-    source.y + source.height,
-    approachY,
-    gutters,
-    nodes,
-    ignore,
-    usedTrunks,
-  )
-
+  // Always escape into a gutter below the source card when the drop to the layer
+  // corridor would pierce same-layer cards in lower sub-rows.
+  const leaveBand = corridorBand(wireBelowLayer[edge.fromLayer]!)
+  const leaveYProbe = wireBelowLayer[edge.fromLayer]!
   const canDropStraightToCorridor = !verticalSegmentCrossesNode(
     edge.exitX,
     edge.fromY,
-    wireBelowLayer[edge.fromLayer]!,
+    leaveYProbe,
     nodes,
     ignore,
   )
 
   let points: PathPoint[]
   if (canDropStraightToCorridor) {
-    const leaveBand = corridorBand(wireBelowLayer[edge.fromLayer]!)
     const leaveKey = `leave:${edge.fromLayer}`
     const leaveUsed = usedHorizontal.get(leaveKey) ?? new Set<number>()
     const leaveY = pickTrackY(
-      wireBelowLayer[edge.fromLayer]!,
+      leaveYProbe,
       leaveBand,
       edge.exitX,
       channelX,
@@ -561,8 +614,8 @@ function buildInitialRoute(
       ignore,
       leaveUsed,
     )
-    leaveUsed.add(leaveY)
-    usedHorizontal.set(leaveKey, leaveUsed)
+    if (horizontalSegmentCrossesNode(leaveY, edge.exitX, channelX, nodes, ignore)) return null
+    if (verticalSegmentCrossesNode(channelX, leaveY, approachY, nodes, ignore)) return null
     points = [
       { x: edge.exitX, y: edge.fromY },
       { x: edge.exitX, y: leaveY },
@@ -572,9 +625,24 @@ function buildInitialRoute(
       { x: edge.entryX, y: tipY },
     ]
   } else {
-    const escapeY = pickEscapeY(source, edge.exitX, channelX, nodes, ignore, escapeUsed)
-    escapeUsed.add(escapeY)
-    usedHorizontal.set(escapeKey, escapeUsed)
+    const escapeKey = `escape:${edge.from}`
+    const escapeUsed = usedHorizontal.get(escapeKey) ?? new Set<number>()
+    const gapBottom = source.y + source.height + UPGRADE_SUB_ROW_GAP - 6
+    const escapeBand = {
+      min: source.y + source.height + 6,
+      max: Math.max(source.y + source.height + 6, gapBottom),
+    }
+    const escapeY = pickTrackY(
+      source.y + source.height + UPGRADE_WIRE_PITCH,
+      escapeBand,
+      edge.exitX,
+      channelX,
+      nodes,
+      ignore,
+      escapeUsed,
+    )
+    if (horizontalSegmentCrossesNode(escapeY, edge.exitX, channelX, nodes, ignore)) return null
+    if (verticalSegmentCrossesNode(channelX, escapeY, approachY, nodes, ignore)) return null
     points = [
       { x: edge.exitX, y: edge.fromY },
       { x: edge.exitX, y: escapeY },
@@ -585,124 +653,100 @@ function buildInitialRoute(
     ]
   }
 
-  // Re-validate trunk after escape Y is known; nudge to another gutter if needed.
-  const trunkFromY = points[2]?.y ?? edge.fromY
-  if (verticalSegmentCrossesNode(channelX, trunkFromY, approachY, nodes, ignore)) {
-    const safer = nearestFreeGutter(
-      channelX,
-      trunkFromY,
-      approachY,
-      gutters,
-      nodes,
-      ignore,
-      usedTrunks,
-    )
-    points = points.map((point, index) =>
-      index >= 2 && index <= 3 ? { ...point, x: safer } : point,
-    )
-    usedTrunks.add(safer)
-  } else {
-    usedTrunks.add(channelX)
+  // Reject any built path that still pierces foreign cards (defensive).
+  for (const seg of segmentsOfPoints(points)) {
+    if (seg.vertical) {
+      if (verticalSegmentCrossesNode(seg.x1, seg.y1, seg.y2, nodes, ignore)) return null
+    } else if (horizontalSegmentCrossesNode(seg.y1, seg.x1, seg.x2, nodes, ignore)) {
+      return null
+    }
   }
 
-  approachUsed.add(approachY)
-  usedHorizontal.set(approachKey, approachUsed)
+  if (horizontalSegmentCrossesNode(approachY, channelX, edge.entryX, nodes, ignore)) return null
+  return simplifyPoints(points)
+}
 
-  return {
-    edgeIndex,
-    points: simplifyPoints(points),
-    horizontalYs: [approachY],
-    verticalXs: [points[2]?.x ?? channelX],
+function commitHorizontalUsage(
+  edge: UpgradeGraphEdge,
+  points: PathPoint[],
+  nodeById: Map<AutomationUnlockId, UpgradeGraphNode>,
+  wireBelowLayer: Readonly<Record<number, number>>,
+  usedHorizontal: Map<string, Set<number>>,
+): void {
+  const source = nodeById.get(edge.from)!
+  const segs = segmentsOfPoints(points)
+  for (const seg of segs) {
+    if (seg.vertical) continue
+    const y = seg.y1
+    let key = `h:${y}`
+    if (Math.abs(y - (wireBelowLayer[edge.fromLayer] ?? -999)) < UPGRADE_WIRE_CORRIDOR) {
+      key = `leave:${edge.fromLayer}`
+    } else if (y > source.y + source.height && y < source.y + source.height + UPGRADE_SUB_ROW_GAP) {
+      key = `escape:${edge.from}`
+    } else if (y < edge.toY) {
+      key = `approach:${edge.to}`
+    }
+    const used = usedHorizontal.get(key) ?? new Set<number>()
+    used.add(y)
+    usedHorizontal.set(key, used)
   }
 }
 
-/**
- * Separates any remaining parallel overlaps by nudging later edges onto free lanes.
- */
-function separateParallelOverlaps(routes: RoutePlan[], nodes: UpgradeGraphNode[]): void {
-  const pitch = UPGRADE_WIRE_PITCH
+function rankChannelCandidates(
+  edge: UpgradeGraphEdge,
+  gutters: number[],
+  source: UpgradeGraphNode,
+  target: UpgradeGraphNode,
+  graphWidth: number,
+): number[] {
+  const { left, right } = routeInterval(edge, source, target)
+  const preferredNearEntry =
+    edge.entryX <= target.x + target.width / 2
+      ? target.x - H_GAP / 2
+      : target.x + target.width + H_GAP / 2
 
-  function segmentsOf(
-    points: PathPoint[],
-  ): Array<{ x1: number; y1: number; x2: number; y2: number }> {
-    const segments = []
-    for (let index = 1; index < points.length; index += 1) {
-      const a = points[index - 1]!
-      const b = points[index]!
-      if (Math.hypot(a.x - b.x, a.y - b.y) < 3) continue
-      segments.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y })
+  const denser = new Set<number>()
+  for (const gutter of gutters) {
+    for (let lane = -3; lane <= 3; lane += 1) {
+      denser.add(gutter + lane * UPGRADE_WIRE_PITCH)
     }
-    return segments
   }
 
-  function overlaps(
-    a: { x1: number; y1: number; x2: number; y2: number },
-    b: { x1: number; y1: number; x2: number; y2: number },
-  ): boolean {
-    const aVert = Math.abs(a.x1 - a.x2) < 0.5
-    const bVert = Math.abs(b.x1 - b.x2) < 0.5
-    if (aVert !== bVert) return false
-    if (aVert) {
-      if (Math.abs(a.x1 - b.x1) >= pitch - 0.5) return false
-      const overlap =
-        Math.min(Math.max(a.y1, a.y2), Math.max(b.y1, b.y2)) -
-        Math.max(Math.min(a.y1, a.y2), Math.min(b.y1, b.y2))
-      return overlap >= 10
+  return [...denser]
+    .filter((x) => x >= 8 && x <= graphWidth - 8)
+    .sort((a, b) => {
+      const aInside = a >= left - 1 && a <= right + 1 ? 0 : 1
+      const bInside = b >= left - 1 && b <= right + 1 ? 0 : 1
+      if (aInside !== bInside) return aInside - bInside
+      const aNear = Math.abs(a - preferredNearEntry)
+      const bNear = Math.abs(b - preferredNearEntry)
+      if (aNear !== bNear) return aNear - bNear
+      return Math.abs(a - edge.entryX) - Math.abs(b - edge.entryX)
+    })
+}
+
+function ensureVerticalEntry(points: PathPoint[], edge: UpgradeGraphEdge): PathPoint[] {
+  const tipY = edge.toY - UPGRADE_ARROW_GAP
+  const ensured = simplifyPoints([...points])
+  const end = ensured[ensured.length - 1]
+  if (!end || Math.abs(end.x - edge.entryX) > 0.5 || Math.abs(end.y - tipY) > 0.5) {
+    if (!end || Math.abs(end.x - edge.entryX) > 0.5) {
+      ensured.push({ x: edge.entryX, y: end?.y ?? tipY - UPGRADE_ENTRY_STUB })
     }
-    if (Math.abs(a.y1 - b.y1) >= pitch - 0.5) return false
-    const overlap =
-      Math.min(Math.max(a.x1, a.x2), Math.max(b.x1, b.x2)) -
-      Math.max(Math.min(a.x1, a.x2), Math.min(b.x1, b.x2))
-    return overlap >= 10
+    ensured.push({ x: edge.entryX, y: tipY })
   }
-
-  for (let pass = 0; pass < 6; pass += 1) {
-    let moved = false
-    for (let i = 0; i < routes.length; i += 1) {
-      for (let j = i + 1; j < routes.length; j += 1) {
-        const routeA = routes[i]!
-        const routeB = routes[j]!
-        const segsA = segmentsOf(routeA.points)
-        const segsB = segmentsOf(routeB.points)
-        for (const segA of segsA) {
-          for (const segB of segsB) {
-            if (!overlaps(segA, segB)) continue
-            const vertical = Math.abs(segB.x1 - segB.x2) < 0.5
-            if (vertical) {
-              const shift = (pass % 2 === 0 ? 1 : -1) * pitch
-              const from = Math.min(segB.y1, segB.y2)
-              const to = Math.max(segB.y1, segB.y2)
-              const nextX = segB.x1 + shift
-              if (verticalSegmentCrossesNode(nextX, from, to, nodes, new Set())) continue
-              routeB.points = routeB.points.map((point) =>
-                Math.abs(point.x - segB.x1) < 0.5 && point.y >= from - 0.5 && point.y <= to + 0.5
-                  ? { ...point, x: nextX }
-                  : point,
-              )
-              moved = true
-            } else {
-              const shift = (pass % 2 === 0 ? 1 : -1) * pitch
-              const from = Math.min(segB.x1, segB.x2)
-              const to = Math.max(segB.x1, segB.x2)
-              const nextY = segB.y1 + shift
-              if (horizontalSegmentCrossesNode(nextY, from, to, nodes, new Set())) continue
-              routeB.points = routeB.points.map((point) =>
-                Math.abs(point.y - segB.y1) < 0.5 && point.x >= from - 0.5 && point.x <= to + 0.5
-                  ? { ...point, y: nextY }
-                  : point,
-              )
-              moved = true
-            }
-          }
-        }
-      }
+  const prev = ensured[ensured.length - 2]
+  const last = ensured[ensured.length - 1]!
+  if (!prev || Math.abs(prev.x - last.x) > 0.5 || last.y - prev.y < UPGRADE_ENTRY_STUB - 0.5) {
+    const stubTop = tipY - UPGRADE_ENTRY_STUB
+    if (prev && Math.abs(prev.x - edge.entryX) < 0.5) {
+      ensured[ensured.length - 2] = { x: edge.entryX, y: Math.min(prev.y, stubTop) }
+    } else {
+      ensured.splice(ensured.length - 1, 0, { x: edge.entryX, y: stubTop })
     }
-    if (!moved) break
+    ensured[ensured.length - 1] = { x: edge.entryX, y: tipY }
   }
-
-  for (const route of routes) {
-    route.points = simplifyPoints(route.points)
-  }
+  return simplifyPoints(ensured)
 }
 
 export function layoutPurchasableUnlockGraph(): UpgradeGraphLayout {
@@ -843,55 +887,335 @@ export function layoutPurchasableUnlockGraph(): UpgradeGraphLayout {
   }
 }
 
+function trunkSpan(points: PathPoint[]): TrunkReservation | null {
+  const vertical = segmentsOfPoints(points).filter((seg) => seg.vertical)
+  // Longest vertical is the trunk through gutters (skip short stubs).
+  let best: OrthoSeg | null = null
+  for (const seg of vertical) {
+    const len = Math.abs(seg.y2 - seg.y1)
+    if (len < UPGRADE_ENTRY_STUB + 4) continue
+    if (!best || len > Math.abs(best.y2 - best.y1)) best = seg
+  }
+  if (!best) return null
+  return {
+    x: best.x1,
+    yMin: Math.min(best.y1, best.y2),
+    yMax: Math.max(best.y1, best.y2),
+  }
+}
+
+function pickBestRouteForEdge(
+  edge: UpgradeGraphEdge,
+  edgeIndex: number,
+  layout: UpgradeGraphLayout,
+  nodeById: Map<AutomationUnlockId, UpgradeGraphNode>,
+  gutters: number[],
+  usedHorizontal: Map<string, Set<number>>,
+  reservedTrunks: TrunkReservation[],
+  others: RoutePlan[],
+): RoutePlan {
+  const tipY = edge.toY - UPGRADE_ARROW_GAP
+  const ignore = new Set<AutomationUnlockId>([edge.from, edge.to])
+
+  // Straight drop when ports align and the column is clear.
+  if (
+    Math.abs(edge.exitX - edge.entryX) < 0.5 &&
+    !verticalSegmentCrossesNode(edge.exitX, edge.fromY, tipY, layout.nodes, ignore) &&
+    !trunkConflictsReservation(edge.exitX, edge.fromY, tipY, reservedTrunks)
+  ) {
+    const points = ensureVerticalEntry(
+      [
+        { x: edge.exitX, y: edge.fromY },
+        { x: edge.exitX, y: tipY },
+      ],
+      edge,
+    )
+    return { edgeIndex, channelX: edge.exitX, points }
+  }
+
+  const source = nodeById.get(edge.from)!
+  const target = nodeById.get(edge.to)!
+  const interval = routeInterval(edge, source, target)
+  const ranked = rankChannelCandidates(edge, gutters, source, target, layout.width)
+
+  function scoreCandidate(channelX: number, points: PathPoint[]): number {
+    const conflicts = routeConflictScore(points, others)
+    const reservedPenalty = trunkConflictsReservation(channelX, edge.fromY, tipY, reservedTrunks)
+      ? 90
+      : 0
+    return (
+      conflicts +
+      reservedPenalty +
+      zBendPenalty(channelX, interval) +
+      cardEdgePenalty(channelX, layout.nodes) +
+      pathLength(points) * 0.02
+    )
+  }
+
+  function tryChannels(candidates: number[]): RoutePlan | null {
+    let best: RoutePlan | null = null
+    let bestScore = Number.POSITIVE_INFINITY
+    for (const channelX of candidates) {
+      const raw = buildRoutePointsForChannel(
+        edge,
+        channelX,
+        layout.nodes,
+        nodeById,
+        layout.wireBelowLayer,
+        usedHorizontal,
+      )
+      if (!raw) continue
+      const points = ensureVerticalEntry(raw, edge)
+      const score = scoreCandidate(channelX, points)
+      if (score < bestScore) {
+        bestScore = score
+        best = { edgeIndex, channelX, points }
+      }
+    }
+    return best
+  }
+
+  // Adjacent-layer edges: stay within the source/target span (avoids pointless Z-bends).
+  // Longer edges may use a side bus if it scores better on crossings.
+  const inside = ranked.filter((x) => x >= interval.left - 1 && x <= interval.right + 1)
+  const outside = ranked.filter((x) => x < interval.left - 1 || x > interval.right + 1)
+  if (edge.toLayer <= edge.fromLayer + 1) {
+    const bestInside = tryChannels(inside)
+    if (bestInside) return bestInside
+    const bestOutside = tryChannels(outside)
+    if (bestOutside) return bestOutside
+  } else {
+    const bestAny = tryChannels([...inside, ...outside])
+    if (bestAny) return bestAny
+  }
+
+  return {
+    edgeIndex,
+    channelX: edge.entryX,
+    points: ensureVerticalEntry(
+      [
+        { x: edge.exitX, y: edge.fromY },
+        { x: edge.exitX, y: tipY - UPGRADE_ENTRY_STUB },
+        { x: edge.entryX, y: tipY - UPGRADE_ENTRY_STUB },
+        { x: edge.entryX, y: tipY },
+      ],
+      edge,
+    ),
+  }
+}
+
+function refineRoutesForFewerCrossings(
+  routes: RoutePlan[],
+  layout: UpgradeGraphLayout,
+  nodeById: Map<AutomationUnlockId, UpgradeGraphNode>,
+  gutters: number[],
+): void {
+  for (let pass = 0; pass < 4; pass += 1) {
+    let improved = false
+    for (let index = 0; index < routes.length; index += 1) {
+      const edge = layout.edges[index]!
+      const others = routes.filter((_, otherIndex) => otherIndex !== index)
+      const reserved = others
+        .map((route) => trunkSpan(route.points))
+        .filter((item): item is TrunkReservation => item !== null)
+
+      // Fresh horizontal usage from the other routes only.
+      const usedHorizontal = new Map<string, Set<number>>()
+      for (const other of others) {
+        commitHorizontalUsage(
+          layout.edges[other.edgeIndex]!,
+          other.points,
+          nodeById,
+          layout.wireBelowLayer,
+          usedHorizontal,
+        )
+      }
+
+      const source = nodeById.get(edge.from)!
+      const target = nodeById.get(edge.to)!
+      const interval = routeInterval(edge, source, target)
+      const current = routes[index]!
+      const currentScore =
+        routeConflictScore(current.points, others) +
+        zBendPenalty(current.channelX, interval) +
+        cardEdgePenalty(current.channelX, layout.nodes)
+
+      const candidate = pickBestRouteForEdge(
+        edge,
+        index,
+        layout,
+        nodeById,
+        gutters,
+        usedHorizontal,
+        reserved,
+        others,
+      )
+      const candidateScore =
+        routeConflictScore(candidate.points, others) +
+        zBendPenalty(candidate.channelX, interval) +
+        cardEdgePenalty(candidate.channelX, layout.nodes)
+
+      if (candidateScore + 0.5 < currentScore) {
+        routes[index] = candidate
+        improved = true
+      }
+    }
+    if (!improved) break
+  }
+}
+
 export function buildUpgradeEdgePaths(layout: UpgradeGraphLayout): string[] {
   const gutters = buildGutterChannels(layout.width, layout.nodes)
-  const usedTrunks = new Set<number>()
-  const usedHorizontal = new Map<string, Set<number>>()
   const nodeById = new Map(layout.nodes.map((node) => [node.id, node]))
+  const usedHorizontal = new Map<string, Set<number>>()
+  const reservedTrunks: TrunkReservation[] = []
+  const routes: RoutePlan[] = []
 
-  const routes = layout.edges.map((edge, edgeIndex) =>
-    buildInitialRoute(
+  // Route short / local edges first so long trunks dodge them.
+  const order = layout.edges
+    .map((edge, edgeIndex) => ({
+      edgeIndex,
+      span: Math.abs(edge.entryX - edge.exitX) + (edge.toLayer - edge.fromLayer) * 200,
+    }))
+    .sort((a, b) => a.span - b.span || a.edgeIndex - b.edgeIndex)
+
+  const placed = new Map<number, RoutePlan>()
+  for (const { edgeIndex } of order) {
+    const edge = layout.edges[edgeIndex]!
+    const others = [...placed.values()]
+    const route = pickBestRouteForEdge(
       edge,
       edgeIndex,
-      layout.nodes,
+      layout,
       nodeById,
-      layout.wireBelowLayer,
       gutters,
-      usedTrunks,
       usedHorizontal,
-    ),
+      reservedTrunks,
+      others,
+    )
+    placed.set(edgeIndex, route)
+    commitHorizontalUsage(edge, route.points, nodeById, layout.wireBelowLayer, usedHorizontal)
+    const span = trunkSpan(route.points)
+    if (span) reservedTrunks.push(span)
+  }
+
+  for (let index = 0; index < layout.edges.length; index += 1) {
+    routes.push(placed.get(index)!)
+  }
+
+  refineRoutesForFewerCrossings(routes, layout, nodeById, gutters)
+  separateParallelOverlaps(routes, layout)
+  refineRoutesForFewerCrossings(routes, layout, nodeById, gutters)
+  separateParallelOverlaps(routes, layout)
+
+  return routes.map((route) => pathToD(route.points))
+}
+
+function shiftVerticalTrunk(
+  points: PathPoint[],
+  fromX: number,
+  toX: number,
+  yMin: number,
+  yMax: number,
+): PathPoint[] {
+  return simplifyPoints(
+    points.map((point, index) => {
+      // Never move the true endpoints (exit / entry ports).
+      if (index === 0 || index === points.length - 1) return point
+      if (Math.abs(point.x - fromX) < 0.5 && point.y >= yMin - 0.5 && point.y <= yMax + 0.5) {
+        return { ...point, x: toX }
+      }
+      return point
+    }),
   )
+}
 
-  separateParallelOverlaps(routes, layout.nodes)
-
-  return routes.map((route, index) => {
-    const edge = layout.edges[index]!
-    const tipY = edge.toY - UPGRADE_ARROW_GAP
-    const points = [...route.points]
-    const last = points[points.length - 1]
-    if (!last || Math.abs(last.x - edge.entryX) > 0.5 || Math.abs(last.y - tipY) > 0.5) {
-      if (!last || Math.abs(last.x - edge.entryX) > 0.5) {
-        points.push({ x: edge.entryX, y: last?.y ?? tipY - UPGRADE_ENTRY_STUB })
+function shiftHorizontalRun(
+  points: PathPoint[],
+  fromY: number,
+  toY: number,
+  xMin: number,
+  xMax: number,
+): PathPoint[] {
+  return simplifyPoints(
+    points.map((point, index) => {
+      if (index === 0 || index === points.length - 1) return point
+      if (Math.abs(point.y - fromY) < 0.5 && point.x >= xMin - 0.5 && point.x <= xMax + 0.5) {
+        return { ...point, y: toY }
       }
-      points.push({ x: edge.entryX, y: tipY })
-    }
+      return point
+    }),
+  )
+}
 
-    // Guarantee vertical final approach of at least ENTRY_STUB.
-    const ensured = simplifyPoints(points)
-    const end = ensured[ensured.length - 1]!
-    const prev = ensured[ensured.length - 2]
-    if (!prev || Math.abs(prev.x - end.x) > 0.5 || end.y - prev.y < UPGRADE_ENTRY_STUB - 0.5) {
-      const stubTop = tipY - UPGRADE_ENTRY_STUB
-      if (prev && Math.abs(prev.x - edge.entryX) < 0.5) {
-        ensured[ensured.length - 2] = { x: edge.entryX, y: Math.min(prev.y, stubTop) }
-      } else {
-        ensured.splice(ensured.length - 1, 0, { x: edge.entryX, y: stubTop })
+/** Last-resort PCB separation when two trunks still share a lane. */
+function separateParallelOverlaps(routes: RoutePlan[], layout: UpgradeGraphLayout): void {
+  for (let pass = 0; pass < 8; pass += 1) {
+    let moved = false
+    for (let i = 0; i < routes.length; i += 1) {
+      for (let j = i + 1; j < routes.length; j += 1) {
+        const edge = layout.edges[j]!
+        const source = layout.nodes.find((node) => node.id === edge.from)!
+        const target = layout.nodes.find((node) => node.id === edge.to)!
+        const interval = routeInterval(edge, source, target)
+        const segsA = segmentsOfPoints(routes[i]!.points)
+        const segsB = segmentsOfPoints(routes[j]!.points)
+        const others = routes.filter((_, index) => index !== j)
+
+        for (const segA of segsA) {
+          for (const segB of segsB) {
+            if (!segmentsOverlapParallel(segA, segB)) continue
+
+            if (segB.vertical) {
+              // Only nudge the long trunk, never the short exit/entry stubs.
+              if (Math.abs(segB.y1 - segB.y2) < UPGRADE_ENTRY_STUB + 8) continue
+              const yMin = Math.min(segB.y1, segB.y2)
+              const yMax = Math.max(segB.y1, segB.y2)
+              let bestPoints: PathPoint[] | null = null
+              let bestScore = Number.POSITIVE_INFINITY
+              for (const dir of [1, -1, 2, -2, 3, -3]) {
+                const nextX = segB.x1 + dir * UPGRADE_WIRE_PITCH
+                if (nextX < interval.left - 1 || nextX > interval.right + 1) continue
+                if (verticalSegmentCrossesNode(nextX, yMin, yMax, layout.nodes, new Set())) continue
+                const nextPoints = shiftVerticalTrunk(routes[j]!.points, segB.x1, nextX, yMin, yMax)
+                const score = routeConflictScore(nextPoints, others) + zBendPenalty(nextX, interval)
+                if (score < bestScore) {
+                  bestScore = score
+                  bestPoints = nextPoints
+                }
+              }
+              if (!bestPoints) continue
+              routes[j]!.points = bestPoints
+              const span = trunkSpan(bestPoints)
+              if (span) routes[j]!.channelX = span.x
+              moved = true
+              continue
+            }
+
+            // Horizontal bus / approach overlaps.
+            const xMin = Math.min(segB.x1, segB.x2)
+            const xMax = Math.max(segB.x1, segB.x2)
+            let bestPoints: PathPoint[] | null = null
+            let bestScore = Number.POSITIVE_INFINITY
+            for (const dir of [1, -1, 2, -2]) {
+              const nextY = segB.y1 + dir * UPGRADE_WIRE_PITCH
+              if (horizontalSegmentCrossesNode(nextY, xMin, xMax, layout.nodes, new Set())) continue
+              const nextPoints = shiftHorizontalRun(routes[j]!.points, segB.y1, nextY, xMin, xMax)
+              const score = routeConflictScore(nextPoints, others)
+              if (score < bestScore) {
+                bestScore = score
+                bestPoints = nextPoints
+              }
+            }
+            if (!bestPoints) continue
+            routes[j]!.points = bestPoints
+            moved = true
+          }
+        }
       }
-      ensured[ensured.length - 1] = { x: edge.entryX, y: tipY }
     }
-
-    return pathToD(simplifyPoints(ensured))
-  })
+    if (!moved) break
+  }
 }
 
 /** @deprecated Prefer buildUpgradeEdgePaths for full PCB-style separation. */

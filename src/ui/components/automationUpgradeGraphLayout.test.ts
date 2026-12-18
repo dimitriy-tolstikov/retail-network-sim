@@ -252,4 +252,98 @@ describe('layoutPurchasableUnlockGraph', () => {
     expect(UPGRADE_WIRE_PITCH).toBeGreaterThanOrEqual(5)
     expect(edgePathD).toEqual(expect.any(Function))
   })
+
+  it('keeps orthogonal crossings modest by preferring uncrossed channels', () => {
+    const layout = layoutPurchasableUnlockGraph()
+    const paths = buildUpgradeEdgePaths(layout)
+
+    function segments(
+      d: string,
+    ): Array<{ x1: number; y1: number; x2: number; y2: number; v: boolean }> {
+      const points = parsePathPoints(d)
+      const out = []
+      for (let index = 1; index < points.length; index += 1) {
+        const a = points[index - 1]!
+        const b = points[index]!
+        if (Math.hypot(a.x - b.x, a.y - b.y) < 4) continue
+        out.push({
+          x1: a.x,
+          y1: a.y,
+          x2: b.x,
+          y2: b.y,
+          v: Math.abs(a.x - b.x) < 0.5,
+        })
+      }
+      return out
+    }
+
+    let crosses = 0
+    const all = paths.map(segments)
+    for (let i = 0; i < all.length; i += 1) {
+      for (let j = i + 1; j < all.length; j += 1) {
+        for (const a of all[i]!) {
+          for (const b of all[j]!) {
+            if (a.v === b.v) continue
+            const vertical = a.v ? a : b
+            const horizontal = a.v ? b : a
+            const x = vertical.x1
+            const y = horizontal.y1
+            const yMin = Math.min(vertical.y1, vertical.y2)
+            const yMax = Math.max(vertical.y1, vertical.y2)
+            const xMin = Math.min(horizontal.x1, horizontal.x2)
+            const xMax = Math.max(horizontal.x1, horizontal.x2)
+            if (x > xMin + 1 && x < xMax - 1 && y > yMin + 1 && y < yMax - 1) crosses += 1
+          }
+        }
+      }
+    }
+
+    // Dense fan-out from auto-core still needs some crosses; avoidable ones should be gone.
+    expect(crosses).toBeLessThanOrEqual(28)
+  })
+
+  it('avoids pointless Z-bends on adjacent-layer connectors', () => {
+    const layout = layoutPurchasableUnlockGraph()
+    const paths = buildUpgradeEdgePaths(layout)
+    const byId = new Map(layout.nodes.map((node) => [node.id, node]))
+    const avoidableZ: string[] = []
+
+    for (let index = 0; index < layout.edges.length; index += 1) {
+      const edge = layout.edges[index]!
+      if (edge.toLayer > edge.fromLayer + 1) continue
+      const source = byId.get(edge.from)!
+      const target = byId.get(edge.to)!
+      if (Math.abs(edge.exitX - edge.entryX) < UPGRADE_WIRE_PITCH) continue
+      const points = parsePathPoints(paths[index]!)
+      let trunkX = edge.exitX
+      let bestLen = 0
+      for (let pointIndex = 1; pointIndex < points.length; pointIndex += 1) {
+        const a = points[pointIndex - 1]!
+        const b = points[pointIndex]!
+        if (Math.abs(a.x - b.x) >= 0.5) continue
+        const len = Math.abs(a.y - b.y)
+        if (
+          len > bestLen &&
+          Math.abs(a.x - edge.exitX) > 0.5 &&
+          Math.abs(a.x - edge.entryX) > 0.5
+        ) {
+          bestLen = len
+          trunkX = a.x
+        }
+      }
+      if (bestLen < UPGRADE_ENTRY_STUB + 8) continue
+      const left = Math.min(edge.exitX, edge.entryX, source.x - 24, target.x - 24)
+      const right = Math.max(
+        edge.exitX,
+        edge.entryX,
+        source.x + source.width + 24,
+        target.x + target.width + 24,
+      )
+      if (trunkX < left - UPGRADE_WIRE_PITCH || trunkX > right + UPGRADE_WIRE_PITCH) {
+        avoidableZ.push(`${edge.from}->${edge.to}`)
+      }
+    }
+
+    expect(avoidableZ).toEqual([])
+  })
 })
