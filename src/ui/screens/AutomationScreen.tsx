@@ -1,7 +1,7 @@
 import {
-  Alert,
   Button,
   Card,
+  Tabs,
   Col,
   InputNumber,
   Row,
@@ -15,6 +15,7 @@ import {
 } from 'antd'
 import { useMemo, useState } from 'react'
 import {
+  formatInteger,
   getMaxAutomationRuleSlots,
   getStoreStockQuantity,
   hasAutomationUnlock,
@@ -106,8 +107,8 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
       ruleId: rule.id,
       product:
         state.catalog.find((product) => product.id === rule.productId)?.name ?? rule.productId,
-      minStock: rule.minStock,
-      orderQty: rule.orderQty,
+      minStock: formatInteger(rule.minStock),
+      orderQty: formatInteger(rule.orderQty),
       enabled: rule.enabled,
     }))
   }, [state.automationRules, state.catalog])
@@ -142,7 +143,7 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
       store: state.stores.find((store) => store.id === line.storeId)?.name ?? line.storeId,
       product:
         state.catalog.find((product) => product.id === line.productId)?.name ?? line.productId,
-      quantity: line.quantity,
+      quantity: formatInteger(line.quantity),
       description: line.description,
     }))
   }, [previewLines, state.catalog, state.stores])
@@ -283,23 +284,12 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
     loadDraftRule(createAutomationRuleId())
   }
 
-  const threshold = minStock ?? '—'
-  const orderAmount = orderQty ?? '—'
+  const threshold = minStock != null ? formatInteger(minStock) : '—'
+  const orderAmount = orderQty != null ? formatInteger(orderQty) : '—'
   const editorDisabled = !hasCore
 
-  return (
-    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-      <AutomationUpgradeTree state={state} runDomainAction={runDomainAction} />
-
-      {!hasCore ? (
-        <Alert
-          type="info"
-          showIcon
-          message="Купите модуль автозаказа"
-          description="Правила автозаказа станут доступны после покупки модуля в дереве улучшений выше."
-        />
-      ) : null}
-
+  const rulesPanel = (
+    <>
       <Typography.Paragraph style={{ marginBottom: 0 }}>
         Правила хранятся в состоянии симулятора (и в JSON при экспорте). Ниже — полный список; форма
         редактирует одно выбранное правило. Журнал срабатываний — в конце страницы и в истории
@@ -554,7 +544,7 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
                 {stockByStore.map((item, index) => (
                   <span key={item.storeId}>
                     {index > 0 ? '; ' : null}
-                    {item.name} — {item.quantity} шт.
+                    {item.name} — {formatInteger(item.quantity)} шт.
                     {item.quantity < (minStock ?? 0) ? (
                       <Typography.Text type="warning"> (ниже порога)</Typography.Text>
                     ) : null}
@@ -658,6 +648,39 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
           }}
         />
       </Card>
+    </>
+  )
+
+  return (
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+      <Tabs
+        defaultActiveKey="upgrades"
+        items={[
+          {
+            key: 'upgrades',
+            label: 'Дерево улучшений',
+            children: (
+              <AutomationUpgradeTree
+                state={state}
+                runDomainAction={runDomainAction}
+                showCoreHint={!hasCore}
+              />
+            ),
+          },
+          {
+            key: 'rules',
+            label: hasCore ? (
+              'Правила автоматики'
+            ) : (
+              <Tooltip title="Сначала купите модуль автозаказа в дереве улучшений">
+                <span>Правила автоматики</span>
+              </Tooltip>
+            ),
+            disabled: !hasCore,
+            children: rulesPanel,
+          },
+        ]}
+      />
     </Space>
   )
 }

@@ -37,6 +37,7 @@ describe('AutomationScreen', () => {
     )
 
     await user.click(screen.getByRole('tab', { name: 'Автоматика' }))
+    await user.click(screen.getByRole('tab', { name: 'Правила автоматики' }))
 
     expect(screen.getByLabelText('Список правил автозаказа')).toBeInTheDocument()
     expect(screen.getByRole('row', { name: /Молоко/ })).toBeInTheDocument()
@@ -86,6 +87,7 @@ describe('AutomationScreen', () => {
     )
 
     await user.click(screen.getByRole('tab', { name: 'Автоматика' }))
+    await user.click(screen.getByRole('tab', { name: 'Правила автоматики' }))
 
     const iso = '2027-01-15T21:30:00.350Z'
     const journal = screen.getByLabelText('Журнал срабатываний автоматизации')
@@ -106,6 +108,10 @@ describe('AutomationScreen', () => {
     await user.click(screen.getByRole('tab', { name: 'Автоматика' }))
 
     expect(screen.getByText('Купите модуль автозаказа')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Добавить правило' })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: 'Правила автоматики' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(screen.getByLabelText('Дерево улучшений автоматизации')).toBeInTheDocument()
   })
 })
