@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
 import { StageSchemeDiagram } from './StageSchemeDiagram'
+import { stallWideLayout } from './stageSchemeLayout'
 
 describe('StageSchemeDiagram', () => {
   it('renders wide and narrow layouts for the stall stage', () => {
@@ -41,5 +42,24 @@ describe('StageSchemeDiagram', () => {
     expect(narrow?.textContent).toMatch(/Склад|СКЛАД/)
     expect(narrow?.textContent).toMatch(/Владелец/)
     expect(narrow?.textContent).toMatch(/в пути:\s*1/)
+  })
+})
+
+describe('stallWideLayout', () => {
+  it('aligns inbound to warehouse mid and stacks company above owner', () => {
+    const layout = stallWideLayout(5)
+
+    expect(layout.inboundY + 36).toBe(layout.warehouseMidY)
+    expect(layout.companyY).toBeLessThan(layout.ownerY)
+    expect((layout.companyY + layout.ownerY + 72) / 2).toBe(layout.warehouseMidY)
+
+    expect(layout.inboundPath).toMatch(/^M170 \d+(\.\d+)? L200 \d+(\.\d+)?$/)
+    const [, inboundY1, inboundY2] = layout.inboundPath.match(
+      /^M170 (\d+(?:\.\d+)?) L200 (\d+(?:\.\d+)?)$/,
+    )!
+    expect(inboundY1).toBe(inboundY2)
+
+    expect(layout.companyPath).toMatch(/^M520 \d+(\.\d+)? L560 \d+(\.\d+)?$/)
+    expect(layout.ownerPath).toMatch(/^M520 \d+(\.\d+)? L560 \d+(\.\d+)?$/)
   })
 })

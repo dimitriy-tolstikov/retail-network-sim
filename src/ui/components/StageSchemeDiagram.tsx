@@ -1,5 +1,15 @@
 import type { CSSProperties } from 'react'
-import { formatMoney, type SimulationState } from '@/domain'
+import { formatInteger } from '@/domain/formatInteger'
+import { formatMoney } from '@/domain/money'
+import type { SimulationState } from '@/domain/types'
+import {
+  INBOUND_X,
+  RIGHT_X,
+  stallWideLayout,
+  WAREHOUSE_W,
+  WAREHOUSE_X,
+  WAREHOUSE_Y,
+} from './stageSchemeLayout'
 
 export interface StageSchemeDiagramProps {
   state: SimulationState
@@ -100,7 +110,7 @@ function NetworkWide({ state, activeStoreId }: { state: SimulationState; activeS
               {store.name}
             </text>
             <text x={x + 100} y={118} textAnchor="middle" fontSize="12" fill="#475569">
-              Остаток: {stockTotal} шт.
+              Остаток: {formatInteger(stockTotal)} шт.
             </text>
             {highlighted ? (
               <text x={x + 100} y={140} textAnchor="middle" fontSize="11" fill="#0f766e">
@@ -147,7 +157,7 @@ function NetworkNarrow({
               {store.name}
             </text>
             <text x="12" y="70" fontSize="12" fill="#475569">
-              Остаток: {stockTotal} шт.{highlighted ? ' · выбрана' : ''}
+              Остаток: {formatInteger(stockTotal)} шт.{highlighted ? ' · выбрана' : ''}
             </text>
           </g>
         )
@@ -169,6 +179,8 @@ function StallWide({
   companyCashCents: number
   ownerCashCents: number
 }) {
+  const layout = stallWideLayout(productNames.length)
+
   return (
     <svg viewBox="0 0 720 360" width="100%" style={{ maxHeight: 320 }} role="img" aria-hidden>
       <defs>
@@ -190,8 +202,8 @@ function StallWide({
       <rect width="720" height="360" fill="#f8fbfb" />
       <rect width="720" height="360" fill="url(#scheme-grid-wide)" opacity="0.55" />
 
-      <g transform="translate(40 150)">
-        <SideCard code="IN" title="Поставки" detail={`в пути: ${pendingCount}`} />
+      <g transform={`translate(${INBOUND_X} ${layout.inboundY})`}>
+        <SideCard code="IN" title="Поставки" detail={`в пути: ${formatInteger(pendingCount)}`} />
       </g>
 
       {Array.from({ length: registers }, (_, index) => {
@@ -211,31 +223,21 @@ function StallWide({
         strokeDasharray="4 4"
         markerEnd="url(#flow-arrow-wide)"
       />
-      <path
-        d="M170 186 C170 160, 260 150, 360 150"
-        stroke="#94a3b8"
-        strokeWidth="1.5"
-        fill="none"
-        opacity="0.75"
-      />
+      <path d={layout.inboundPath} stroke="#94a3b8" strokeWidth="1.5" fill="none" opacity="0.75" />
 
-      <g transform="translate(200 148)">
-        <WarehouseCard productNames={productNames} width={320} />
+      <g transform={`translate(${WAREHOUSE_X} ${WAREHOUSE_Y})`}>
+        <WarehouseCard productNames={productNames} width={WAREHOUSE_W} />
       </g>
 
-      <g transform="translate(520 120)">
+      <path d={layout.companyPath} stroke="#94a3b8" strokeWidth="1.5" fill="none" opacity="0.75" />
+      <path d={layout.ownerPath} stroke="#94a3b8" strokeWidth="1.5" fill="none" opacity="0.75" />
+
+      <g transform={`translate(${RIGHT_X} ${layout.companyY})`}>
         <SideCard code="CO" title="Компания" detail={formatMoney(companyCashCents)} />
       </g>
-      <g transform="translate(550 200)">
+      <g transform={`translate(${RIGHT_X} ${layout.ownerY})`}>
         <SideCard code="OUT" title="Владелец" detail={formatMoney(ownerCashCents)} />
       </g>
-      <path
-        d="M520 186 C540 186, 540 186, 550 186"
-        stroke="#94a3b8"
-        strokeWidth="1.5"
-        fill="none"
-        opacity="0.75"
-      />
     </svg>
   )
 }
@@ -293,7 +295,12 @@ function StallNarrow({
       <rect width="320" height={height} fill="url(#scheme-grid-narrow)" opacity="0.45" />
 
       <g transform={`translate(16 ${inboundY})`}>
-        <SideCard code="IN" title="Поставки" detail={`в пути: ${pendingCount}`} width={288} />
+        <SideCard
+          code="IN"
+          title="Поставки"
+          detail={`в пути: ${formatInteger(pendingCount)}`}
+          width={288}
+        />
       </g>
       <path
         d={`M160 ${inboundY + cardH} L160 ${registerY}`}
