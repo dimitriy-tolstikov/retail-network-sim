@@ -9,7 +9,7 @@ export interface StorePointSelectorProps {
 
 /** Prominent picker for which store point drives stock-focused views. */
 export function StorePointSelector({ state, value, onChange }: StorePointSelectorProps) {
-  if (state.stores.length === 0) {
+  if (state.stores.length <= 1) {
     return null
   }
 
