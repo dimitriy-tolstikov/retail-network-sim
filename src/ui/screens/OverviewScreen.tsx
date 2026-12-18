@@ -1,5 +1,6 @@
 import { Alert, Card, Space } from 'antd'
 import { useMemo } from 'react'
+import { formatInteger } from '@/domain'
 import { LOW_STOCK_THRESHOLD } from '@/ui/constants'
 import { ActiveStorePanel } from '@/ui/components/ActiveStorePanel'
 import { StageSchemeDiagram } from '@/ui/components/StageSchemeDiagram'
@@ -12,7 +13,9 @@ export function OverviewScreen({ state, activeStoreId }: ScreenProps) {
       for (const item of store.stock) {
         if (item.quantity >= LOW_STOCK_THRESHOLD) continue
         const product = state.catalog.find((entry) => entry.id === item.productId)
-        alerts.push(`${store.name}: «${product?.name ?? item.productId}» — ${item.quantity} шт.`)
+        alerts.push(
+          `${store.name}: «${product?.name ?? item.productId}» — ${formatInteger(item.quantity)} шт.`,
+        )
       }
     }
     return alerts

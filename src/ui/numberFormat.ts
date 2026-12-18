@@ -1,4 +1,5 @@
 import type { InputNumberProps } from 'antd'
+import { formatInteger } from '@/domain/formatInteger'
 
 /** Formats InputNumber display with space thousand separators, e.g. 10000 -> "10 000". */
 export function formatGroupedInputValue(value: string | number | undefined): string {
@@ -8,7 +9,8 @@ export function formatGroupedInputValue(value: string | number | undefined): str
   const negative = raw.startsWith('-')
   const unsigned = negative ? raw.slice(1) : raw
   const [intPart, fracPart] = unsigned.split('.')
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+  const intValue = Number(intPart)
+  const grouped = Number.isFinite(intValue) ? formatInteger(intValue) : intPart
   const body = fracPart !== undefined ? `${grouped},${fracPart}` : grouped
   return negative ? `-${body}` : body
 }

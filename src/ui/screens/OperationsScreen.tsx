@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import {
   applyWithdraw,
   cancelPendingOrder,
+  formatInteger,
   formatMoney,
   isPendingOrderEditable,
   isPendingQuantityChangeAffordable,
@@ -140,7 +141,7 @@ export function OperationsScreen({
       return {
         key: catalogProduct.id,
         name: catalogProduct.name,
-        quantity: qty,
+        quantity: formatInteger(qty),
         cost: formatMoney(catalogProduct.costCents),
         price: formatMoney(catalogProduct.priceCents),
       }
@@ -183,13 +184,13 @@ export function OperationsScreen({
 
       if (operation.type === 'order') {
         moneyImpact = `−${formatMoney(operation.totalCostCents)}`
-        quantityValue = operation.quantity
+        quantityValue = formatInteger(operation.quantity)
       } else if (operation.type === 'supply') {
         moneyImpact = 'прибытие'
-        quantityValue = operation.quantity
+        quantityValue = formatInteger(operation.quantity)
       } else if (operation.type === 'sale') {
         moneyImpact = `+${formatMoney(operation.totalRevenueCents)}`
-        quantityValue = operation.quantity
+        quantityValue = formatInteger(operation.quantity)
       } else if (operation.type === 'withdraw') {
         moneyImpact = `−${formatMoney(operation.amountCents)} (владелец)`
       } else if (operation.type === 'rent') {
@@ -382,7 +383,7 @@ export function OperationsScreen({
                     onSave={(nextQuantity) => handleSavePendingQuantity(row.orderId, nextQuantity)}
                   />
                 ) : (
-                  row.quantity
+                  formatInteger(row.quantity)
                 ),
             },
             { title: 'Оплачено', dataIndex: 'cost', key: 'cost' },

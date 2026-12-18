@@ -1,6 +1,6 @@
 import { Card, Col, Row, Statistic, Table, Typography } from 'antd'
 import { useMemo } from 'react'
-import { formatMoney, type SimulationState } from '@/domain'
+import { formatInteger, formatMoney, type SimulationState } from '@/domain'
 
 export interface ActiveStorePanelProps {
   state: SimulationState
@@ -17,7 +17,7 @@ export function ActiveStorePanel({ state, storeId }: ActiveStorePanelProps) {
       return {
         key: product.id,
         name: product.name,
-        quantity,
+        quantity: formatInteger(quantity),
       }
     })
   }, [state.catalog, store])
@@ -44,10 +44,14 @@ export function ActiveStorePanel({ state, storeId }: ActiveStorePanelProps) {
     <Card size="small" title={`Точка: ${store.name}`}>
       <Row gutter={[16, 16]} style={{ marginBottom: 12 }}>
         <Col xs={12} sm={8}>
-          <Statistic title="Остаток, шт." value={stockTotal} />
+          <Statistic title="Остаток, шт." valueRender={() => formatInteger(stockTotal)} />
         </Col>
         <Col xs={12} sm={8}>
-          <Statistic title="В пути" value={pendingForStore} suffix="заказ." />
+          <Statistic
+            title="В пути"
+            valueRender={() => formatInteger(pendingForStore)}
+            suffix="заказ."
+          />
         </Col>
         <Col xs={24} sm={8}>
           <Statistic

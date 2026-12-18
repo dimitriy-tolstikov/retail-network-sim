@@ -1,6 +1,6 @@
 import { Button, Card, Space, Table, Typography } from 'antd'
 import { useMemo } from 'react'
-import { getDailyDemand, resetAdaptation, type SimulationState } from '@/domain'
+import { formatInteger, getDailyDemand, resetAdaptation, type SimulationState } from '@/domain'
 import type { ScreenProps } from './types'
 
 export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
@@ -8,9 +8,9 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
     return state.catalog.map((product) => ({
       key: product.id,
       name: product.name,
-      baseline: state.adaptation.baselineDemand[product.id] ?? 0,
+      baseline: formatInteger(state.adaptation.baselineDemand[product.id] ?? 0),
       multiplier: Number((state.adaptation.demandMultipliers[product.id] ?? 1).toFixed(3)),
-      dailyDemand: getDailyDemand(state, product.id),
+      dailyDemand: formatInteger(getDailyDemand(state, product.id)),
     }))
   }, [state])
 
