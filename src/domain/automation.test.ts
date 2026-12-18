@@ -164,6 +164,32 @@ describe('runAutomation', () => {
     })
   })
 
+  it('uses catalog product name in automation log, not internal id', () => {
+    const rule: AutomationRule = {
+      id: 'rule-1',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 10,
+      enabled: true,
+      scope: 'single',
+      orderMode: 'fixed',
+    }
+    const next = runAutomation(
+      baseState({
+        automationRules: [rule],
+        automationUnlocks: ['auto-core', 'log-detail'],
+      }),
+      {
+        at: '2026-01-02T12:00:00.000Z',
+        idFactory: () => 'id-1',
+      },
+    )
+
+    const auto = next.operations.find((op) => op.type === 'automation')
+    expect(auto?.description).toContain('Молоко')
+    expect(auto?.description).not.toContain(milk.id)
+  })
+
   it('onlyRuleIds limits which enabled rules run', () => {
     const ruleA: AutomationRule = {
       id: 'rule-a',

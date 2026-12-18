@@ -1,3 +1,4 @@
+import { formatInteger } from './formatInteger'
 import { placeOrder } from './orders'
 import {
   computeReplenishment,
@@ -48,17 +49,20 @@ function storesForAutomation(state: SimulationState): StoreState[] {
 function buildAutomationDescription(
   state: SimulationState,
   rule: AutomationRule,
-  productId: ProductId,
+  productName: string,
   quantity: number,
   stock: number,
   target?: number,
 ): string {
   const detailed = hasAutomationUnlock(state, 'log-detail')
   if (detailed) {
-    const targetPart = target !== undefined ? `, цель ${target}` : `, порог ${rule.minStock}`
-    return `Автозаказ: ${productId} — было ${stock}${targetPart}, заказано ${quantity} шт. (прибудет завтра)`
+    const targetPart =
+      target !== undefined
+        ? `, цель ${formatInteger(target)}`
+        : `, порог ${formatInteger(rule.minStock)}`
+    return `Автозаказ: ${productName} — было ${formatInteger(stock)}${targetPart}, заказано ${formatInteger(quantity)} шт. (прибудет завтра)`
   }
-  return `Автозаказ: остаток ${productId} < ${rule.minStock}, заказ ${quantity} шт. (прибудет завтра)`
+  return `Автозаказ: остаток ${productName} < ${formatInteger(rule.minStock)}, заказ ${formatInteger(quantity)} шт. (прибудет завтра)`
 }
 
 interface PlannedOrder {
@@ -132,7 +136,7 @@ function planAutomationOrders(
         const description = buildAutomationDescription(
           state,
           rule,
-          productId,
+          product.name,
           quantity,
           stock,
           replenishment.targetStock,
