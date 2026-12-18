@@ -1,4 +1,6 @@
 import { adjustCompanyCash } from './companyCash'
+import { formatInteger } from './formatInteger'
+import { formatMoney } from './money'
 import {
   DomainError,
   type Product,
@@ -82,7 +84,7 @@ export function applySale(state: SimulationState, input: SaleInput): SimulationS
   if (available < input.quantity) {
     throw new DomainError(
       'INSUFFICIENT_STOCK',
-      `Недостаточно остатка для продажи ${input.quantity} шт. «${product.name}»`,
+      `Недостаточно остатка для продажи ${formatInteger(input.quantity)} шт. «${product.name}»`,
     )
   }
 
@@ -117,7 +119,7 @@ export function applyWithdraw(state: SimulationState, input: WithdrawInput): Sim
   const afterDebit = adjustCompanyCash(
     state,
     -input.amountCents,
-    `Недостаточно средств компании для вывода ${input.amountCents} коп.`,
+    `Недостаточно средств компании для вывода ${formatMoney(input.amountCents)}`,
   )
 
   const operation: WithdrawOperation = {

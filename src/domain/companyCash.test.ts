@@ -15,4 +15,17 @@ describe('adjustCompanyCash', () => {
     const state = createTestSimulation({ companyCashCents: 100 })
     expect(() => adjustCompanyCash(state, -200, 'нет денег')).toThrow(DomainError)
   })
+
+  it('formats default insufficient-cash message in rubles', () => {
+    const state = createTestSimulation({ companyCashCents: 100 })
+    try {
+      adjustCompanyCash(state, -200)
+      expect.fail('expected DomainError')
+    } catch (error) {
+      expect(error).toBeInstanceOf(DomainError)
+      expect((error as DomainError).message).toContain('2,00 ₽')
+      expect((error as DomainError).message).toContain('1,00 ₽')
+      expect((error as DomainError).message).not.toMatch(/коп/)
+    }
+  })
 })

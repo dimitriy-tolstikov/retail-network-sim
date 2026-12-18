@@ -132,6 +132,8 @@ describe('applyWithdraw', () => {
       expect(error).toBeInstanceOf(DomainError)
       expect((error as DomainError).code).toBe('INSUFFICIENT_CASH')
       expect((error as DomainError).message).toMatch(/недостаточно/i)
+      expect((error as DomainError).message).toContain('5,00 ₽')
+      expect((error as DomainError).message).not.toMatch(/коп/)
     }
   })
 })

@@ -50,11 +50,16 @@ describe('chargeDailyRent', () => {
       companyCashCents: 100,
     })
 
-    expect(() =>
+    try {
       chargeDailyRent(state, {
         at: '2026-01-01T20:00:00.000Z',
         idFactory: () => 'op-rent-1',
-      }),
-    ).toThrow(DomainError)
+      })
+      expect.fail('expected DomainError')
+    } catch (error) {
+      expect(error).toBeInstanceOf(DomainError)
+      expect((error as DomainError).message).toContain('800,00 ₽')
+      expect((error as DomainError).message).not.toMatch(/коп/)
+    }
   })
 })

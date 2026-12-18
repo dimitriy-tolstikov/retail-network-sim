@@ -1,5 +1,6 @@
 import { adjustCompanyCash } from './companyCash'
 import { DAILY_RENT_CENTS } from './economy'
+import { formatMoney } from './money'
 import { type RentOperation, type SimulationState } from './types'
 
 export interface ChargeDailyRentOptions {
@@ -16,13 +17,14 @@ export function chargeDailyRent(
   options: ChargeDailyRentOptions,
 ): SimulationState {
   const amountCents = DAILY_RENT_CENTS[state.stage]
+  const rentAmountLabel = formatMoney(amountCents)
   let next = state
 
   for (const store of state.stores) {
     next = adjustCompanyCash(
       next,
       -amountCents,
-      `Недостаточно средств компании для оплаты аренды точки «${store.name}» (${amountCents} коп.)`,
+      `Недостаточно средств компании для оплаты аренды точки «${store.name}» (${rentAmountLabel})`,
     )
 
     const operation: RentOperation = {

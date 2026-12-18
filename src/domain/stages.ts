@@ -1,4 +1,5 @@
 import { adjustCompanyCash, companyCashCents } from './companyCash'
+import { formatMoney } from './money'
 import { DEFAULT_BASELINE_DEMAND } from './demand'
 import {
   CASH_REGISTER_COST_CENTS,
@@ -79,7 +80,7 @@ export function getStageRequirements(stage: BusinessStage): StageRequirement[] {
     return [
       {
         id: 'cash',
-        label: `На счёте компании ≥ ${SHOP_UPGRADE_COST_CENTS / 100} ₽ на открытие магазина`,
+        label: `На счёте компании ≥ ${formatMoney(SHOP_UPGRADE_COST_CENTS)} на открытие магазина`,
       },
     ]
   }
@@ -88,7 +89,7 @@ export function getStageRequirements(stage: BusinessStage): StageRequirement[] {
     return [
       {
         id: 'cash',
-        label: `На счёте компании ≥ ${NETWORK_UPGRADE_COST_CENTS / 100} ₽ на открытие сети`,
+        label: `На счёте компании ≥ ${formatMoney(NETWORK_UPGRADE_COST_CENTS)} на открытие сети`,
       },
     ]
   }

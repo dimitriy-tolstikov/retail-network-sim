@@ -1,4 +1,5 @@
 import { adjustCompanyCash } from './companyCash'
+import { formatInteger } from './formatInteger'
 import {
   DomainError,
   type OrderOperation,
@@ -167,7 +168,7 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
   const paid = adjustCompanyCash(
     state,
     -totalCostCents,
-    `Недостаточно средств компании для заказа ${input.quantity} шт. «${product.name}»`,
+    `Недостаточно средств компании для заказа ${formatInteger(input.quantity)} шт. «${product.name}»`,
   )
 
   const existing = state.pendingOrders.find(
@@ -247,7 +248,7 @@ export function updatePendingOrderQuantity(
     next = adjustCompanyCash(
       state,
       -deltaCost,
-      `Недостаточно средств компании для заказа ${delta} шт. «${product.name}»`,
+      `Недостаточно средств компании для заказа ${formatInteger(delta)} шт. «${product.name}»`,
     )
     const operation: OrderOperation = {
       id: input.operationId,

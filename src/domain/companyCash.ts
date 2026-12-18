@@ -1,3 +1,4 @@
+import { formatMoney } from './money'
 import { DomainError, type SimulationState } from './types'
 
 /** Adjusts company cash; rejects when a debit would overdraw the balance. */
@@ -10,7 +11,7 @@ export function adjustCompanyCash(
     throw new DomainError(
       'INSUFFICIENT_CASH',
       insufficientMessage ??
-        `Недостаточно средств компании (${-deltaCents} коп. требуется, доступно ${state.companyCashCents} коп.)`,
+        `Недостаточно средств компании (требуется ${formatMoney(-deltaCents)}, доступно ${formatMoney(state.companyCashCents)})`,
     )
   }
 
