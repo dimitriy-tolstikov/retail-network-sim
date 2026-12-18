@@ -22,7 +22,7 @@ describe('AutomationScreen', () => {
               stock: [{ productId: 'prod-milk', quantity: 3 }],
             },
           ],
-          automationUnlocks: ['auto-core'],
+          automationUnlocks: ['onec-core'],
           automationRules: [
             {
               id: 'rule-auto-order-1',
@@ -61,7 +61,7 @@ describe('AutomationScreen', () => {
               stock: [{ productId: 'prod-milk', quantity: 0 }],
             },
           ],
-          automationUnlocks: ['auto-core'],
+          automationUnlocks: ['onec-core'],
           automationRules: [
             {
               id: 'rule-1',
@@ -95,7 +95,7 @@ describe('AutomationScreen', () => {
     expect(journal).not.toHaveTextContent(iso)
   })
 
-  it('shows purchase prompt when auto-core module is not bought', async () => {
+  it('shows purchase prompt when 1C automation module is not bought', async () => {
     const { user } = renderUi(
       <SimulatorShell
         initialState={createTestSimulation({
@@ -107,7 +107,7 @@ describe('AutomationScreen', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Автоматика' }))
 
-    expect(screen.getByText('Купите модуль автозаказа')).toBeInTheDocument()
+    expect(screen.getByText('Купите 1С: Автоматизация')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Правила автоматики' })).toHaveAttribute(
       'aria-disabled',
       'true',

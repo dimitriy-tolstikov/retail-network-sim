@@ -34,8 +34,8 @@ function effectiveStock(
   return includePending ? stock + pendingQuantity(state, storeId, productId) : stock
 }
 
-function applyExclude(state: SimulationState, productIds: ProductId[], rule: AutomationRule) {
-  if (!hasAutomationUnlock(state, 'exclude-list') || !rule.excludeProductIds?.length) {
+function applyExclude(productIds: ProductId[], rule: AutomationRule) {
+  if (!rule.excludeProductIds?.length) {
     return productIds
   }
   const excluded = new Set(rule.excludeProductIds)
@@ -95,7 +95,7 @@ export function expandRuleTargets(
       break
   }
 
-  return applyExclude(state, targets, rule)
+  return applyExclude(targets, rule)
 }
 
 export interface ReplenishmentResult {
@@ -106,7 +106,7 @@ export interface ReplenishmentResult {
 
 function coverDaysForProduct(
   state: SimulationState,
-  storeId: StoreId,
+  _storeId: StoreId,
   productId: ProductId,
   rule: AutomationRule,
   abcRank: 'A' | 'B' | 'C' | null,
@@ -115,10 +115,6 @@ function coverDaysForProduct(
   if (abcRank === 'A' && rule.abc) days = rule.abc.aCoverDays
   if (abcRank === 'B' && rule.abc) days = rule.abc.bCoverDays
   if (abcRank === 'C' && rule.abc) days = rule.abc.cCoverDays
-
-  if (hasAutomationUnlock(state, 'scope-store-override') && rule.storeCoverDayBonus?.[storeId]) {
-    days += rule.storeCoverDayBonus[storeId]!
-  }
 
   if (hasAutomationUnlock(state, 'adapt-boost')) {
     const multiplier = state.adaptation.demandMultipliers[productId] ?? 1
@@ -138,8 +134,7 @@ function abcRankForProduct(state: SimulationState, rule: AutomationRule, product
 }
 
 function statsWindowDays(state: SimulationState): number {
-  if (hasAutomationUnlock(state, 'stats-window-30')) return 30
-  if (hasAutomationUnlock(state, 'stats-window-7')) return 7
+  if (hasAutomationUnlock(state, 'demand-analytics')) return 14
   return 0
 }
 
@@ -175,7 +170,7 @@ export function computeReplenishment(
   }
 
   if (orderMode === 'demandFactor') {
-    if (!hasAutomationUnlock(state, 'param-from-demand')) {
+    if (!hasAutomationUnlock(state, 'demand-analytics')) {
       return computeReplenishment(state, storeId, productId, {
         ...rule,
         orderMode: 'fixed',

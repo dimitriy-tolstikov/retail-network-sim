@@ -66,7 +66,7 @@ function blankRuleForm(): Pick<
 }
 
 export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
-  const hasCore = hasAutomationUnlock(state, 'auto-core')
+  const hasCore = hasAutomationUnlock(state, 'onec-core')
   const maxRuleSlots = getMaxAutomationRuleSlots(state)
   const atSlotLimit = state.automationRules.length >= maxRuleSlots
 
@@ -173,14 +173,11 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
     }
     if (hasAutomationUnlock(state, 'cond-days-cover')) {
       options.push({ value: 'daysCover', label: 'Запас в днях (спрос)' })
-      if (
-        hasAutomationUnlock(state, 'stats-window-7') ||
-        hasAutomationUnlock(state, 'stats-window-30')
-      ) {
+      if (hasAutomationUnlock(state, 'demand-analytics')) {
         options.push({ value: 'statsAvg', label: 'Запас по статистике продаж' })
       }
     }
-    if (hasAutomationUnlock(state, 'param-from-demand')) {
+    if (hasAutomationUnlock(state, 'demand-analytics')) {
       options.push({ value: 'demandFactor', label: 'Порог из спроса (множитель)' })
     }
     return options
@@ -303,7 +300,7 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
           <Tooltip
             title={
               atSlotLimit
-                ? `Достигнут лимит политик (${maxRuleSlots}). Купите дополнительные слоты в дереве улучшений.`
+                ? `Достигнут лимит политик (${maxRuleSlots}). Докупите память сервера в дереве улучшений.`
                 : undefined
             }
           >
@@ -504,7 +501,7 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
                 </Col>
               ) : null}
 
-              {orderMode === 'demandFactor' && hasAutomationUnlock(state, 'param-from-demand') ? (
+              {orderMode === 'demandFactor' && hasAutomationUnlock(state, 'demand-analytics') ? (
                 <Col xs={24} sm={12} md={10}>
                   <Typography.Text strong>Множитель дневного спроса</Typography.Text>
                   <InputNumber
@@ -578,7 +575,7 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
                 <span>
                   <Typography.Text>Включено</Typography.Text>
                   <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                    Учитывается при «Следующий день» и «Симулировать месяц»
+                    Учитывается при «Следующий день» и пакетной симуляции (меню «Ещё»)
                   </Typography.Text>
                 </span>
               </Space>
@@ -596,7 +593,7 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
         </fieldset>
       </Card>
 
-      {hasAutomationUnlock(state, 'preview-dry') && hasCore ? (
+      {hasCore ? (
         <Card title="Пробный прогон" size="small">
           <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
             План заказов без списания денег и без записи в журнал — только для проверки настроек.
@@ -672,7 +669,7 @@ export function AutomationScreen({ state, runDomainAction }: ScreenProps) {
             label: hasCore ? (
               'Правила автоматики'
             ) : (
-              <Tooltip title="Сначала купите модуль автозаказа в дереве улучшений">
+              <Tooltip title="Сначала купите 1С: Автоматизация в дереве улучшений">
                 <span>Правила автоматики</span>
               </Tooltip>
             ),

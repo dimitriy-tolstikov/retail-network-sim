@@ -190,6 +190,27 @@ describe('exportStateJson / importStateJson', () => {
     expect(() => importStateJson(JSON.stringify({ foo: 1 }))).toThrow(/invalid/i)
   })
 
+  it('migrates legacy automation unlock ids on load', () => {
+    const legacy = createTestSimulation({
+      automationUnlocks: ['auto-core', 'auto-slot-3', 'stats-window-7', 'preview-dry'] as never[],
+    })
+    const storage = createMemoryStorage()
+    storage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: STORAGE_SCHEMA_VERSION,
+        savedAt: new Date().toISOString(),
+        state: { ...legacy, automationUnlocks: ['auto-core', 'auto-slot-5', 'stats-window-7'] },
+      }),
+    )
+
+    const loaded = loadState(storage)
+    expect(loaded?.automationUnlocks).toContain('onec-core')
+    expect(loaded?.automationUnlocks).toContain('mem-rules-5')
+    expect(loaded?.automationUnlocks).toContain('demand-analytics')
+    expect(loaded?.automationUnlocks).not.toContain('auto-core')
+  })
+
   it('migrates missing day, automationRules, and adaptation defaults', () => {
     const partial = {
       stage: 'stall',

@@ -54,8 +54,7 @@ function buildAutomationDescription(
   stock: number,
   target?: number,
 ): string {
-  const detailed = hasAutomationUnlock(state, 'log-detail')
-  if (detailed) {
+  if (hasAutomationUnlock(state, 'onec-core')) {
     const targetPart =
       target !== undefined
         ? `, цель ${formatInteger(target)}`
@@ -78,11 +77,10 @@ function planAutomationOrders(
   state: SimulationState,
   options: PreviewAutomationOptions,
 ): PlannedOrder[] {
-  if (!hasAutomationUnlock(state, 'auto-core')) {
+  if (!hasAutomationUnlock(state, 'onec-core')) {
     return []
   }
 
-  const dedupe = hasAutomationUnlock(state, 'multi-policy-merge')
   const seen = new Set<string>()
   const planned: PlannedOrder[] = []
   const budgetByStore = new Map<string, number>()
@@ -108,7 +106,7 @@ function planAutomationOrders(
 
       for (const productId of productIds) {
         const dedupeKey = `${store.id}:${productId}`
-        if (dedupe && seen.has(dedupeKey)) continue
+        if (seen.has(dedupeKey)) continue
 
         const replenishment = computeReplenishment(state, store.id, productId, rule)
         if (!replenishment.shouldOrder || replenishment.quantity <= 0) continue
@@ -151,9 +149,7 @@ function planAutomationOrders(
           description,
         })
 
-        if (dedupe) {
-          seen.add(dedupeKey)
-        }
+        seen.add(dedupeKey)
       }
     }
   }
@@ -215,7 +211,7 @@ export function runAutomation(
   state: SimulationState,
   options: RunAutomationOptions,
 ): SimulationState {
-  if (!hasAutomationUnlock(state, 'auto-core')) {
+  if (!hasAutomationUnlock(state, 'onec-core')) {
     return state
   }
 

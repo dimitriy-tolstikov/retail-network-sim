@@ -11,11 +11,10 @@ import { DomainError, type AutomationUnlockOperation, type SimulationState } fro
 export { type AutomationUnlockId } from './automationUnlockCatalog'
 
 const SLOT_UNLOCKS: { id: AutomationUnlockId; slots: number }[] = [
-  { id: 'auto-core', slots: 1 },
-  { id: 'auto-slot-2', slots: 2 },
-  { id: 'auto-slot-3', slots: 3 },
-  { id: 'auto-slot-5', slots: 5 },
-  { id: 'auto-slot-10', slots: 10 },
+  { id: 'onec-core', slots: 3 },
+  { id: 'mem-rules-5', slots: 5 },
+  { id: 'mem-rules-10', slots: 10 },
+  { id: 'mem-rules-20', slots: 20 },
 ]
 
 export function hasAutomationUnlock(state: SimulationState, id: AutomationUnlockId): boolean {

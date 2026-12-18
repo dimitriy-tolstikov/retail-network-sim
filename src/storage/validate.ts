@@ -1,3 +1,4 @@
+import { migrateAutomationUnlockIds } from '@/domain/automationUnlockMigration'
 import type {
   AdaptationState,
   AutomationRule,
@@ -141,9 +142,10 @@ export function parseSimulationState(value: unknown): SimulationState {
       ? Math.floor(value.cashRegisters)
       : 1
 
-  const automationUnlocks = Array.isArray(value.automationUnlocks)
-    ? (value.automationUnlocks as SimulationState['automationUnlocks'])
+  const rawUnlocks = Array.isArray(value.automationUnlocks)
+    ? (value.automationUnlocks as string[])
     : []
+  const automationUnlocks = migrateAutomationUnlockIds(rawUnlocks)
 
   const salesRolling =
     isRecord(value.salesRolling) && value.salesRolling !== null

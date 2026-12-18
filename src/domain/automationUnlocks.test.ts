@@ -9,15 +9,15 @@ import {
 import { DomainError } from './types'
 
 describe('isUnlockGranted', () => {
-  it('grants cond-threshold with auto-core without separate purchase', () => {
-    const state = createTestSimulation({ automationUnlocks: ['auto-core'] })
+  it('grants base rule modes with onec-core without separate purchase', () => {
+    const state = createTestSimulation({ automationUnlocks: ['onec-core'] })
     expect(isUnlockGranted(state, 'cond-threshold')).toBe(true)
     expect(isUnlockGranted(state, 'act-fixed-qty')).toBe(true)
     expect(isUnlockGranted(state, 'scope-pick-one')).toBe(true)
   })
 
   it('denies paid unlocks until purchased', () => {
-    const state = createTestSimulation({ automationUnlocks: ['auto-core'] })
+    const state = createTestSimulation({ automationUnlocks: ['onec-core'] })
     expect(isUnlockGranted(state, 'act-fill-to')).toBe(false)
     expect(hasAutomationUnlock(state, 'act-fill-to')).toBe(false)
   })
@@ -38,25 +38,32 @@ describe('getUnlockCostCents', () => {
 describe('buyAutomationUnlock', () => {
   const opts = { at: '2026-01-01T00:00:00.000Z', operationId: 'op-unlock' }
 
-  it('purchases auto-core and records operation', () => {
+  it('purchases onec-core and records operation', () => {
     const state = createTestSimulation({ companyCashCents: 5_000_000 })
-    const next = buyAutomationUnlock(state, 'auto-core', opts)
+    const next = buyAutomationUnlock(state, 'onec-core', opts)
 
-    expect(hasAutomationUnlock(next, 'auto-core')).toBe(true)
+    expect(hasAutomationUnlock(next, 'onec-core')).toBe(true)
     expect(next.companyCashCents).toBe(2_500_000)
     expect(next.operations.some((op) => op.type === 'automation_unlock')).toBe(true)
   })
 
   it('rejects when prerequisites are missing', () => {
     const state = createTestSimulation({ companyCashCents: 1_000_000 })
-    expect(() => buyAutomationUnlock(state, 'auto-slot-2', opts)).toThrow(DomainError)
+    expect(() => buyAutomationUnlock(state, 'mem-rules-5', opts)).toThrow(DomainError)
   })
 
   it('rejects shop-tier unlock on stall when minStage is shop', () => {
     const state = createTestSimulation({
       stage: 'stall',
-      companyCashCents: 10_000_000,
-      automationUnlocks: ['auto-core', 'scope-stall-five'],
+      companyCashCents: 50_000_000,
+      automationUnlocks: [
+        'onec-core',
+        'act-fill-to',
+        'cond-pending',
+        'scope-stall-five',
+        'cond-days-cover',
+        'demand-analytics',
+      ],
     })
     expect(canPurchaseUnlock(state, 'scope-full-catalog')).toBe(false)
     expect(() => buyAutomationUnlock(state, 'scope-full-catalog', opts)).toThrow(DomainError)
@@ -64,22 +71,22 @@ describe('buyAutomationUnlock', () => {
 })
 
 describe('getMaxAutomationRuleSlots', () => {
-  it('returns 0 without core and scales with slot unlocks', () => {
+  it('returns 0 without core and scales with memory upgrades', () => {
     expect(getMaxAutomationRuleSlots(createTestSimulation())).toBe(0)
     expect(
-      getMaxAutomationRuleSlots(createTestSimulation({ automationUnlocks: ['auto-core'] })),
-    ).toBe(1)
-    expect(
-      getMaxAutomationRuleSlots(
-        createTestSimulation({ automationUnlocks: ['auto-core', 'auto-slot-2', 'auto-slot-3'] }),
-      ),
+      getMaxAutomationRuleSlots(createTestSimulation({ automationUnlocks: ['onec-core'] })),
     ).toBe(3)
     expect(
       getMaxAutomationRuleSlots(
-        createTestSimulation({
-          automationUnlocks: ['auto-core', 'auto-slot-2', 'auto-slot-3', 'auto-slot-5'],
-        }),
+        createTestSimulation({ automationUnlocks: ['onec-core', 'mem-rules-5'] }),
       ),
     ).toBe(5)
+    expect(
+      getMaxAutomationRuleSlots(
+        createTestSimulation({
+          automationUnlocks: ['onec-core', 'mem-rules-5', 'mem-rules-10', 'mem-rules-20'],
+        }),
+      ),
+    ).toBe(20)
   })
 })

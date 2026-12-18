@@ -124,7 +124,7 @@ describe('simulateDays', () => {
     let n = 0
     const afterOneDay = simulateDays(
       makeState({
-        automationUnlocks: ['auto-core'],
+        automationUnlocks: ['onec-core'],
         automationRules: [rule],
         stores: [
           {

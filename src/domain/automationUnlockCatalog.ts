@@ -2,35 +2,25 @@ import { STAGE_ORDER } from './stages'
 import type { BusinessStage, SimulationState } from './types'
 
 export type AutomationUnlockId =
-  | 'auto-core'
-  | 'auto-slot-2'
-  | 'auto-slot-3'
+  | 'onec-core'
+  | 'mem-rules-5'
+  | 'mem-rules-10'
+  | 'mem-rules-20'
   | 'act-fill-to'
-  | 'scope-stall-five'
   | 'cond-pending'
-  | 'preview-dry'
-  | 'log-detail'
+  | 'scope-stall-five'
+  | 'cond-days-cover'
+  | 'demand-analytics'
+  | 'scope-full-catalog'
+  | 'tier-abc'
+  | 'budget-daily'
+  | 'scope-per-store'
+  | 'adapt-boost'
   | 'cond-threshold'
   | 'act-fixed-qty'
   | 'scope-pick-one'
-  | 'scope-full-catalog'
-  | 'cond-days-cover'
-  | 'param-from-demand'
-  | 'stats-window-7'
-  | 'stats-window-30'
-  | 'tier-abc'
-  | 'exclude-list'
-  | 'budget-daily'
-  | 'priority-queue'
-  | 'scope-per-store'
-  | 'scope-store-override'
-  | 'adapt-boost'
-  | 'auto-slot-5'
-  | 'auto-slot-10'
-  | 'template-presets'
-  | 'multi-policy-merge'
 
-const BUNDLED_WITH_AUTO_CORE: ReadonlySet<AutomationUnlockId> = new Set([
+const BUNDLED_WITH_ONEC: ReadonlySet<AutomationUnlockId> = new Set([
   'cond-threshold',
   'act-fixed-qty',
   'scope-pick-one',
@@ -49,8 +39,8 @@ export interface AutomationUnlockDef {
 
 export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
-    id: 'auto-core',
-    title: 'Модуль автозаказа',
+    id: 'onec-core',
+    title: '1С: Автоматизация',
     costCents: 2_500_000,
     minStage: 'stall',
     requires: [],
@@ -81,11 +71,11 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
     purchasable: false,
   },
   {
-    id: 'auto-slot-2',
-    title: 'Второй слот правила',
-    costCents: 1_500_000,
+    id: 'mem-rules-5',
+    title: 'Память сервера: 5 правил',
+    costCents: 1_800_000,
     minStage: 'stall',
-    requires: ['auto-core'],
+    requires: ['onec-core'],
     purchasable: true,
   },
   {
@@ -93,15 +83,15 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
     title: 'Довести до уровня',
     costCents: 3_500_000,
     minStage: 'stall',
-    requires: ['auto-core'],
+    requires: ['onec-core'],
     purchasable: true,
   },
   {
-    id: 'scope-stall-five',
-    title: 'Пакет «весь ларёк»',
-    costCents: 4_500_000,
+    id: 'mem-rules-10',
+    title: 'Память сервера: 10 правил',
+    costCents: 5_500_000,
     minStage: 'stall',
-    requires: ['auto-core'],
+    requires: ['mem-rules-5'],
     purchasable: true,
   },
   {
@@ -109,55 +99,23 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
     title: 'Учёт в пути',
     costCents: 4_000_000,
     minStage: 'stall',
-    requires: ['auto-core'],
+    requires: ['act-fill-to'],
     purchasable: true,
   },
   {
-    id: 'preview-dry',
-    title: 'Пробный прогон',
-    costCents: 2_000_000,
-    minStage: 'stall',
-    requires: ['auto-core'],
+    id: 'mem-rules-20',
+    title: 'Память сервера: 20 правил',
+    costCents: 28_000_000,
+    minStage: 'shop',
+    requires: ['mem-rules-10'],
     purchasable: true,
   },
   {
-    id: 'log-detail',
-    title: 'Подробный журнал',
-    costCents: 1_800_000,
-    minStage: 'stall',
-    requires: ['auto-core'],
-    purchasable: true,
-  },
-  {
-    id: 'auto-slot-3',
-    title: 'Третий слот',
-    costCents: 3_000_000,
-    minStage: 'stall',
-    requires: ['auto-slot-2'],
-    purchasable: true,
-  },
-  {
-    id: 'multi-policy-merge',
-    title: 'Слияние конфликтов',
+    id: 'scope-stall-five',
+    title: 'Пакет «весь ларёк»',
     costCents: 4_500_000,
     minStage: 'stall',
-    requires: ['auto-core'],
-    purchasable: true,
-  },
-  {
-    id: 'scope-full-catalog',
-    title: 'Весь каталог этапа',
-    costCents: 12_000_000,
-    minStage: 'shop',
-    requires: ['auto-core', 'scope-stall-five'],
-    purchasable: true,
-  },
-  {
-    id: 'exclude-list',
-    title: 'Исключения',
-    costCents: 7_000_000,
-    minStage: 'shop',
-    requires: ['scope-full-catalog'],
+    requires: ['cond-pending'],
     purchasable: true,
   },
   {
@@ -166,31 +124,23 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
     costCents: 18_000_000,
     stallPremiumCostCents: 27_000_000,
     minStage: 'stall',
-    requires: ['auto-core'],
+    requires: ['scope-stall-five'],
     purchasable: true,
   },
   {
-    id: 'param-from-demand',
-    title: 'Порог из спроса',
-    costCents: 9_000_000,
+    id: 'demand-analytics',
+    title: 'Планирование по продажам',
+    costCents: 16_000_000,
     minStage: 'shop',
     requires: ['cond-days-cover'],
     purchasable: true,
   },
   {
-    id: 'stats-window-7',
-    title: 'Статистика 7 дней',
-    costCents: 15_000_000,
+    id: 'scope-full-catalog',
+    title: 'Весь каталог этапа',
+    costCents: 12_000_000,
     minStage: 'shop',
-    requires: ['cond-days-cover'],
-    purchasable: true,
-  },
-  {
-    id: 'stats-window-30',
-    title: 'Статистика 30 дней',
-    costCents: 22_000_000,
-    minStage: 'shop',
-    requires: ['stats-window-7'],
+    requires: ['demand-analytics'],
     purchasable: true,
   },
   {
@@ -199,71 +149,31 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
     costCents: 25_000_000,
     stallPremiumCostCents: 37_500_000,
     minStage: 'stall',
-    requires: ['stats-window-7'],
-    purchasable: true,
-  },
-  {
-    id: 'budget-daily',
-    title: 'Лимит автозаказа',
-    costCents: 20_000_000,
-    minStage: 'shop',
     requires: ['scope-full-catalog'],
     purchasable: true,
   },
   {
-    id: 'priority-queue',
-    title: 'Приоритеты',
-    costCents: 13_000_000,
+    id: 'budget-daily',
+    title: 'Лимит автозаказа в день',
+    costCents: 20_000_000,
+    minStage: 'shop',
+    requires: ['tier-abc'],
+    purchasable: true,
+  },
+  {
+    id: 'scope-per-store',
+    title: 'Правила по магазинам',
+    costCents: 16_000_000,
     minStage: 'shop',
     requires: ['budget-daily'],
     purchasable: true,
   },
   {
-    id: 'scope-per-store',
-    title: 'По магазинам',
-    costCents: 16_000_000,
-    minStage: 'shop',
-    requires: ['scope-full-catalog'],
-    purchasable: true,
-  },
-  {
-    id: 'scope-store-override',
-    title: 'Разные цели по точкам',
-    costCents: 9_500_000,
-    minStage: 'shop',
-    requires: ['scope-per-store'],
-    purchasable: true,
-  },
-  {
     id: 'adapt-boost',
-    title: 'Связка с адаптацией',
+    title: 'Связка с адаптацией спроса',
     costCents: 11_000_000,
     minStage: 'shop',
-    requires: ['cond-days-cover'],
-    purchasable: true,
-  },
-  {
-    id: 'auto-slot-5',
-    title: 'Пятый слот политики',
-    costCents: 8_000_000,
-    minStage: 'shop',
-    requires: ['auto-slot-3'],
-    purchasable: true,
-  },
-  {
-    id: 'auto-slot-10',
-    title: 'Десятый слот',
-    costCents: 35_000_000,
-    minStage: 'shop',
-    requires: ['auto-slot-5'],
-    purchasable: true,
-  },
-  {
-    id: 'template-presets',
-    title: 'Шаблоны политик',
-    costCents: 6_000_000,
-    minStage: 'shop',
-    requires: ['cond-days-cover'],
+    requires: ['scope-per-store'],
     purchasable: true,
   },
 ]
@@ -283,8 +193,8 @@ export function getUnlockDef(id: AutomationUnlockId): AutomationUnlockDef | unde
 }
 
 export function isUnlockGranted(state: SimulationState, id: AutomationUnlockId): boolean {
-  if (BUNDLED_WITH_AUTO_CORE.has(id)) {
-    return state.automationUnlocks.includes('auto-core')
+  if (BUNDLED_WITH_ONEC.has(id)) {
+    return state.automationUnlocks.includes('onec-core')
   }
   return state.automationUnlocks.includes(id)
 }
@@ -328,7 +238,7 @@ export function listUnlockStatuses(state: SimulationState): AutomationUnlockStat
         purchased: false,
         costCents: 0,
         canPurchase: false,
-        blockedReason: granted ? undefined : 'Входит в модуль автозаказа',
+        blockedReason: granted ? undefined : 'Входит в 1С: Автоматизация',
       }
     }
 

@@ -23,7 +23,7 @@ function baseState(overrides: Partial<SimulationState> = {}): SimulationState {
       demandMultipliers: { [milk.id]: 1 },
     },
     companyCashCents: 10_000_000,
-    automationUnlocks: ['auto-core'],
+    automationUnlocks: ['onec-core'],
     stores: [
       {
         id: 'store-1',
@@ -177,7 +177,7 @@ describe('runAutomation', () => {
     const next = runAutomation(
       baseState({
         automationRules: [rule],
-        automationUnlocks: ['auto-core', 'log-detail'],
+        automationUnlocks: ['onec-core'],
       }),
       {
         at: '2026-01-02T12:00:00.000Z',
@@ -327,7 +327,7 @@ describe('runAutomation', () => {
     expect(next.operations.filter((op) => op.type === 'automation')).toHaveLength(1)
   })
 
-  it('is a no-op without auto-core unlock', () => {
+  it('is a no-op without onec-core unlock', () => {
     const rule: AutomationRule = {
       id: 'rule-1',
       productId: milk.id,
@@ -377,7 +377,7 @@ describe('runAutomation', () => {
     const next = runAutomation(
       baseState({
         catalog,
-        automationUnlocks: ['auto-core', 'scope-stall-five'],
+        automationUnlocks: ['onec-core', 'scope-stall-five'],
         automationRules: [rule],
         stores: [
           {

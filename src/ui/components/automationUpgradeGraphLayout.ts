@@ -4,7 +4,7 @@ import {
   type AutomationUnlockId,
 } from '@/domain/automationUnlockCatalog'
 
-export const UPGRADE_NODES_PER_ROW = 3
+export const UPGRADE_NODES_PER_ROW = 2
 export const UPGRADE_NODE_WIDTH = 184
 export const UPGRADE_NODE_HEIGHT = 138
 export const UPGRADE_SUB_ROW_GAP = 44
@@ -215,9 +215,79 @@ function barycenterReorder(
   })
 }
 
+function improveOrdersBySwaps(
+  orders: LayerOrders,
+  layers: number[],
+  parentsOf: Map<AutomationUnlockId, AutomationUnlockId[]>,
+): boolean {
+  let improved = false
+  for (const layer of layers) {
+    if (layer === 0) continue
+    const ids = orders.get(layer)!
+    let bestScore = countAllCrossings(orders, layers, parentsOf)
+    let bestI = -1
+    let bestJ = -1
+    for (let i = 0; i < ids.length; i += 1) {
+      for (let j = i + 1; j < ids.length; j += 1) {
+        const tmp = ids[i]!
+        ids[i] = ids[j]!
+        ids[j] = tmp
+        const score = countAllCrossings(orders, layers, parentsOf)
+        if (score < bestScore) {
+          bestScore = score
+          bestI = i
+          bestJ = j
+        }
+        ids[j] = ids[i]!
+        ids[i] = tmp
+      }
+    }
+    if (bestI >= 0) {
+      const tmp = ids[bestI]!
+      ids[bestI] = ids[bestJ]!
+      ids[bestJ] = tmp
+      improved = true
+    }
+  }
+  return improved
+}
+
+function permutationsOf<T>(items: T[]): T[][] {
+  if (items.length <= 1) return [[...items]]
+  const result: T[][] = []
+  for (let index = 0; index < items.length; index += 1) {
+    const head = items[index]!
+    const rest = items.filter((_, i) => i !== index)
+    for (const tail of permutationsOf(rest)) result.push([head, ...tail])
+  }
+  return result
+}
+
+/** Exact layer order for small layers (n ≤ 7); graph is tiny enough. */
+function exhaustiveImproveLayer(
+  layer: number,
+  orders: LayerOrders,
+  layers: number[],
+  parentsOf: Map<AutomationUnlockId, AutomationUnlockId[]>,
+): void {
+  const ids = orders.get(layer)
+  if (!ids || ids.length < 2 || ids.length > 7) return
+  let best = [...ids]
+  let bestScore = countAllCrossings(orders, layers, parentsOf)
+  for (const perm of permutationsOf(ids)) {
+    orders.set(layer, perm)
+    const score = countAllCrossings(orders, layers, parentsOf)
+    if (score < bestScore) {
+      bestScore = score
+      best = [...perm]
+    }
+  }
+  orders.set(layer, best)
+}
+
 /**
- * Sugiyama-style layer sweeps (barycenter) with several random seeds.
- * Graph is tiny, so we can afford exhaustive-ish search for a low-crossing order.
+ * Reorder nodes inside each depth layer (order is free) for fewer crossings.
+ * Sugiyama barycenter sweeps across several seeds, then pairwise swap polish.
  */
 function minimizeCrossings(
   byLayer: Map<number, AutomationUnlockId[]>,
@@ -230,11 +300,10 @@ function minimizeCrossings(
     [...byLayer.get(0)!].sort((a, b) => titleCompare(b, a)),
   ]
 
-  // A few curated roots that keep popular fan-outs near the middle.
-  const curated = ['auto-core'] as AutomationUnlockId[]
+  const curated = ['onec-core'] as AutomationUnlockId[]
   const rest = byLayer
     .get(0)!
-    .filter((id) => id !== 'auto-core')
+    .filter((id) => id !== 'onec-core')
     .sort(titleCompare)
   seeds.push([...curated, ...rest])
 
@@ -272,10 +341,21 @@ function minimizeCrossings(
       }
     }
 
+    for (let round = 0; round < 12; round += 1) {
+      if (!improveOrdersBySwaps(orders, layers, parentsOf)) break
+    }
+    // Exact search on compact layers after the heuristic polish.
+    for (const layer of [...layers].reverse()) {
+      exhaustiveImproveLayer(layer, orders, layers, parentsOf)
+    }
+    for (let round = 0; round < 8; round += 1) {
+      if (!improveOrdersBySwaps(orders, layers, parentsOf)) break
+    }
+
     const score = countAllCrossings(orders, layers, parentsOf)
     if (score < bestScore) {
       bestScore = score
-      best = orders
+      best = new Map([...orders.entries()].map(([layer, ids]) => [layer, [...ids]]))
     }
   }
 

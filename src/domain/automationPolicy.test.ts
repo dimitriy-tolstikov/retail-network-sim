@@ -29,7 +29,7 @@ describe('expandRuleTargets', () => {
   it('returns one product for scope single', () => {
     const state = createTestSimulation({
       catalog: stallCatalog,
-      automationUnlocks: ['auto-core', 'scope-stall-five'],
+      automationUnlocks: ['onec-core', 'scope-stall-five'],
     })
     expect(expandRuleTargets(state, rule(), 'store-1')).toEqual(['p1'])
   })
@@ -37,7 +37,7 @@ describe('expandRuleTargets', () => {
   it('returns first five catalog SKUs for scope stallCatalog when unlocked', () => {
     const state = createTestSimulation({
       catalog: stallCatalog,
-      automationUnlocks: ['auto-core', 'scope-stall-five'],
+      automationUnlocks: ['onec-core', 'scope-stall-five'],
     })
     expect(expandRuleTargets(state, rule({ scope: 'stallCatalog' }), 'store-1')).toEqual([
       'p1',
@@ -51,7 +51,7 @@ describe('expandRuleTargets', () => {
   it('honors exclude list when unlocked', () => {
     const state = createTestSimulation({
       catalog: stallCatalog,
-      automationUnlocks: ['auto-core', 'scope-stall-five', 'exclude-list'],
+      automationUnlocks: ['onec-core', 'scope-stall-five'],
     })
     const targets = expandRuleTargets(
       state,
@@ -66,7 +66,7 @@ describe('computeReplenishment', () => {
   it('uses fixed orderQty when stock below minStock', () => {
     const state = createTestSimulation({
       catalog: [stallCatalog[0]!],
-      automationUnlocks: ['auto-core'],
+      automationUnlocks: ['onec-core'],
       stores: [
         {
           id: 'store-1',
@@ -82,7 +82,7 @@ describe('computeReplenishment', () => {
   it('fillTo orders up to targetStock', () => {
     const state = createTestSimulation({
       catalog: [stallCatalog[0]!],
-      automationUnlocks: ['auto-core', 'act-fill-to'],
+      automationUnlocks: ['onec-core', 'act-fill-to'],
       stores: [
         {
           id: 'store-1',
@@ -103,7 +103,7 @@ describe('computeReplenishment', () => {
   it('considers pending stock when cond-pending unlocked', () => {
     const state = createTestSimulation({
       catalog: [stallCatalog[0]!],
-      automationUnlocks: ['auto-core', 'cond-pending'],
+      automationUnlocks: ['onec-core', 'cond-pending'],
       stores: [
         {
           id: 'store-1',
@@ -144,7 +144,7 @@ describe('computeReplenishment', () => {
   it('daysCover uses daily demand when unlock present', () => {
     const state = createTestSimulation({
       catalog: [stallCatalog[0]!],
-      automationUnlocks: ['auto-core', 'cond-days-cover'],
+      automationUnlocks: ['onec-core', 'cond-days-cover'],
       adaptation: {
         baselineDemand: { p1: 10 },
         demandMultipliers: { p1: 1 },

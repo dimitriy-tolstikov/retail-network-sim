@@ -85,23 +85,23 @@ describe('layoutPurchasableUnlockGraph', () => {
     const { nodes } = layoutPurchasableUnlockGraph()
     const byId = new Map(nodes.map((node) => [node.id, node]))
 
-    expect(byId.get('auto-core')?.layer).toBe(0)
-    expect(byId.get('auto-slot-2')!.y).toBeGreaterThan(byId.get('auto-core')!.y)
-    expect(byId.get('auto-slot-3')!.y).toBeGreaterThan(byId.get('auto-slot-2')!.y)
+    expect(byId.get('onec-core')?.layer).toBe(0)
+    expect(byId.get('mem-rules-5')!.y).toBeGreaterThan(byId.get('onec-core')!.y)
+    expect(byId.get('mem-rules-10')!.y).toBeGreaterThan(byId.get('mem-rules-5')!.y)
   })
 
   it('draws edges only between purchasable prerequisites', () => {
     const { edges } = layoutPurchasableUnlockGraph()
     const edgeKeys = new Set(edges.map((edge) => `${edge.from}->${edge.to}`))
 
-    expect(edgeKeys.has('auto-core->auto-slot-2')).toBe(true)
-    expect(edgeKeys.has('auto-core->scope-stall-five')).toBe(true)
-    expect(edgeKeys.has('scope-stall-five->scope-full-catalog')).toBe(true)
-    expect(edgeKeys.has('auto-core->scope-full-catalog')).toBe(true)
-    expect(edgeKeys.has('cond-threshold->auto-core')).toBe(false)
+    expect(edgeKeys.has('onec-core->mem-rules-5')).toBe(true)
+    expect(edgeKeys.has('onec-core->act-fill-to')).toBe(true)
+    expect(edgeKeys.has('scope-stall-five->cond-days-cover')).toBe(true)
+    expect(edgeKeys.has('demand-analytics->scope-full-catalog')).toBe(true)
+    expect(edgeKeys.has('cond-threshold->onec-core')).toBe(false)
   })
 
-  it('puts at most three nodes on each visual row', () => {
+  it('puts at most two nodes on each visual row', () => {
     const { nodes } = layoutPurchasableUnlockGraph()
     const countByY = new Map<number, number>()
     for (const node of nodes) {
@@ -115,8 +115,8 @@ describe('layoutPurchasableUnlockGraph', () => {
   it('routes connector corridors below each depth band', () => {
     const layout = layoutPurchasableUnlockGraph()
     const byId = new Map(layout.nodes.map((node) => [node.id, node]))
-    const core = byId.get('auto-core')!
-    const slot2 = byId.get('auto-slot-2')!
+    const core = byId.get('onec-core')!
+    const slot2 = byId.get('mem-rules-5')!
     const wireY = layout.wireBelowLayer[core.layer]!
 
     expect(wireY).toBeGreaterThan(core.y + core.height)
@@ -253,6 +253,26 @@ describe('layoutPurchasableUnlockGraph', () => {
     expect(edgePathD).toEqual(expect.any(Function))
   })
 
+  it('reorders nodes so prerequisite chains stay compact horizontally', () => {
+    const { nodes } = layoutPurchasableUnlockGraph()
+    const byId = new Map(nodes.map((node) => [node.id, node]))
+    const chains = [
+      ['mem-rules-5', 'mem-rules-10', 'mem-rules-20'],
+      ['act-fill-to', 'cond-pending', 'scope-stall-five', 'cond-days-cover', 'demand-analytics'],
+      ['scope-full-catalog', 'tier-abc', 'budget-daily', 'scope-per-store', 'adapt-boost'],
+    ] as const
+
+    let span = 0
+    for (const chain of chains) {
+      for (let index = 1; index < chain.length; index += 1) {
+        span += Math.abs(byId.get(chain[index])!.x - byId.get(chain[index - 1])!.x)
+      }
+    }
+
+    // Naive title order scatters these chains; optimized order keeps them compact.
+    expect(span).toBeLessThan(1600)
+  })
+
   it('keeps orthogonal crossings modest by preferring uncrossed channels', () => {
     const layout = layoutPurchasableUnlockGraph()
     const paths = buildUpgradeEdgePaths(layout)
@@ -298,8 +318,8 @@ describe('layoutPurchasableUnlockGraph', () => {
       }
     }
 
-    // Dense fan-out from auto-core still needs some crosses; avoidable ones should be gone.
-    expect(crosses).toBeLessThanOrEqual(28)
+    // Node reordering + channel routing should keep avoidable crosses rare.
+    expect(crosses).toBeLessThanOrEqual(24)
   })
 
   it('avoids pointless Z-bends on adjacent-layer connectors', () => {
