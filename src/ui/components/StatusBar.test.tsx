@@ -5,22 +5,12 @@ import { renderUi } from '@/test/render'
 import { StatusBar } from './StatusBar'
 
 describe('StatusBar', () => {
-  it('shows weekday next to the simulation day', () => {
+  it('shows compact global KPIs without weekday or stage progress in the header', () => {
     renderUi(<StatusBar state={createTestSimulation({ day: 1 })} />)
 
     expect(screen.getByLabelText('День симуляции')).toHaveTextContent('1')
-    expect(screen.getByLabelText('День недели')).toHaveTextContent(/понедельник/i)
-  })
-
-  it('shows readiness when stage upgrade is available', () => {
-    renderUi(<StatusBar state={createTestSimulation({ day: 5 })} />)
-
-    expect(screen.getByLabelText('Индикатор перехода этапа')).toHaveTextContent(/готов/i)
-  })
-
-  it('shows preparation progress when upgrade is not yet available', () => {
-    renderUi(<StatusBar state={createTestSimulation({ day: 1 })} />)
-
-    expect(screen.getByLabelText('Индикатор перехода этапа')).toHaveTextContent(/подготовка/i)
+    expect(screen.getByLabelText('Деньги компании')).toBeInTheDocument()
+    expect(screen.queryByLabelText('День недели')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Индикатор перехода этапа')).not.toBeInTheDocument()
   })
 })

@@ -11,6 +11,7 @@ import { AdaptationScreen } from '@/ui/screens/AdaptationScreen'
 import { AutomationScreen } from '@/ui/screens/AutomationScreen'
 import { OperationsScreen } from '@/ui/screens/OperationsScreen'
 import { OverviewScreen } from '@/ui/screens/OverviewScreen'
+import { HelpScreen } from '@/ui/screens/HelpScreen'
 import { SettingsScreen } from '@/ui/screens/SettingsScreen'
 import { StagesScreen } from '@/ui/screens/StagesScreen'
 import { TotalsScreen } from '@/ui/screens/TotalsScreen'
@@ -34,6 +35,7 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
   const [screen, setScreen] = useState<ScreenKey>('overview')
   const [adaptationOpen, setAdaptationOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const [activeStoreId, setActiveStoreId] = useState(() => state.stores[0]?.id ?? '')
 
   const effectiveActiveStoreId = useMemo(() => {
@@ -60,6 +62,7 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
       adaptationSummary={adaptationSummary}
       onOpenAdaptation={() => setAdaptationOpen(true)}
       onOpenSettings={() => setSettingsOpen(true)}
+      onOpenHelp={() => setHelpOpen(true)}
       metrics={<StatusBar state={state} />}
       simulation={<SimulationToolbar runDomainAction={runDomainAction} />}
     >
@@ -90,6 +93,30 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
       >
         <AdaptationScreen {...screenProps} />
       </Drawer>
+
+      <Modal
+        title="Справка"
+        open={helpOpen}
+        onCancel={() => setHelpOpen(false)}
+        footer={null}
+        centered
+        width="calc(100vw - 32px)"
+        styles={{
+          container: {
+            maxHeight: 'calc(100vh - 32px)',
+            display: 'flex',
+            flexDirection: 'column',
+          },
+          body: {
+            flex: '1 1 auto',
+            minHeight: 0,
+            overflow: 'auto',
+          },
+        }}
+        destroyOnHidden
+      >
+        <HelpScreen />
+      </Modal>
 
       <Modal
         title="Настройки"

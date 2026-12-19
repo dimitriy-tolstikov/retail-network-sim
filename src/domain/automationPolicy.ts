@@ -1,10 +1,11 @@
 import { getDailyDemand } from './demand'
+import { getProductStockQuantity } from './inventory'
 import { hasAutomationUnlock } from './automationUnlocks'
 import { getAverageDailySales } from './automationSalesStats'
 import type { AutomationRule, ProductId, SimulationState, StoreId, StoreState } from './types'
 
 function storeStockQuantity(store: StoreState, productId: ProductId): number {
-  return store.stock.find((item) => item.productId === productId)?.quantity ?? 0
+  return getProductStockQuantity(store, productId)
 }
 
 export function normalizeAutomationRule(rule: AutomationRule): AutomationRule {

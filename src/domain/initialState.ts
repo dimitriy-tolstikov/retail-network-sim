@@ -1,14 +1,15 @@
+import { DEFAULT_ADAPTATION_ECONOMY } from './adaptationConfig'
 import { DEFAULT_BASELINE_DEMAND } from './demand'
 import { STALL_STARTING_CASH_CENTS } from './economy'
 import type { AdaptationState, Product, SimulationState } from './types'
 
 /** Realistic retail prices (rubles × 100). Cost ≈ 60–70% of shelf price. */
 const STALL_CATALOG: Product[] = [
-  { id: 'prod-milk', name: 'Молоко', costCents: 7_000, priceCents: 10_000 },
-  { id: 'prod-bread', name: 'Хлеб', costCents: 3_000, priceCents: 5_000 },
-  { id: 'prod-eggs', name: 'Яйца', costCents: 8_000, priceCents: 12_000 },
+  { id: 'prod-milk', name: 'Молоко', costCents: 7_000, priceCents: 10_000, shelfLifeDays: 7 },
+  { id: 'prod-bread', name: 'Хлеб', costCents: 3_000, priceCents: 5_000, shelfLifeDays: 3 },
+  { id: 'prod-eggs', name: 'Яйца', costCents: 8_000, priceCents: 12_000, shelfLifeDays: 14 },
   { id: 'prod-water', name: 'Вода', costCents: 2_000, priceCents: 4_000 },
-  { id: 'prod-cheese', name: 'Сыр', costCents: 25_000, priceCents: 35_000 },
+  { id: 'prod-cheese', name: 'Сыр', costCents: 25_000, priceCents: 35_000, shelfLifeDays: 21 },
 ]
 
 function createStallAdaptation(): AdaptationState {
@@ -21,6 +22,7 @@ function createStallAdaptation(): AdaptationState {
   return {
     baselineDemand,
     demandMultipliers,
+    economy: { ...DEFAULT_ADAPTATION_ECONOMY },
   }
 }
 
@@ -58,7 +60,7 @@ export function createInitialState(): SimulationState {
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        stock: [],
+        stockLots: [],
       },
     ],
   }

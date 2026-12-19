@@ -1,16 +1,16 @@
-import { Alert, Button, Card, Input, InputNumber, Select, Space, Table, Typography } from 'antd'
+import { Alert, Button, Card, Input, InputNumber, Select, Space, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import {
-  applyWithdraw,
   cancelPendingOrder,
   formatInteger,
   formatMoney,
+  getProductStockQuantity,
   isPendingOrderEditable,
   isPendingQuantityChangeAffordable,
   placeOrder,
   updatePendingOrderQuantity,
-  type SimulationState,
 } from '@/domain'
+import { DataTable } from '@/ui/components/DataTable'
 import { createOperationId, OPERATION_LABELS } from '@/ui/constants'
 import { groupedInputNumberProps, toInputNumberValue } from '@/ui/numberFormat'
 import type { ScreenProps } from './types'
@@ -117,7 +117,6 @@ export function OperationsScreen({
   const [productId, setProductId] = useState(defaultProductId)
   const [quantity, setQuantity] = useState<number | null>(40)
   const [arriveOnDay, setArriveOnDay] = useState<number | null>(defaultArriveOnDay)
-  const [withdrawRubles, setWithdrawRubles] = useState<number | null>(10)
   const [filter, setFilter] = useState('')
 
   const resolvedArriveOnDay =
@@ -137,7 +136,7 @@ export function OperationsScreen({
   const stockRows = useMemo(() => {
     if (!store) return []
     return state.catalog.map((catalogProduct) => {
-      const qty = store.stock.find((item) => item.productId === catalogProduct.id)?.quantity ?? 0
+      const qty = getProductStockQuantity(store, catalogProduct.id)
       return {
         key: catalogProduct.id,
         name: catalogProduct.name,
@@ -193,8 +192,11 @@ export function OperationsScreen({
         quantityValue = formatInteger(operation.quantity)
       } else if (operation.type === 'withdraw') {
         moneyImpact = `−${formatMoney(operation.amountCents)} (владелец)`
-      } else if (operation.type === 'rent') {
+      } else if (operation.type === 'rent' || operation.type === 'storage') {
         moneyImpact = `−${formatMoney(operation.amountCents)}`
+      } else if (operation.type === 'writeoff') {
+        moneyImpact = operation.description
+        quantityValue = formatInteger(operation.quantity)
       } else if (operation.type === 'upgrade' || operation.type === 'register') {
         moneyImpact = `−${formatMoney(operation.amountCents)}`
       } else if (operation.type === 'automation') {
@@ -217,6 +219,8 @@ export function OperationsScreen({
           operation.type === 'automation' ||
           operation.type === 'automation_unlock' ||
           operation.type === 'rent' ||
+          operation.type === 'storage' ||
+          operation.type === 'writeoff' ||
           operation.type === 'upgrade' ||
           operation.type === 'register'
             ? operation.description
@@ -245,19 +249,6 @@ export function OperationsScreen({
         at: new Date().toISOString(),
         operationId: createOperationId(),
         orderId: createOperationId(),
-      }),
-    )
-  }
-
-  function handleWithdraw(): void {
-    if (!store || withdrawRubles == null) return
-    const amountCents = Math.round(withdrawRubles * 100)
-    runDomainAction((current: SimulationState) =>
-      applyWithdraw(current, {
-        storeId: store.id,
-        amountCents,
-        at: new Date().toISOString(),
-        operationId: createOperationId(),
       }),
     )
   }
@@ -340,19 +331,6 @@ export function OperationsScreen({
               Заказать товар
             </Button>
           </Space>
-
-          <Space wrap>
-            <InputNumber
-              min={0.01}
-              step={1}
-              value={withdrawRubles}
-              onChange={(value) => setWithdrawRubles(toInputNumberValue(value))}
-              aria-label="Сумма вывода"
-              {...groupedInputNumberProps}
-            />
-            <Typography.Text type="secondary">₽</Typography.Text>
-            <Button onClick={handleWithdraw}>Вывести средства</Button>
-          </Space>
         </Space>
       </Card>
 
@@ -362,17 +340,20 @@ export function OperationsScreen({
           достаточного баланса компании увеличить нельзя — поле подсветится). Отмена поставки
           возвращает деньги на счёт компании.
         </Typography.Paragraph>
-        <Table
+        <DataTable
           size="small"
+          minScrollWidth={680}
+          tableAriaLabel="Ожидающие заказы"
           pagination={false}
           locale={{ emptyText: 'Нет ожидающих заказов' }}
           dataSource={pendingRows}
           columns={[
-            { title: 'Магазин', dataIndex: 'store', key: 'store' },
-            { title: 'Товар', dataIndex: 'product', key: 'product' },
+            { title: 'Магазин', dataIndex: 'store', key: 'store', ellipsis: true, width: 96 },
+            { title: 'Товар', dataIndex: 'product', key: 'product', ellipsis: true, width: 104 },
             {
               title: 'Кол-во',
               key: 'quantity',
+              width: 148,
               render: (_, row) =>
                 row.editable ? (
                   <PendingQuantityEditor
@@ -386,48 +367,46 @@ export function OperationsScreen({
                   formatInteger(row.quantity)
                 ),
             },
-            { title: 'Оплачено', dataIndex: 'cost', key: 'cost' },
-            { title: 'День прибытия', dataIndex: 'arriveOnDay', key: 'arriveOnDay' },
+            { title: 'Оплачено', dataIndex: 'cost', key: 'cost', width: 88 },
+            { title: 'Прибытие', dataIndex: 'arriveOnDay', key: 'arriveOnDay', width: 72 },
             {
               title: 'Действия',
               key: 'actions',
+              width: 140,
               render: (_, row) =>
                 row.editable ? (
                   <Button size="small" danger onClick={() => handleCancelPending(row.orderId)}>
-                    Отменить поставку
+                    Отменить
                   </Button>
                 ) : (
-                  <Typography.Text type="secondary">ожидает прибытия</Typography.Text>
+                  <Typography.Text type="secondary">ожидает</Typography.Text>
                 ),
             },
           ]}
-          components={{
-            table: (props) => <table {...props} aria-label="Ожидающие заказы" />,
-          }}
         />
       </Card>
 
       <Card title={`Остатки — ${store.name}`} size="small">
-        <Table
+        <DataTable
           size="small"
+          minScrollWidth={420}
+          tableAriaLabel="Остатки"
           pagination={false}
           locale={{ emptyText: 'Остатков пока нет' }}
           dataSource={stockRows}
           columns={[
-            { title: 'Товар', dataIndex: 'name', key: 'name' },
-            { title: 'Количество', dataIndex: 'quantity', key: 'quantity' },
-            { title: 'Закупка', dataIndex: 'cost', key: 'cost' },
-            { title: 'Цена', dataIndex: 'price', key: 'price' },
+            { title: 'Товар', dataIndex: 'name', key: 'name', ellipsis: true },
+            { title: 'Кол-во', dataIndex: 'quantity', key: 'quantity', width: 72 },
+            { title: 'Закупка', dataIndex: 'cost', key: 'cost', width: 88 },
+            { title: 'Цена', dataIndex: 'price', key: 'price', width: 88 },
           ]}
-          components={{
-            table: (props) => <table {...props} aria-label="Остатки" />,
-          }}
         />
       </Card>
 
       <Card
         title="История операций"
         size="small"
+        className="operations-history-card"
         extra={
           <Input.Search
             allowClear
@@ -435,7 +414,7 @@ export function OperationsScreen({
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             aria-label="Фильтр операций"
-            style={{ maxWidth: 280 }}
+            className="operations-history-card__search"
           />
         }
       >
@@ -443,8 +422,10 @@ export function OperationsScreen({
           Расходы кассы на закупки отражаются в заказах; поставка — только прибытие товара. Аренда и
           продажи появляются при симуляции дней.
         </Typography.Paragraph>
-        <Table
+        <DataTable
           size="small"
+          minScrollWidth={520}
+          tableAriaLabel="Операции"
           pagination={{
             defaultPageSize: 10,
             showSizeChanger: true,
@@ -453,15 +434,18 @@ export function OperationsScreen({
           locale={{ emptyText: 'Операций пока нет' }}
           dataSource={filteredOperations}
           columns={[
-            { title: 'Тип', dataIndex: 'type', key: 'type' },
-            { title: 'Магазин', dataIndex: 'store', key: 'store' },
-            { title: 'Товар', dataIndex: 'product', key: 'product' },
-            { title: 'Количество', dataIndex: 'quantity', key: 'quantity' },
-            { title: 'Деньги', dataIndex: 'moneyImpact', key: 'moneyImpact' },
+            { title: 'Тип', dataIndex: 'type', key: 'type', width: 108, ellipsis: true },
+            { title: 'Магазин', dataIndex: 'store', key: 'store', ellipsis: true, width: 96 },
+            { title: 'Товар', dataIndex: 'product', key: 'product', ellipsis: true, width: 96 },
+            { title: 'Кол-во', dataIndex: 'quantity', key: 'quantity', width: 72 },
+            {
+              title: 'Деньги',
+              dataIndex: 'moneyImpact',
+              key: 'moneyImpact',
+              ellipsis: true,
+              width: 132,
+            },
           ]}
-          components={{
-            table: (props) => <table {...props} aria-label="Операции" />,
-          }}
         />
       </Card>
     </Space>

@@ -1,5 +1,7 @@
+import { netSaleRevenueCents, resolveAdaptationEconomy } from './adaptationConfig'
 import { adjustCompanyCash } from './companyCash'
 import { formatInteger } from './formatInteger'
+import { consumeStockFifo, getProductStockQuantity } from './inventory'
 import { formatMoney } from './money'
 import {
   DomainError,
@@ -53,22 +55,11 @@ function findProduct(state: SimulationState, productId: string): Product {
   return product
 }
 
-function getStockQuantity(store: StoreState, productId: string): number {
-  return store.stock.find((item) => item.productId === productId)?.quantity ?? 0
-}
-
 function withUpdatedStore(state: SimulationState, store: StoreState): SimulationState {
   return {
     ...state,
     stores: state.stores.map((item) => (item.id === store.id ? store : item)),
   }
-}
-
-function setStockQuantity(store: StoreState, productId: string, quantity: number): StoreState {
-  const withoutProduct = store.stock.filter((item) => item.productId !== productId)
-  const stock = quantity > 0 ? [...withoutProduct, { productId, quantity }] : withoutProduct
-
-  return { ...store, stock }
 }
 
 /**
@@ -79,7 +70,7 @@ export function applySale(state: SimulationState, input: SaleInput): SimulationS
 
   const store = findStore(state, input.storeId)
   const product = findProduct(state, input.productId)
-  const available = getStockQuantity(store, product.id)
+  const available = getProductStockQuantity(store, product.id)
 
   if (available < input.quantity) {
     throw new DomainError(
@@ -88,8 +79,12 @@ export function applySale(state: SimulationState, input: SaleInput): SimulationS
     )
   }
 
-  const totalRevenueCents = product.priceCents * input.quantity
-  const nextStore = setStockQuantity(store, product.id, available - input.quantity)
+  const grossRevenueCents = product.priceCents * input.quantity
+  const totalRevenueCents = netSaleRevenueCents(
+    grossRevenueCents,
+    resolveAdaptationEconomy(state.adaptation),
+  )
+  const nextStore = consumeStockFifo(store, product.id, input.quantity)
 
   const operation: SaleOperation = {
     id: input.operationId,

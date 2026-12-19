@@ -1,9 +1,11 @@
 import { migrateAutomationUnlockIds } from '@/domain/automationUnlockMigration'
+import { normalizeAdaptationEconomy } from '@/domain/adaptationConfig'
 import type {
   AdaptationState,
   AutomationRule,
   BusinessStage,
   SimulationState,
+  StockLot,
   StoreState,
 } from '@/domain/types'
 import { STORAGE_SCHEMA_VERSION } from './constants'
@@ -23,16 +25,75 @@ function defaultAdaptation(): AdaptationState {
   return {
     demandMultipliers: {},
     baselineDemand: {},
+    economy: normalizeAdaptationEconomy(undefined),
+  }
+}
+
+function normalizeAdaptation(value: Record<string, unknown>): AdaptationState {
+  return {
+    demandMultipliers: value.demandMultipliers as AdaptationState['demandMultipliers'],
+    baselineDemand: value.baselineDemand as AdaptationState['baselineDemand'],
+    economy: normalizeAdaptationEconomy(value.economy),
   }
 }
 
 function isAdaptation(value: unknown): value is AdaptationState {
   if (!isRecord(value)) return false
-  return isRecord(value.demandMultipliers) && isRecord(value.baselineDemand)
+  if (!isRecord(value.demandMultipliers) || !isRecord(value.baselineDemand)) return false
+  if (
+    value.economy !== undefined &&
+    (typeof value.economy !== 'object' || value.economy === null)
+  ) {
+    return false
+  }
+  return true
 }
 
 function isAutomationRules(value: unknown): value is AutomationRule[] {
   return Array.isArray(value)
+}
+
+function isStockLot(value: unknown): value is StockLot {
+  if (!isRecord(value)) return false
+  return (
+    typeof value.productId === 'string' &&
+    typeof value.quantity === 'number' &&
+    Number.isFinite(value.quantity) &&
+    (value.expiresOnDay === undefined ||
+      (typeof value.expiresOnDay === 'number' && Number.isFinite(value.expiresOnDay)))
+  )
+}
+
+function normalizeStockLots(raw: unknown): StockLot[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) {
+    throw new Error('Invalid simulation state: store stock must be an array')
+  }
+  if (raw.length === 0) return []
+  if (raw.every(isStockLot)) {
+    return raw.map((lot) => ({
+      productId: lot.productId,
+      quantity: Math.max(0, Math.floor(lot.quantity)),
+      ...(lot.expiresOnDay !== undefined ? { expiresOnDay: Math.floor(lot.expiresOnDay) } : {}),
+    }))
+  }
+  // Legacy v3 `stock`: { productId, quantity } without batches
+  const legacy: StockLot[] = []
+  for (const item of raw) {
+    if (
+      !isRecord(item) ||
+      typeof item.productId !== 'string' ||
+      typeof item.quantity !== 'number'
+    ) {
+      throw new Error(
+        'Invalid simulation state: store stock entries must include productId and quantity',
+      )
+    }
+    if (item.quantity > 0) {
+      legacy.push({ productId: item.productId, quantity: Math.floor(item.quantity) })
+    }
+  }
+  return legacy
 }
 
 function normalizeStore(raw: unknown): StoreState {
@@ -42,13 +103,11 @@ function normalizeStore(raw: unknown): StoreState {
   if (typeof raw.id !== 'string' || typeof raw.name !== 'string') {
     throw new Error('Invalid simulation state: store id and name must be strings')
   }
-  if (!Array.isArray(raw.stock)) {
-    throw new Error('Invalid simulation state: store stock must be an array')
-  }
+  const stockLots = normalizeStockLots(raw.stockLots ?? raw.stock)
   return {
     id: raw.id,
     name: raw.name,
-    stock: raw.stock as StoreState['stock'],
+    stockLots,
   }
 }
 
@@ -129,7 +188,7 @@ export function parseSimulationState(value: unknown): SimulationState {
   if (value.adaptation === undefined) {
     adaptation = defaultAdaptation()
   } else if (isAdaptation(value.adaptation)) {
-    adaptation = value.adaptation
+    adaptation = normalizeAdaptation(value.adaptation as unknown as Record<string, unknown>)
   } else {
     throw new Error('Invalid simulation state: adaptation shape is invalid')
   }

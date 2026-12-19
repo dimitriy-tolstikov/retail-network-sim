@@ -18,8 +18,8 @@ describe('StorePointSelector', () => {
       <StorePointSelector
         state={createTestSimulation({
           stores: [
-            { id: 'store-1', name: 'Ларёк №1', stock: [] },
-            { id: 'store-2', name: 'Ларёк №2', stock: [] },
+            { id: 'store-1', name: 'Ларёк №1', stockLots: [] },
+            { id: 'store-2', name: 'Ларёк №2', stockLots: [] },
           ],
         })}
         value="store-1"

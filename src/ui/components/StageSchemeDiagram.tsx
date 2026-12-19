@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { getStoreTotalStockUnits } from '@/domain/inventory'
 import { formatInteger } from '@/domain/formatInteger'
 import { formatMoney } from '@/domain/money'
 import type { SimulationState } from '@/domain/types'
@@ -87,7 +88,7 @@ function NetworkWide({ state, activeStoreId }: { state: SimulationState; activeS
       <rect width="520" height="180" fill="url(#grid-net-wide)" opacity="0.5" />
       {state.stores.map((store, index) => {
         const x = 40 + index * 240
-        const stockTotal = store.stock.reduce((sum, item) => sum + item.quantity, 0)
+        const stockTotal = getStoreTotalStockUnits(store)
         const highlighted = store.id === activeStoreId
         return (
           <g key={store.id}>
@@ -136,7 +137,7 @@ function NetworkNarrow({
     <svg viewBox={`0 0 320 ${height}`} width="100%" role="img" aria-hidden>
       {state.stores.map((store, index) => {
         const y = 8 + index * 100
-        const stockTotal = store.stock.reduce((sum, item) => sum + item.quantity, 0)
+        const stockTotal = getStoreTotalStockUnits(store)
         const highlighted = store.id === activeStoreId
         return (
           <g key={store.id} transform={`translate(12 ${y})`}>

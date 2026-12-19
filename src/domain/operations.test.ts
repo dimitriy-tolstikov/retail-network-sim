@@ -28,7 +28,7 @@ function createState(
       {
         id: 'store-1',
         name: 'Stall #1',
-        stock: [],
+        stockLots: [],
         ...store,
       },
     ],
@@ -39,7 +39,7 @@ describe('applySale', () => {
   it('decreases stock and increases company cash by revenue', () => {
     const state = createState({
       companyCashCents: 5_000_000,
-      store: { stock: [{ productId: milk.id, quantity: 5 }] },
+      store: { stockLots: [{ productId: milk.id, quantity: 5 }] },
     })
 
     const next = applySale(state, {
@@ -51,7 +51,7 @@ describe('applySale', () => {
     })
 
     expect(next.companyCashCents).toBe(5_000_000 + 20_000)
-    expect(next.stores[0]?.stock).toEqual([{ productId: milk.id, quantity: 3 }])
+    expect(next.stores[0]?.stockLots).toEqual([{ productId: milk.id, quantity: 3 }])
     expect(next.operations[0]).toMatchObject({
       id: 'op-2',
       type: 'sale',
@@ -61,7 +61,7 @@ describe('applySale', () => {
 
   it('rejects sale when stock is insufficient', () => {
     const state = createState({
-      store: { stock: [{ productId: milk.id, quantity: 1 }] },
+      store: { stockLots: [{ productId: milk.id, quantity: 1 }] },
     })
 
     expect(() =>

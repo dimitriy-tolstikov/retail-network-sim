@@ -41,8 +41,8 @@ body {
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas: 'title nav actions';
   align-items: center;
-  column-gap: 12px;
-  row-gap: 8px;
+  column-gap: 10px;
+  row-gap: 6px;
   width: 100%;
 }
 
@@ -53,7 +53,7 @@ body {
 .app-chrome-title {
   grid-area: title;
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -78,10 +78,217 @@ body {
 
 .app-chrome-strip {
   grid-column: 1 / -1;
+  width: 100%;
+}
+
+/* Ярус 2: узкий — KPI, затем «Следующий день» + «Ещё»; широкий — одна строка */
+.app-chrome-bar {
+  container-type: inline-size;
+  container-name: chrome-bar;
   display: flex;
   flex-direction: column;
+  flex-wrap: nowrap;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgba(20, 33, 43, 0.04);
+}
+
+.app-chrome-bar__metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 12px;
+  width: 100%;
+  padding: 8px 14px;
+  background: linear-gradient(180deg, #f8fafb 0%, #f3f6f8 100%);
+  border-bottom: 1px solid #e8eef2;
+  min-height: 0;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.compact-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.compact-metric__label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.compact-metric__body {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.compact-metric__value-strong {
+  font-size: 17px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.compact-metric__suffix {
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+}
+
+/* Store-level stats: secondary to global KPIs */
+.store-metrics .ant-statistic-title {
+  font-size: 12px !important;
+  color: #64748b !important;
+  margin-bottom: 2px !important;
+}
+
+.store-metrics .ant-statistic-content {
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: #1e293b !important;
+  line-height: 1.25 !important;
+}
+
+.store-metrics .ant-statistic-content-suffix {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #64748b !important;
+}
+
+.overview-store-card.ant-card {
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(20, 33, 43, 0.06);
+}
+
+.overview-store-card .ant-card-head {
+  min-height: 44px;
+  padding: 0 20px;
+  border-bottom: 1px solid #eef2f6;
+}
+
+.overview-store-card .ant-card-head-title {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.overview-store-card .ant-card-body {
+  padding: 20px 20px 16px;
+}
+
+.app-chrome-simulation {
+  display: flex;
+  align-items: center;
+  justify-content: stretch;
+  flex-shrink: 0;
+  width: 100%;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 8px 14px !important;
+  background: #fff !important;
+}
+
+.app-chrome-simulation__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
   gap: 8px;
   width: 100%;
+}
+
+.app-chrome-simulation__actions .ant-btn {
+  width: 100%;
+}
+
+/* KPI и кнопки в одну строку только если бар достаточно широкий */
+@container chrome-bar (min-width: 920px) {
+  .app-chrome-bar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .app-chrome-bar__metrics {
+    flex: 1 1 auto;
+    width: auto;
+    border-bottom: none;
+    gap: 8px 16px;
+  }
+
+  .app-chrome-simulation {
+    width: auto;
+    justify-content: flex-end;
+    padding: 8px 14px !important;
+    background: transparent !important;
+  }
+
+  .app-chrome-simulation__actions {
+    display: flex;
+    flex-wrap: nowrap;
+    width: auto;
+    grid-template-columns: unset;
+  }
+
+  .app-chrome-simulation__actions .ant-btn {
+    width: auto;
+  }
+}
+
+@container chrome-bar (max-width: 640px) {
+  .compact-metric__value-strong {
+    font-size: 15px;
+  }
+}
+
+/* fallback без container queries: ~920px контента + поля layout */
+@media (min-width: 960px) {
+  .app-chrome-bar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .app-chrome-bar__metrics {
+    flex: 1 1 auto;
+    width: auto;
+    border-bottom: none;
+    gap: 8px 16px;
+  }
+
+  .app-chrome-simulation {
+    width: auto;
+    justify-content: flex-end;
+    padding: 8px 14px !important;
+    background: transparent !important;
+  }
+
+  .app-chrome-simulation__actions {
+    display: flex;
+    flex-wrap: nowrap;
+    width: auto;
+    grid-template-columns: unset;
+  }
+
+  .app-chrome-simulation__actions .ant-btn {
+    width: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .compact-metric__value-strong {
+    font-size: 15px;
+  }
 }
 
 .adaptation-summary {
@@ -168,5 +375,55 @@ body {
 
   .scheme-layout-narrow {
     display: block;
+  }
+}
+
+/* Operations / data tables: horizontal scroll instead of squashed columns */
+.sim-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sim-table-scroll .sim-data-table {
+  width: 100%;
+}
+
+.sim-table-scroll .ant-table-cell {
+  vertical-align: middle;
+}
+
+.sim-table-scroll .ant-btn {
+  white-space: nowrap;
+}
+
+.operations-history-card .operations-history-card__search {
+  width: min(280px, 100%);
+}
+
+@media (max-width: 520px) {
+  .operations-history-card .ant-card-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .operations-history-card .operations-history-card__search {
+    width: 100%;
+    max-width: none;
+  }
+
+  .sim-table-scroll .ant-table {
+    font-size: 12px;
+  }
+
+  .sim-table-scroll .ant-table-thead > tr > th {
+    padding: 8px 6px !important;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .sim-table-scroll .ant-table-tbody > tr > td {
+    padding: 8px 6px !important;
   }
 }

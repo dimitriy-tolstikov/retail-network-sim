@@ -42,6 +42,14 @@ export function TotalsScreen({ state }: ScreenProps) {
         <Col xs={24} sm={8} md={6}>
           <Card size="small">
             <Statistic
+              title="Хранение склада"
+              valueRender={() => formatMoney(totals.storageCents)}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={8} md={6}>
+          <Card size="small">
+            <Statistic
               title="Выведено владельцу"
               valueRender={() => formatMoney(totals.withdrawnCents)}
             />

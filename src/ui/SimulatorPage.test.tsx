@@ -15,7 +15,7 @@ describe('SimulatorPage', () => {
       <SimulatorPage
         initialState={createTestSimulation({
           companyCashCents: 10_000,
-          stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+          stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
         })}
       />,
     )
@@ -33,7 +33,7 @@ describe('SimulatorPage', () => {
         initialState={createTestSimulation({
           catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
           companyCashCents: 10_000,
-          stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+          stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
         })}
       />,
     )

@@ -36,7 +36,7 @@ function makeState() {
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        stock: [],
+        stockLots: [],
       },
     ],
   })
@@ -54,7 +54,7 @@ describe('placeOrder', () => {
     })
 
     expect(next.companyCashCents).toBe(500_000 - 70_000)
-    expect(next.stores[0]?.stock).toEqual([])
+    expect(next.stores[0]?.stockLots).toEqual([])
     expect(next.pendingOrders).toEqual([
       {
         id: 'pending-1',
@@ -79,7 +79,7 @@ describe('placeOrder', () => {
     const state = createTestSimulation({
       catalog: [milk],
       companyCashCents: 1_000,
-      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
     })
 
     expect(() =>
@@ -318,7 +318,7 @@ describe('deliverPendingOrders', () => {
         },
       ],
       companyCashCents: 30_000,
-      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
     })
 
     let n = 0
@@ -328,7 +328,7 @@ describe('deliverPendingOrders', () => {
     })
 
     expect(next.companyCashCents).toBe(30_000)
-    expect(next.stores[0]?.stock).toEqual([{ productId: milk.id, quantity: 10 }])
+    expect(next.stores[0]?.stockLots).toEqual([{ productId: milk.id, quantity: 10 }])
     expect(next.pendingOrders).toEqual([])
     expect(next.operations[0]).toMatchObject({
       type: 'supply',
@@ -354,7 +354,7 @@ describe('deliverPendingOrders', () => {
         },
       ],
       companyCashCents: 30_000,
-      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
     })
 
     const next = deliverPendingOrders(state, {
@@ -363,7 +363,7 @@ describe('deliverPendingOrders', () => {
     })
 
     expect(next.pendingOrders).toHaveLength(1)
-    expect(next.stores[0]?.stock).toEqual([])
+    expect(next.stores[0]?.stockLots).toEqual([])
     expect(next.operations).toHaveLength(0)
   })
 })

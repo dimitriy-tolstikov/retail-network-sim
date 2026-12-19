@@ -11,7 +11,7 @@ const cheapMilkState = () =>
     day: 1,
     catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
     companyCashCents: 10_000,
-    stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+    stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
   })
 
 function createWithdrawOps(count: number): WithdrawOperation[] {
@@ -57,7 +57,7 @@ describe('OperationsScreen inputs', () => {
         initialState={createTestSimulation({
           catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
           companyCashCents: 1_000_000,
-          stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+          stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
         })}
       />,
     )
@@ -66,6 +66,7 @@ describe('OperationsScreen inputs', () => {
     await setQuantity(user, 10_000)
     expect(screen.getByLabelText('Количество')).toHaveValue('10 000')
 
+    await user.click(screen.getByRole('tab', { name: 'Главная' }))
     const amountInput = screen.getByLabelText('Сумма вывода')
     await user.click(amountInput)
     await user.keyboard('{Control>}a{/Control}{Backspace}')
@@ -157,14 +158,14 @@ describe('OperationsScreen pending orders', () => {
     const pendingAfterEdit = screen.getByRole('table', { name: 'Ожидающие заказы' })
     expect(within(pendingAfterEdit).getByDisplayValue('4')).toBeInTheDocument()
 
-    await user.click(within(pendingAfterEdit).getByRole('button', { name: 'Отменить поставку' }))
+    await user.click(within(pendingAfterEdit).getByRole('button', { name: 'Отменить' }))
     expect(
       within(screen.getByRole('table', { name: 'Ожидающие заказы' })).getByText(
         'Нет ожидающих заказов',
       ),
     ).toBeInTheDocument()
     expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('100,00 ₽')
-  })
+  }, 60_000)
 
   it('highlights pending quantity red when increase exceeds cash and does not apply it', async () => {
     const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)

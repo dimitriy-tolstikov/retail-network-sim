@@ -71,7 +71,7 @@ describe('computeReplenishment', () => {
         {
           id: 'store-1',
           name: 'S',
-          stock: [{ productId: 'p1', quantity: 2 }],
+          stockLots: [{ productId: 'p1', quantity: 2 }],
         },
       ],
     })
@@ -87,7 +87,7 @@ describe('computeReplenishment', () => {
         {
           id: 'store-1',
           name: 'S',
-          stock: [{ productId: 'p1', quantity: 7 }],
+          stockLots: [{ productId: 'p1', quantity: 7 }],
         },
       ],
     })
@@ -108,7 +108,7 @@ describe('computeReplenishment', () => {
         {
           id: 'store-1',
           name: 'S',
-          stock: [{ productId: 'p1', quantity: 2 }],
+          stockLots: [{ productId: 'p1', quantity: 2 }],
         },
       ],
       pendingOrders: [
@@ -153,7 +153,7 @@ describe('computeReplenishment', () => {
         {
           id: 'store-1',
           name: 'S',
-          stock: [{ productId: 'p1', quantity: 15 }],
+          stockLots: [{ productId: 'p1', quantity: 15 }],
         },
       ],
     })

@@ -1,21 +1,20 @@
 import { Alert, Card, Space } from 'antd'
 import { useMemo } from 'react'
-import { formatInteger } from '@/domain'
+import { formatInteger, getProductStockQuantity } from '@/domain'
 import { LOW_STOCK_THRESHOLD } from '@/ui/constants'
 import { ActiveStorePanel } from '@/ui/components/ActiveStorePanel'
+import { OwnerWithdrawPanel } from '@/ui/components/OwnerWithdrawPanel'
 import { StageSchemeDiagram } from '@/ui/components/StageSchemeDiagram'
 import type { ScreenProps } from './types'
 
-export function OverviewScreen({ state, activeStoreId }: ScreenProps) {
+export function OverviewScreen({ state, activeStoreId, runDomainAction }: ScreenProps) {
   const stockAlerts = useMemo(() => {
     const alerts: string[] = []
     for (const store of state.stores) {
-      for (const item of store.stock) {
-        if (item.quantity >= LOW_STOCK_THRESHOLD) continue
-        const product = state.catalog.find((entry) => entry.id === item.productId)
-        alerts.push(
-          `${store.name}: «${product?.name ?? item.productId}» — ${formatInteger(item.quantity)} шт.`,
-        )
+      for (const product of state.catalog) {
+        const quantity = getProductStockQuantity(store, product.id)
+        if (quantity === 0 || quantity >= LOW_STOCK_THRESHOLD) continue
+        alerts.push(`${store.name}: «${product.name}» — ${formatInteger(quantity)} шт.`)
       }
     }
     return alerts
@@ -36,11 +35,15 @@ export function OverviewScreen({ state, activeStoreId }: ScreenProps) {
             </ul>
           }
         />
-      ) : (
-        <Alert type="success" showIcon title="Критичных остатков нет" />
-      )}
+      ) : null}
 
       <ActiveStorePanel state={state} storeId={activeStoreId} />
+
+      <OwnerWithdrawPanel
+        state={state}
+        runDomainAction={runDomainAction}
+        activeStoreId={activeStoreId}
+      />
 
       <Card title="Топология сети" size="small">
         <StageSchemeDiagram state={state} activeStoreId={activeStoreId} />

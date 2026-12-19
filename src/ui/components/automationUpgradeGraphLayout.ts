@@ -7,9 +7,9 @@ import {
 export const UPGRADE_NODES_PER_ROW = 2
 export const UPGRADE_NODE_WIDTH = 184
 export const UPGRADE_NODE_HEIGHT = 138
-export const UPGRADE_SUB_ROW_GAP = 44
+export const UPGRADE_SUB_ROW_GAP = 32
 /** Empty band below a depth level where connectors run (no cards). */
-export const UPGRADE_WIRE_CORRIDOR = 104
+export const UPGRADE_WIRE_CORRIDOR = 36
 /** Gap between arrow tip and target card top edge. */
 export const UPGRADE_ARROW_GAP = 2
 /** Marker triangle length in user units (must match SVG marker tip). */
@@ -17,12 +17,12 @@ export const UPGRADE_ARROW_LENGTH = 8
 /** Parallel track spacing for bus / channel separation (PCB-style). */
 export const UPGRADE_WIRE_PITCH = 8
 /** Final vertical stub length above the card before the arrow tip. */
-export const UPGRADE_ENTRY_STUB = 18
+export const UPGRADE_ENTRY_STUB = 14
 /** Inset of first/last ports from card sides. */
 export const UPGRADE_PORT_INSET = 28
 
 const H_GAP = 48
-const PADDING = 40
+const PADDING = 28
 
 export type UpgradeGraphEdge = {
   from: AutomationUnlockId
@@ -457,6 +457,25 @@ function simplifyPoints(points: PathPoint[]): PathPoint[] {
   return result
 }
 
+/** Split any accidental diagonal into a horizontal + vertical elbow. */
+function enforceOrthogonalPath(points: PathPoint[]): PathPoint[] {
+  if (points.length < 2) return points
+  const out: PathPoint[] = [points[0]!]
+  for (let index = 1; index < points.length; index += 1) {
+    const prev = out[out.length - 1]!
+    const cur = points[index]!
+    const vertical = Math.abs(prev.x - cur.x) < 0.5
+    const horizontal = Math.abs(prev.y - cur.y) < 0.5
+    if (vertical || horizontal) {
+      out.push(cur)
+      continue
+    }
+    out.push({ x: cur.x, y: prev.y })
+    out.push(cur)
+  }
+  return simplifyPoints(out)
+}
+
 type OrthoSeg = { x1: number; y1: number; x2: number; y2: number; vertical: boolean }
 
 type RoutePlan = {
@@ -807,7 +826,7 @@ function rankChannelCandidates(
 
 function ensureVerticalEntry(points: PathPoint[], edge: UpgradeGraphEdge): PathPoint[] {
   const tipY = edge.toY - UPGRADE_ARROW_GAP
-  const ensured = simplifyPoints([...points])
+  const ensured = enforceOrthogonalPath(simplifyPoints([...points]))
   const end = ensured[ensured.length - 1]
   if (!end || Math.abs(end.x - edge.entryX) > 0.5 || Math.abs(end.y - tipY) > 0.5) {
     if (!end || Math.abs(end.x - edge.entryX) > 0.5) {
@@ -820,7 +839,25 @@ function ensureVerticalEntry(points: PathPoint[], edge: UpgradeGraphEdge): PathP
   if (!prev || Math.abs(prev.x - last.x) > 0.5 || last.y - prev.y < UPGRADE_ENTRY_STUB - 0.5) {
     const stubTop = tipY - UPGRADE_ENTRY_STUB
     if (prev && Math.abs(prev.x - edge.entryX) < 0.5) {
-      ensured[ensured.length - 2] = { x: edge.entryX, y: Math.min(prev.y, stubTop) }
+      const newStubY = Math.min(prev.y, stubTop)
+      const beforePrev = ensured[ensured.length - 3]
+      const keepsHorizontalElbow =
+        beforePrev &&
+        Math.abs(beforePrev.x - edge.entryX) > 0.5 &&
+        Math.abs(beforePrev.y - prev.y) < 0.5
+      if (keepsHorizontalElbow && newStubY < prev.y - 0.5) {
+        ensured[ensured.length - 3] = { x: beforePrev!.x, y: newStubY }
+        ensured[ensured.length - 2] = { x: edge.entryX, y: newStubY }
+      } else {
+        ensured[ensured.length - 2] = { x: edge.entryX, y: newStubY }
+      }
+    } else if (prev) {
+      ensured.splice(
+        ensured.length - 1,
+        0,
+        { x: edge.entryX, y: prev.y },
+        { x: edge.entryX, y: stubTop },
+      )
     } else {
       ensured.splice(ensured.length - 1, 0, { x: edge.entryX, y: stubTop })
     }
@@ -871,8 +908,7 @@ export function layoutPurchasableUnlockGraph(): UpgradeGraphLayout {
     })
 
     const rowCount = rows.length
-    const blockHeight =
-      rowCount > 0 ? rowCount * subRowStride - UPGRADE_SUB_ROW_GAP + UPGRADE_NODE_HEIGHT : 0
+    const blockHeight = rowCount > 0 ? rowCount * subRowStride - UPGRADE_SUB_ROW_GAP : 0
     const blockBottom = cursorY + blockHeight
     wireBelowLayer[layer] = blockBottom + UPGRADE_WIRE_CORRIDOR / 2
     corridorDividerYs.push(blockBottom + UPGRADE_WIRE_CORRIDOR)
@@ -1188,7 +1224,80 @@ export function buildUpgradeEdgePaths(layout: UpgradeGraphLayout): string[] {
   refineRoutesForFewerCrossings(routes, layout, nodeById, gutters)
   separateParallelOverlaps(routes, layout)
 
+  for (const route of routes) {
+    const edge = layout.edges[route.edgeIndex]!
+    const ignore = new Set<AutomationUnlockId>([edge.from, edge.to])
+    route.points = removeStaircaseJogs(route.points, layout.nodes, ignore)
+    route.points = ensureVerticalEntry(enforceOrthogonalPath(route.points), edge)
+    const span = trunkSpan(route.points)
+    if (span) route.channelX = span.x
+  }
+
   return routes.map((route) => pathToD(route.points))
+}
+
+/** Y-extent of every point on an interior vertical column (full trunk, not one overlap slice). */
+function verticalColumnExtents(
+  points: PathPoint[],
+  x: number,
+): { yMin: number; yMax: number } | null {
+  const ys: number[] = []
+  for (let index = 0; index < points.length; index += 1) {
+    if (index === 0 || index === points.length - 1) continue
+    const point = points[index]!
+    if (Math.abs(point.x - x) < 0.5) ys.push(point.y)
+  }
+  if (ys.length < 2) return null
+  return { yMin: Math.min(...ys), yMax: Math.max(...ys) }
+}
+
+function removeStaircaseJogs(
+  points: PathPoint[],
+  nodes: UpgradeGraphNode[],
+  ignore: ReadonlySet<AutomationUnlockId>,
+): PathPoint[] {
+  let pts = simplifyPoints(points)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (let index = 1; index < pts.length - 2; index += 1) {
+      const a = pts[index - 1]!
+      const b = pts[index]!
+      const c = pts[index + 1]!
+      const d = pts[index + 2]!
+      const x1 = b.x
+      const x2 = c.x
+      if (Math.abs(x1 - x2) < 0.5) continue
+      if (Math.abs(b.y - c.y) > 0.5) continue
+      if (Math.abs(a.x - b.x) > 0.5 || Math.abs(c.x - d.x) > 0.5) continue
+      const stepWidth = Math.abs(x2 - x1)
+      if (stepWidth > UPGRADE_WIRE_PITCH * 3 + 0.5) continue
+
+      const y1 = a.y
+      const y3 = d.y
+      const targetX = x2
+      const candidate = simplifyPoints([
+        ...pts.slice(0, index - 1),
+        { x: x1, y: y1 },
+        { x: targetX, y: y1 },
+        { x: targetX, y: y3 },
+        ...pts.slice(index + 3),
+      ])
+      let valid = true
+      for (const seg of segmentsOfPoints(candidate)) {
+        if (seg.vertical) {
+          if (verticalSegmentCrossesNode(seg.x1, seg.y1, seg.y2, nodes, ignore)) valid = false
+        } else if (horizontalSegmentCrossesNode(seg.y1, seg.x1, seg.x2, nodes, ignore)) {
+          valid = false
+        }
+      }
+      if (!valid) continue
+      pts = candidate
+      changed = true
+      break
+    }
+  }
+  return simplifyPoints(pts)
 }
 
 function shiftVerticalTrunk(
@@ -1198,15 +1307,17 @@ function shiftVerticalTrunk(
   yMin: number,
   yMax: number,
 ): PathPoint[] {
-  return simplifyPoints(
-    points.map((point, index) => {
-      // Never move the true endpoints (exit / entry ports).
-      if (index === 0 || index === points.length - 1) return point
-      if (Math.abs(point.x - fromX) < 0.5 && point.y >= yMin - 0.5 && point.y <= yMax + 0.5) {
-        return { ...point, x: toX }
-      }
-      return point
-    }),
+  return enforceOrthogonalPath(
+    simplifyPoints(
+      points.map((point, index) => {
+        // Never move the true endpoints (exit / entry ports).
+        if (index === 0 || index === points.length - 1) return point
+        if (Math.abs(point.x - fromX) < 0.5 && point.y >= yMin - 0.5 && point.y <= yMax + 0.5) {
+          return { ...point, x: toX }
+        }
+        return point
+      }),
+    ),
   )
 }
 
@@ -1217,14 +1328,23 @@ function shiftHorizontalRun(
   xMin: number,
   xMax: number,
 ): PathPoint[] {
-  return simplifyPoints(
-    points.map((point, index) => {
-      if (index === 0 || index === points.length - 1) return point
-      if (Math.abs(point.y - fromY) < 0.5 && point.x >= xMin - 0.5 && point.x <= xMax + 0.5) {
-        return { ...point, y: toY }
-      }
-      return point
-    }),
+  let runMin = xMin
+  let runMax = xMax
+  for (const point of points) {
+    if (Math.abs(point.y - fromY) < 0.5) {
+      runMin = Math.min(runMin, point.x)
+      runMax = Math.max(runMax, point.x)
+    }
+  }
+  return enforceOrthogonalPath(
+    simplifyPoints(
+      points.map((point) => {
+        if (Math.abs(point.y - fromY) < 0.5 && point.x >= runMin - 0.5 && point.x <= runMax + 0.5) {
+          return { ...point, y: toY }
+        }
+        return point
+      }),
+    ),
   )
 }
 
@@ -1249,8 +1369,13 @@ function separateParallelOverlaps(routes: RoutePlan[], layout: UpgradeGraphLayou
             if (segB.vertical) {
               // Only nudge the long trunk, never the short exit/entry stubs.
               if (Math.abs(segB.y1 - segB.y2) < UPGRADE_ENTRY_STUB + 8) continue
-              const yMin = Math.min(segB.y1, segB.y2)
-              const yMax = Math.max(segB.y1, segB.y2)
+              const trunk = trunkSpan(routes[j]!.points)
+              const column =
+                trunk && Math.abs(trunk.x - segB.x1) < 0.5
+                  ? { yMin: trunk.yMin, yMax: trunk.yMax }
+                  : verticalColumnExtents(routes[j]!.points, segB.x1)
+              const yMin = column?.yMin ?? Math.min(segB.y1, segB.y2)
+              const yMax = column?.yMax ?? Math.max(segB.y1, segB.y2)
               let bestPoints: PathPoint[] | null = null
               let bestScore = Number.POSITIVE_INFINITY
               for (const dir of [1, -1, 2, -2, 3, -3]) {

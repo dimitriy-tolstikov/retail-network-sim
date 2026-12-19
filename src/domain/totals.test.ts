@@ -30,7 +30,7 @@ function createState(
       {
         id: 'store-1',
         name: 'Stall #1',
-        stock: [],
+        stockLots: [],
         ...store,
       },
     ],
@@ -41,6 +41,7 @@ const emptyTotals = {
   revenueCents: 0,
   supplyCostCents: 0,
   rentCents: 0,
+  storageCents: 0,
   upgradeCents: 0,
   registerCents: 0,
   withdrawnCents: 0,
@@ -67,7 +68,7 @@ describe('computePeriodTotals', () => {
     state = {
       ...state,
       stores: state.stores.map((s) =>
-        s.id === 'store-1' ? { ...s, stock: [{ productId: milk.id, quantity: 10 }] } : s,
+        s.id === 'store-1' ? { ...s, stockLots: [{ productId: milk.id, quantity: 10 }] } : s,
       ),
     }
     state = applySale(state, {
@@ -107,7 +108,7 @@ describe('computePeriodTotals', () => {
     state = {
       ...state,
       stores: state.stores.map((s) =>
-        s.id === 'store-1' ? { ...s, stock: [{ productId: milk.id, quantity: 5 }] } : s,
+        s.id === 'store-1' ? { ...s, stockLots: [{ productId: milk.id, quantity: 5 }] } : s,
       ),
     }
     state = applySale(state, {
@@ -164,7 +165,7 @@ describe('reconcileCompanyCash', () => {
     state = {
       ...state,
       stores: state.stores.map((s) =>
-        s.id === 'store-1' ? { ...s, stock: [{ productId: milk.id, quantity: 10 }] } : s,
+        s.id === 'store-1' ? { ...s, stockLots: [{ productId: milk.id, quantity: 10 }] } : s,
       ),
     }
     state = applySale(state, {

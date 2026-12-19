@@ -19,6 +19,8 @@ export const OPERATION_LABELS = {
   withdraw: 'Вывод',
   automation: 'Автоматизация',
   rent: 'Аренда',
+  storage: 'Хранение склада',
+  writeoff: 'Списание',
   upgrade: 'Этап',
   register: 'Касса',
   automation_unlock: 'Модуль автозаказа',

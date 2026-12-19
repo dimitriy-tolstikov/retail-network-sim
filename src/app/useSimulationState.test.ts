@@ -13,7 +13,7 @@ describe('useSimulationState', () => {
   it('loads initial state when storage is empty', () => {
     const initial = createTestSimulation({
       companyCashCents: 10_000,
-      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
     })
     const { result } = renderHook(() => useSimulationState(initial))
 
@@ -26,7 +26,7 @@ describe('useSimulationState', () => {
     const initial = createTestSimulation({
       catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
       companyCashCents: 10_000,
-      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
     })
     const { result } = renderHook(() => useSimulationState(initial))
 
@@ -53,7 +53,7 @@ describe('useSimulationState', () => {
     const initial = createTestSimulation({
       catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
       companyCashCents: 10_000,
-      stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
     })
     const { result } = renderHook(() => useSimulationState(initial))
 

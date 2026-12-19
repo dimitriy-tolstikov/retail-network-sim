@@ -28,7 +28,7 @@ function baseState(overrides: Partial<SimulationState> = {}): SimulationState {
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        stock: [{ productId: milk.id, quantity: 2 }],
+        stockLots: [{ productId: milk.id, quantity: 2 }],
       },
     ],
     ...overrides,
@@ -251,7 +251,7 @@ describe('runAutomation', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            stock: [{ productId: milk.id, quantity: 5 }],
+            stockLots: [{ productId: milk.id, quantity: 5 }],
           },
         ],
       }),
@@ -281,7 +281,7 @@ describe('runAutomation', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            stock: [{ productId: milk.id, quantity: 0 }],
+            stockLots: [{ productId: milk.id, quantity: 0 }],
           },
         ],
       }),
@@ -309,12 +309,12 @@ describe('runAutomation', () => {
           {
             id: 'store-1',
             name: 'A',
-            stock: [{ productId: milk.id, quantity: 1 }],
+            stockLots: [{ productId: milk.id, quantity: 1 }],
           },
           {
             id: 'store-2',
             name: 'B',
-            stock: [{ productId: milk.id, quantity: 10 }],
+            stockLots: [{ productId: milk.id, quantity: 10 }],
           },
         ],
       }),
@@ -345,7 +345,7 @@ describe('runAutomation', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            stock: [{ productId: milk.id, quantity: 0 }],
+            stockLots: [{ productId: milk.id, quantity: 0 }],
           },
         ],
       }),
@@ -383,7 +383,7 @@ describe('runAutomation', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            stock: catalog.map((p) => ({ productId: p.id, quantity: 1 })),
+            stockLots: catalog.map((p) => ({ productId: p.id, quantity: 1 })),
           },
         ],
       }),

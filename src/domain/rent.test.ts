@@ -29,8 +29,8 @@ describe('chargeDailyRent', () => {
       stage: 'shop',
       companyCashCents: 10_000_000,
       stores: [
-        { id: 'store-1', name: 'Магазин №1', stock: [] },
-        { id: 'store-2', name: 'Магазин №2', stock: [] },
+        { id: 'store-1', name: 'Магазин №1', stockLots: [] },
+        { id: 'store-2', name: 'Магазин №2', stockLots: [] },
       ],
     })
 

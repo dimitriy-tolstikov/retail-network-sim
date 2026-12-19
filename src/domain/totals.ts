@@ -5,6 +5,7 @@ export interface PeriodTotals {
   /** Money spent on purchase orders (cash leaves on order, not on delivery). */
   supplyCostCents: number
   rentCents: number
+  storageCents: number
   upgradeCents: number
   registerCents: number
   withdrawnCents: number
@@ -36,6 +37,7 @@ export function computePeriodTotals(
     revenueCents: 0,
     supplyCostCents: 0,
     rentCents: 0,
+    storageCents: 0,
     upgradeCents: 0,
     registerCents: 0,
     withdrawnCents: 0,
@@ -61,6 +63,9 @@ export function computePeriodTotals(
         break
       case 'rent':
         totals.rentCents += op.amountCents
+        break
+      case 'storage':
+        totals.storageCents += op.amountCents
         break
       case 'upgrade':
         totals.upgradeCents += op.amountCents
@@ -94,11 +99,13 @@ export function companyCashEffect(op: Operation): number {
     case 'withdraw':
       return -op.amountCents
     case 'rent':
+    case 'storage':
     case 'upgrade':
     case 'register':
     case 'automation_unlock':
       return -op.amountCents
     case 'automation':
+    case 'writeoff':
       return 0
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import { getStoreStockQuantity } from './automation'
 import { getDailyDemand } from './demand'
-import { DAILY_RENT_CENTS } from './economy'
+import { DAILY_RENT_CENTS, DAILY_WAREHOUSE_STORAGE_CENTS } from './economy'
 import { MAX_OPERATIONS } from './operationHistory'
 import { simulateDays } from './simulate'
 import type { AutomationRule, SimulationState } from './types'
@@ -26,7 +26,7 @@ function makeState(overrides: Partial<SimulationState> = {}): SimulationState {
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        stock: [{ productId: milk.id, quantity: 20 }],
+        stockLots: [{ productId: milk.id, quantity: 20 }],
       },
     ],
     ...overrides,
@@ -45,10 +45,16 @@ describe('simulateDays', () => {
 
     // demand 5/day × 2 days = 10 sold; rent × 2
     expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(10)
-    expect(next.companyCashCents).toBe(10_000_000 + 5 * 10_000 * 2 - DAILY_RENT_CENTS.stall * 2)
+    expect(next.companyCashCents).toBe(
+      10_000_000 +
+        5 * 10_000 * 2 -
+        DAILY_RENT_CENTS.stall * 2 -
+        DAILY_WAREHOUSE_STORAGE_CENTS.stall * 2,
+    )
     expect(next.day).toBe(3)
     expect(next.operations.filter((op) => op.type === 'sale')).toHaveLength(2)
     expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(2)
+    expect(next.operations.filter((op) => op.type === 'storage')).toHaveLength(2)
 
     expect(next.adaptation.demandMultipliers[milk.id]).toBeCloseTo(1.3)
     expect(getDailyDemand(start, milk.id)).toBe(5)
@@ -62,7 +68,7 @@ describe('simulateDays', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            stock: [{ productId: milk.id, quantity: 3 }],
+            stockLots: [{ productId: milk.id, quantity: 3 }],
           },
         ],
       }),
@@ -98,7 +104,7 @@ describe('simulateDays', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            stock: [],
+            stockLots: [],
           },
         ],
       }),
@@ -130,7 +136,7 @@ describe('simulateDays', () => {
           {
             id: 'store-1',
             name: 'Ларёк №1',
-            stock: [{ productId: milk.id, quantity: 6 }],
+            stockLots: [{ productId: milk.id, quantity: 6 }],
           },
         ],
       }),
@@ -151,6 +157,25 @@ describe('simulateDays', () => {
     // day 2: deliver 10 → stock 11, sell 5 → 6 (may auto-order again)
     expect(getStoreStockQuantity(afterTwoDays.stores[0]!, milk.id)).toBeGreaterThanOrEqual(6)
     expect(afterTwoDays.operations.some((op) => op.type === 'supply')).toBe(true)
+  })
+
+  it('writes off perishable stock when shelf life ends', () => {
+    const perishableMilk = { ...milk, shelfLifeDays: 2 }
+    let n = 0
+    const start = makeState({
+      catalog: [perishableMilk],
+      day: 1,
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stockLots: [{ productId: perishableMilk.id, quantity: 10, expiresOnDay: 2 }],
+        },
+      ],
+    })
+    const next = simulateDays(start, { days: 2, idFactory: () => `id-${++n}` })
+    expect(getStoreStockQuantity(next.stores[0]!, perishableMilk.id)).toBe(0)
+    expect(next.operations.some((op) => op.type === 'writeoff')).toBe(true)
   })
 
   it('rejects non-positive day counts', () => {
@@ -174,7 +199,7 @@ describe('simulateDays', () => {
         {
           id: 'store-1',
           name: 'Ларёк №1',
-          stock: [{ productId: milk.id, quantity: 500 }],
+          stockLots: [{ productId: milk.id, quantity: 500 }],
         },
       ],
     })

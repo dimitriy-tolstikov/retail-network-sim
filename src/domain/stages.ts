@@ -1,3 +1,4 @@
+import { getEffectiveUpgradeCostCents } from './adaptationConfig'
 import { adjustCompanyCash, companyCashCents } from './companyCash'
 import { formatMoney } from './money'
 import { DEFAULT_BASELINE_DEMAND } from './demand'
@@ -75,21 +76,26 @@ export function getRequirementsToReach(target: BusinessStage): StageRequirement[
   return getStageRequirements('shop')
 }
 
-export function getStageRequirements(stage: BusinessStage): StageRequirement[] {
+export function getStageRequirements(
+  stage: BusinessStage,
+  upgradeCostCents?: number | null,
+): StageRequirement[] {
   if (stage === 'stall') {
+    const cost = upgradeCostCents ?? SHOP_UPGRADE_COST_CENTS
     return [
       {
         id: 'cash',
-        label: `На счёте компании ≥ ${formatMoney(SHOP_UPGRADE_COST_CENTS)} на открытие магазина`,
+        label: `На счёте компании ≥ ${formatMoney(cost)} на открытие магазина`,
       },
     ]
   }
 
   if (stage === 'shop') {
+    const cost = upgradeCostCents ?? NETWORK_UPGRADE_COST_CENTS
     return [
       {
         id: 'cash',
-        label: `На счёте компании ≥ ${formatMoney(NETWORK_UPGRADE_COST_CENTS)} на открытие сети`,
+        label: `На счёте компании ≥ ${formatMoney(cost)} на открытие сети`,
       },
     ]
   }
@@ -105,9 +111,9 @@ export function evaluateStageProgress(state: SimulationState): StageProgress {
   const current = state.stage
   const next: BusinessStage | null =
     current === 'stall' ? 'shop' : current === 'shop' ? 'network' : null
-  const upgradeCostCents = getUpgradeCostCents(current)
+  const upgradeCostCents = getEffectiveUpgradeCostCents(state, current)
 
-  const requirements = getStageRequirements(current).map((req) => {
+  const requirements = getStageRequirements(current, upgradeCostCents).map((req) => {
     let met = false
     if (req.id === 'cash' && upgradeCostCents !== null) {
       met = primaryStoreCashCents(state) >= upgradeCostCents
@@ -257,6 +263,7 @@ function expandCatalog(
     stage,
     catalog: [...state.catalog, ...toAdd.map((p) => ({ ...p }))],
     adaptation: {
+      ...state.adaptation,
       demandMultipliers,
       baselineDemand,
     },
@@ -269,7 +276,7 @@ function ensureNetworkStores(state: SimulationState): SimulationState {
   const secondStore: StoreState = {
     id: 'store-2',
     name: 'Магазин №2',
-    stock: [],
+    stockLots: [],
   }
 
   return {

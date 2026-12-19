@@ -5,6 +5,7 @@ import {
   layoutPurchasableUnlockGraph,
   UPGRADE_ARROW_GAP,
   UPGRADE_ENTRY_STUB,
+  UPGRADE_NODE_HEIGHT,
   UPGRADE_NODES_PER_ROW,
   UPGRADE_WIRE_CORRIDOR,
   UPGRADE_WIRE_PITCH,
@@ -121,7 +122,18 @@ describe('layoutPurchasableUnlockGraph', () => {
 
     expect(wireY).toBeGreaterThan(core.y + core.height)
     expect(wireY).toBeLessThan(slot2.y)
-    expect(slot2.y - (core.y + core.height)).toBeGreaterThanOrEqual(UPGRADE_WIRE_CORRIDOR)
+    expect(slot2.y - (core.y + core.height)).toBe(UPGRADE_WIRE_CORRIDOR)
+  })
+
+  it('does not reserve an extra node-height band between depth layers', () => {
+    const { nodes } = layoutPurchasableUnlockGraph()
+    const byId = new Map(nodes.map((node) => [node.id, node]))
+    const core = byId.get('onec-core')!
+    const mem5 = byId.get('mem-rules-5')!
+
+    const gap = mem5.y - (core.y + core.height)
+    expect(gap).toBeLessThan(UPGRADE_NODE_HEIGHT)
+    expect(gap).toBe(UPGRADE_WIRE_CORRIDOR)
   })
 
   it('assigns positive coordinates to every node', () => {
@@ -132,6 +144,28 @@ describe('layoutPurchasableUnlockGraph', () => {
       expect(node.x + node.width).toBeLessThanOrEqual(width)
       expect(node.y + node.height).toBeLessThanOrEqual(height)
     }
+  })
+
+  it('uses only horizontal and vertical segments in every connector', () => {
+    const layout = layoutPurchasableUnlockGraph()
+    const paths = buildUpgradeEdgePaths(layout)
+    const nonOrtho: string[] = []
+
+    for (let index = 0; index < layout.edges.length; index += 1) {
+      const edge = layout.edges[index]!
+      const points = parsePathPoints(paths[index]!)
+      for (let pointIndex = 1; pointIndex < points.length; pointIndex += 1) {
+        const a = points[pointIndex - 1]!
+        const b = points[pointIndex]!
+        const horizontal = Math.abs(a.x - b.x) < 0.5
+        const vertical = Math.abs(a.y - b.y) < 0.5
+        if (!horizontal && !vertical) {
+          nonOrtho.push(`${edge.from}->${edge.to}`)
+        }
+      }
+    }
+
+    expect(nonOrtho).toEqual([])
   })
 
   it('does not route connector segments through other node interiors', () => {
@@ -365,5 +399,30 @@ describe('layoutPurchasableUnlockGraph', () => {
     }
 
     expect(avoidableZ).toEqual([])
+  })
+
+  it('does not create pitch-wide staircase jogs when separating parallel trunks', () => {
+    const layout = layoutPurchasableUnlockGraph()
+    const paths = buildUpgradeEdgePaths(layout)
+    const jogs: string[] = []
+
+    for (let index = 0; index < layout.edges.length; index++) {
+      const points = parsePathPoints(paths[index]!)
+      for (let i = 1; i < points.length - 2; i += 1) {
+        const a = points[i - 1]!
+        const b = points[i]!
+        const c = points[i + 1]!
+        const d = points[i + 2]!
+        const verticalA = Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) > UPGRADE_ENTRY_STUB
+        const step = Math.abs(b.x - c.x) >= 0.5 && Math.abs(b.y - c.y) < 0.5
+        const verticalB = Math.abs(c.x - d.x) < 0.5 && Math.abs(c.y - d.y) > UPGRADE_WIRE_PITCH
+        if (!verticalA || !step || !verticalB) continue
+        const stepWidth = Math.abs(b.x - c.x)
+        if (stepWidth > UPGRADE_WIRE_PITCH * 3 + 0.5) continue
+        jogs.push(`${layout.edges[index]!.from}->${layout.edges[index]!.to}`)
+      }
+    }
+
+    expect(jogs).toEqual([])
   })
 })

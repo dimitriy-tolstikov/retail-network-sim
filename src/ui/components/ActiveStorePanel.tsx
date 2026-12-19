@@ -1,6 +1,15 @@
-import { Card, Col, Row, Statistic, Table, Typography } from 'antd'
+import { Card, Col, Row, Statistic, Typography } from 'antd'
 import { useMemo } from 'react'
-import { formatInteger, formatMoney, type SimulationState } from '@/domain'
+import {
+  formatInteger,
+  getProductStockQuantity,
+  getStoreTotalStockUnits,
+  getWarehouseCapacityUnits,
+  warehouseStorageFeeCents,
+  type SimulationState,
+} from '@/domain'
+import { DataTable } from '@/ui/components/DataTable'
+import { LOW_STOCK_THRESHOLD } from '@/ui/constants'
 
 export interface ActiveStorePanelProps {
   state: SimulationState
@@ -13,11 +22,16 @@ export function ActiveStorePanel({ state, storeId }: ActiveStorePanelProps) {
   const stockRows = useMemo(() => {
     if (!store) return []
     return state.catalog.map((product) => {
-      const quantity = store.stock.find((item) => item.productId === product.id)?.quantity ?? 0
+      const quantity = getProductStockQuantity(store, product.id)
+      const shelf =
+        product.shelfLifeDays !== undefined && product.shelfLifeDays > 0
+          ? `${product.shelfLifeDays} дн.`
+          : '—'
       return {
         key: product.id,
         name: product.name,
         quantity: formatInteger(quantity),
+        shelfLife: shelf,
       }
     })
   }, [state.catalog, store])
@@ -27,22 +41,30 @@ export function ActiveStorePanel({ state, storeId }: ActiveStorePanelProps) {
     [state.pendingOrders, storeId],
   )
 
-  const stockTotal = useMemo(
-    () => store?.stock.reduce((sum, item) => sum + item.quantity, 0) ?? 0,
-    [store],
-  )
+  const stockTotal = useMemo(() => (store ? getStoreTotalStockUnits(store) : 0), [store])
+
+  const capacity = getWarehouseCapacityUnits(state.stage)
+  const overCapacity = stockTotal > capacity
+  const dailyStorageFee = warehouseStorageFeeCents(state.stage, stockTotal)
+
+  const lowStockPositions = useMemo(() => {
+    if (!store) return 0
+    return state.catalog.filter(
+      (product) => getProductStockQuantity(store, product.id) < LOW_STOCK_THRESHOLD,
+    ).length
+  }, [state.catalog, store])
 
   if (!store) {
     return (
-      <Card size="small" title="Точка">
+      <Card size="small" title="Точка" className="overview-store-card">
         <Typography.Text type="secondary">Магазин не найден</Typography.Text>
       </Card>
     )
   }
 
   return (
-    <Card size="small" title={`Точка: ${store.name}`}>
-      <Row gutter={[16, 16]} style={{ marginBottom: 12 }}>
+    <Card size="small" title={`Точка: ${store.name}`} className="overview-store-card">
+      <Row gutter={[20, 16]} className="store-metrics" style={{ marginBottom: 16 }}>
         <Col xs={12} sm={8}>
           <Statistic title="Остаток, шт." valueRender={() => formatInteger(stockTotal)} />
         </Col>
@@ -53,25 +75,38 @@ export function ActiveStorePanel({ state, storeId }: ActiveStorePanelProps) {
             suffix="заказ."
           />
         </Col>
-        <Col xs={24} sm={8}>
+        <Col xs={12} sm={6}>
+          <div aria-label={`Низкий остаток на точке ${store.name}`}>
+            <Statistic
+              title="Низкий остаток"
+              valueRender={() => formatInteger(lowStockPositions)}
+              suffix="поз."
+            />
+          </div>
+        </Col>
+        <Col xs={12} sm={6}>
           <Statistic
-            title="Деньги компании"
-            valueRender={() => formatMoney(state.companyCashCents)}
+            title="Ёмкость склада"
+            valueRender={() => `${formatInteger(stockTotal)} / ${formatInteger(capacity)}`}
           />
+          <Typography.Text type={overCapacity ? 'danger' : 'secondary'} style={{ fontSize: 12 }}>
+            Хранение: {(dailyStorageFee / 100).toLocaleString('ru-RU')} ₽/день
+            {overCapacity ? ' (×3 за переполнение)' : ''}
+          </Typography.Text>
         </Col>
       </Row>
-      <Table
+      <DataTable
         size="small"
+        minScrollWidth={280}
+        tableAriaLabel={`Остатки точки ${store.name}`}
         pagination={false}
         dataSource={stockRows}
         locale={{ emptyText: 'Нет товаров в каталоге' }}
         columns={[
-          { title: 'Товар', dataIndex: 'name', key: 'name' },
-          { title: 'На складе', dataIndex: 'quantity', key: 'quantity' },
+          { title: 'Товар', dataIndex: 'name', key: 'name', ellipsis: true },
+          { title: 'На складе', dataIndex: 'quantity', key: 'quantity', width: 96 },
+          { title: 'Срок годн.', dataIndex: 'shelfLife', key: 'shelfLife', width: 88 },
         ]}
-        components={{
-          table: (props) => <table {...props} aria-label={`Остатки точки ${store.name}`} />,
-        }}
       />
     </Card>
   )

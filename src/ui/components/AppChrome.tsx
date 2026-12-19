@@ -1,4 +1,4 @@
-import { SettingOutlined } from '@ant-design/icons'
+import { QuestionCircleOutlined, SettingOutlined } from '@ant-design/icons'
 import { Button } from 'antd'
 import type { ReactNode } from 'react'
 import { APP_TITLE, type ScreenKey } from '@/ui/constants'
@@ -10,6 +10,7 @@ export interface AppChromeProps {
   adaptationSummary: string
   onOpenAdaptation: () => void
   onOpenSettings: () => void
+  onOpenHelp: () => void
   metrics: ReactNode
   simulation: ReactNode
   children: ReactNode
@@ -21,12 +22,13 @@ export function AppChrome({
   adaptationSummary,
   onOpenAdaptation,
   onOpenSettings,
+  onOpenHelp,
   metrics,
   simulation,
   children,
 }: AppChromeProps) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%' }}>
       <header className="app-chrome-header" role="banner">
         {/*
           Wide:  title | nav | actions
@@ -42,6 +44,13 @@ export function AppChrome({
             </Button>
             <Button
               type="default"
+              icon={<QuestionCircleOutlined />}
+              aria-label="Справка"
+              title="Справка"
+              onClick={onOpenHelp}
+            />
+            <Button
+              type="default"
               icon={<SettingOutlined />}
               aria-label="Настройки"
               title="Настройки"
@@ -54,7 +63,7 @@ export function AppChrome({
           <ScreenNav active={activeScreen} onChange={onNavigate} />
         </div>
 
-        <div className="app-chrome-strip">
+        <div className="app-chrome-strip app-chrome-bar">
           {metrics}
           {simulation}
         </div>

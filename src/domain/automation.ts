@@ -1,3 +1,4 @@
+import { getProductUnitOrderCostCents } from './adaptationConfig'
 import { formatInteger } from './formatInteger'
 import { placeOrder } from './orders'
 import {
@@ -5,6 +6,7 @@ import {
   expandRuleTargets,
   normalizeAutomationRule,
 } from './automationPolicy'
+import { getProductStockQuantity } from './inventory'
 import { getMaxAutomationRuleSlots, hasAutomationUnlock } from './automationUnlocks'
 import {
   DomainError,
@@ -35,7 +37,7 @@ export interface PreviewAutomationOptions {
 }
 
 export function getStoreStockQuantity(store: StoreState, productId: ProductId): number {
-  return store.stock.find((item) => item.productId === productId)?.quantity ?? 0
+  return getProductStockQuantity(store, productId)
 }
 
 function storesForAutomation(state: SimulationState): StoreState[] {
@@ -115,7 +117,7 @@ function planAutomationOrders(
         if (!product) continue
 
         let quantity = replenishment.quantity
-        const unitCost = product.costCents
+        const unitCost = getProductUnitOrderCostCents(state, product)
         let totalCost = quantity * unitCost
 
         if (remainingBudget !== undefined) {

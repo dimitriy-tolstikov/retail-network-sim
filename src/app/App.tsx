@@ -18,7 +18,9 @@ export function App() {
       }}
     >
       <Layout style={{ minHeight: '100vh' }}>
-        <Content style={{ padding: 24, maxWidth: 1200, width: '100%', margin: '0 auto' }}>
+        <Content
+          style={{ padding: '12px 20px 24px', maxWidth: 1120, width: '100%', margin: '0 auto' }}
+        >
           <SimulatorShell />
         </Content>
       </Layout>

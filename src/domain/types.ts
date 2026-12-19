@@ -16,17 +16,25 @@ export interface Product {
   costCents: MoneyCents
   /** Selling price per unit, in cents */
   priceCents: MoneyCents
+  /**
+   * Perishable: units expire on this simulation day (inclusive last sellable day is expiresOnDay - 1).
+   * Omitted or undefined = does not spoil.
+   */
+  shelfLifeDays?: number
 }
 
-export interface StoreStock {
+/** One stock batch on a store warehouse (FIFO for sales and expiry). */
+export interface StockLot {
   productId: ProductId
   quantity: number
+  /** First simulation day when the lot is written off (set when shelfLifeDays > 0). */
+  expiresOnDay?: number
 }
 
 export interface StoreState {
   id: StoreId
   name: string
-  stock: StoreStock[]
+  stockLots: StockLot[]
 }
 
 export type AutomationRuleScope = 'single' | 'stallCatalog' | 'fullCatalog' | 'abc'
@@ -60,11 +68,24 @@ export interface AutomationRule {
   storeCoverDayBonus?: Record<StoreId, number>
 }
 
+/** Global knobs in the adaptation admin panel (taxes, duties, tuning). */
+export interface AdaptationEconomy {
+  /** Share of gross sale revenue withheld as tax (0..0.5). */
+  salesTaxRate: number
+  /** Extra fraction on unit purchase cost (0..0.5). */
+  supplyDutyRate: number
+  /** Scales speed of demand multiplier adaptation (0.25..3). */
+  demandSensitivity: number
+  /** Multiplier on stage upgrade costs; lower = faster progression (0.25..4). */
+  stageProgressFactor: number
+}
+
 export interface AdaptationState {
   /** Demand multiplier per productId (1 = baseline) */
   demandMultipliers: Record<ProductId, number>
   /** Baseline daily demand units per productId */
   baselineDemand: Record<ProductId, number>
+  economy?: AdaptationEconomy
 }
 
 /** Paid order waiting for delivery on arriveOnDay. */
@@ -110,6 +131,8 @@ export type OperationType =
   | 'automation'
   | 'automation_unlock'
   | 'rent'
+  | 'storage'
+  | 'writeoff'
   | 'upgrade'
   | 'register'
 
@@ -166,6 +189,22 @@ export interface RentOperation extends OperationBase {
   description: string
 }
 
+export interface StorageOperation extends OperationBase {
+  type: 'storage'
+  amountCents: MoneyCents
+  description: string
+  overCapacity: boolean
+  stockUnits: number
+  capacityUnits: number
+}
+
+export interface WriteOffOperation extends OperationBase {
+  type: 'writeoff'
+  productId: ProductId
+  quantity: number
+  description: string
+}
+
 export interface UpgradeOperation extends OperationBase {
   type: 'upgrade'
   amountCents: MoneyCents
@@ -194,6 +233,8 @@ export type Operation =
   | WithdrawOperation
   | AutomationOperation
   | RentOperation
+  | StorageOperation
+  | WriteOffOperation
   | UpgradeOperation
   | RegisterOperation
   | AutomationUnlockOperation

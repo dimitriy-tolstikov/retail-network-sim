@@ -164,7 +164,7 @@ describe('upgradeStage', () => {
     const withTwo = {
       ...shop,
       companyCashCents: NETWORK_UPGRADE_COST_CENTS,
-      stores: [shop.stores[0]!, { id: 'store-2', name: 'Уже есть', stock: [] }],
+      stores: [shop.stores[0]!, { id: 'store-2', name: 'Уже есть', stockLots: [] }],
     }
     const network = upgradeStage(withTwo, { ...opts, operationId: 'op-upgrade-2' })
     expect(network.stores).toHaveLength(2)

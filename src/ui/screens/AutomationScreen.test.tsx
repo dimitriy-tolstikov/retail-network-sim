@@ -19,7 +19,7 @@ describe('AutomationScreen', () => {
             {
               id: 'store-1',
               name: 'Ларёк №1',
-              stock: [{ productId: 'prod-milk', quantity: 3 }],
+              stockLots: [{ productId: 'prod-milk', quantity: 3 }],
             },
           ],
           automationUnlocks: ['onec-core'],
@@ -58,7 +58,7 @@ describe('AutomationScreen', () => {
             {
               id: 'store-1',
               name: 'Ларёк №1',
-              stock: [{ productId: 'prod-milk', quantity: 0 }],
+              stockLots: [{ productId: 'prod-milk', quantity: 0 }],
             },
           ],
           automationUnlocks: ['onec-core'],

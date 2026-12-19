@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import { DEFAULT_ADAPTATION_ECONOMY } from '@/domain/adaptationConfig'
 import type { Product, SimulationState } from '@/domain/types'
 import type { ScreenProps } from '@/ui/screens/types'
 
@@ -22,6 +23,7 @@ export function createTestSimulation(overrides: Partial<SimulationState> = {}): 
     adaptation: {
       baselineDemand: { [milkProduct.id]: 5 },
       demandMultipliers: { [milkProduct.id]: 1 },
+      economy: { ...DEFAULT_ADAPTATION_ECONOMY },
     },
     pendingOrders: [],
     cashRegisters: 1,
@@ -30,7 +32,7 @@ export function createTestSimulation(overrides: Partial<SimulationState> = {}): 
       {
         id: 'store-1',
         name: 'Ларёк №1',
-        stock: [],
+        stockLots: [],
       },
     ],
     ...overrides,

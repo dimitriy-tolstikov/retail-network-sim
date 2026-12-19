@@ -1,5 +1,7 @@
+import { getProductUnitOrderCostCents } from './adaptationConfig'
 import { adjustCompanyCash } from './companyCash'
 import { formatInteger } from './formatInteger'
+import { addStockToStore, expiresOnDayForDelivery } from './inventory'
 import {
   DomainError,
   type OrderOperation,
@@ -105,16 +107,6 @@ function requireEditablePendingOrder(state: SimulationState, order: PendingOrder
   }
 }
 
-function getStockQuantity(store: StoreState, productId: string): number {
-  return store.stock.find((item) => item.productId === productId)?.quantity ?? 0
-}
-
-function setStockQuantity(store: StoreState, productId: string, quantity: number): StoreState {
-  const withoutProduct = store.stock.filter((item) => item.productId !== productId)
-  const stock = quantity > 0 ? [...withoutProduct, { productId, quantity }] : withoutProduct
-  return { ...store, stock }
-}
-
 function withUpdatedStore(state: SimulationState, store: StoreState): SimulationState {
   return {
     ...state,
@@ -164,7 +156,8 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
 
   const store = findStore(state, input.storeId)
   const product = findProduct(state, input.productId)
-  const totalCostCents = product.costCents * input.quantity
+  const unitCostCents = getProductUnitOrderCostCents(state, product)
+  const totalCostCents = unitCostCents * input.quantity
   const paid = adjustCompanyCash(
     state,
     -totalCostCents,
@@ -182,7 +175,7 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
     createdAt: input.at,
     productId: product.id,
     quantity: input.quantity,
-    unitCostCents: product.costCents,
+    unitCostCents,
     totalCostCents,
     pendingOrderId: existing?.id ?? input.orderId,
   }
@@ -208,7 +201,7 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
     storeId: store.id,
     productId: product.id,
     quantity: input.quantity,
-    unitCostCents: product.costCents,
+    unitCostCents,
     totalCostCents,
     placedOnDay: state.day,
     arriveOnDay,
@@ -320,11 +313,9 @@ export function deliverPendingOrders(
 
   for (const order of due) {
     const store = findStore(next, order.storeId)
-    const nextStore = setStockQuantity(
-      store,
-      order.productId,
-      getStockQuantity(store, order.productId) + order.quantity,
-    )
+    const product = findProduct(next, order.productId)
+    const expiresOnDay = expiresOnDayForDelivery(next.day, product)
+    const nextStore = addStockToStore(store, order.productId, order.quantity, expiresOnDay)
     next = withUpdatedStore(next, nextStore)
 
     const operation: SupplyOperation = {

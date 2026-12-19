@@ -4,7 +4,9 @@ import { getDailyDemand, updateAdaptationAfterSales, type ProductSales } from '.
 import { applySale } from './operations'
 import { deliverPendingOrders } from './orders'
 import { pruneOperations } from './operationHistory'
+import { expirePerishableStock } from './inventory'
 import { chargeDailyRent } from './rent'
+import { chargeDailyWarehouseStorage } from './warehouse'
 import { DomainError, type SimulationState } from './types'
 
 export interface SimulateDaysOptions {
@@ -19,9 +21,10 @@ export interface SimulateDaysOptions {
  *
  * Per day:
  * 1. Deliver pending orders due today (stock arrives; cash already paid).
- * 2. For each store × catalog product: sell min(demand, stock) via applySale.
- * 3. Charge daily rent per store.
- * 4. runAutomation: place delayed orders for the next day when stock is low.
+ * 2. Write off expired perishable lots.
+ * 3. For each store × catalog product: sell min(demand, stock) via applySale (FIFO).
+ * 4. Charge daily rent and warehouse storage per store.
+ * 5. runAutomation: place delayed orders for the next day when stock is low.
  * 5. day += 1
  *
  * After the full batch: updateAdaptationAfterSales once so adaptation affects
@@ -44,6 +47,7 @@ export function simulateDays(
     const daySales: ProductSales[] = []
 
     next = deliverPendingOrders(next, { at, idFactory: options.idFactory })
+    next = expirePerishableStock(next, { at, idFactory: options.idFactory })
 
     for (const store of next.stores) {
       for (const product of next.catalog) {
@@ -70,6 +74,7 @@ export function simulateDays(
 
     next = recordDailySales(next, daySales)
     next = chargeDailyRent(next, { at, idFactory: options.idFactory })
+    next = chargeDailyWarehouseStorage(next, { at, idFactory: options.idFactory })
     next = runAutomation(next, { at, idFactory: options.idFactory })
     next = { ...next, day: next.day + 1 }
   }

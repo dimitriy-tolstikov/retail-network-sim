@@ -10,7 +10,7 @@ const cheapMilkState = () =>
   createTestSimulation({
     catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
     companyCashCents: 10_000,
-    stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+    stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
   })
 
 describe('SimulatorShell', () => {
@@ -22,11 +22,12 @@ describe('SimulatorShell', () => {
     const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
 
     expect(screen.getByRole('heading', { name: 'Симулятор розничной сети' })).toBeInTheDocument()
+    expect(screen.getAllByLabelText('Деньги компании')).toHaveLength(1)
     expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('100,00 ₽')
     expect(screen.getByLabelText('Средства владельца')).toHaveTextContent('0,00 ₽')
     expect(screen.getAllByText('Ларёк').length).toBeGreaterThan(0)
     expect(screen.getByLabelText('День симуляции')).toHaveTextContent('1')
-    expect(screen.getByLabelText('День недели')).toHaveTextContent(/понедельник/i)
+    expect(screen.queryByLabelText('День недели')).not.toBeInTheDocument()
 
     expect(screen.getByRole('tab', { name: 'Главная' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByRole('tab', { name: 'Схема' })).not.toBeInTheDocument()
@@ -34,12 +35,16 @@ describe('SimulatorShell', () => {
     expect(screen.queryByRole('tab', { name: 'Адаптация' })).not.toBeInTheDocument()
 
     expect(screen.getByRole('button', { name: 'Следующий день' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ещё' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Симулировать дни' })).not.toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: 'Вывести средства' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: 'Операции' }))
     expect(screen.getByRole('button', { name: 'Следующий день' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Заказать товар' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Продать' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Вывести средства' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Вывести средства' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: 'Развитие' }))
     expect(screen.getByRole('region', { name: 'Магазин' })).toBeInTheDocument()
@@ -78,7 +83,7 @@ describe('SimulatorShell', () => {
         initialState={createTestSimulation({
           catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],
           companyCashCents: 10_000_000,
-          stores: [{ id: 'store-1', name: 'Ларёк №1', stock: [] }],
+          stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
         })}
       />,
     )
@@ -111,8 +116,6 @@ describe('SimulatorShell', () => {
   it('withdraw moves money from store cash to owner cash', async () => {
     const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
 
-    await user.click(screen.getByRole('tab', { name: 'Операции' }))
-
     const amountInput = screen.getByLabelText('Сумма вывода')
     await user.click(amountInput)
     await user.keyboard('{Control>}a{/Control}{Backspace}')
@@ -122,6 +125,8 @@ describe('SimulatorShell', () => {
 
     expect(screen.getByLabelText('Деньги компании')).toHaveTextContent('80,00 ₽')
     expect(screen.getByLabelText('Средства владельца')).toHaveTextContent('20,00 ₽')
+
+    await user.click(screen.getByRole('tab', { name: 'Операции' }))
     expect(
       within(screen.getByRole('table', { name: 'Операции' })).getByText('Вывод'),
     ).toBeInTheDocument()

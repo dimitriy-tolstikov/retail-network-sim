@@ -1,4 +1,4 @@
-import { Button, InputNumber, Space } from 'antd'
+import { Button, InputNumber, Popover, Space } from 'antd'
 import { useState } from 'react'
 import { simulateDays, type SimulationState } from '@/domain'
 import { createOperationId, MONTH_DAYS } from '@/ui/constants'
@@ -11,6 +11,7 @@ export interface SimulationToolbarProps {
 
 export function SimulationToolbar({ runDomainAction }: SimulationToolbarProps) {
   const [days, setDays] = useState<number | null>(1)
+  const [moreOpen, setMoreOpen] = useState(false)
 
   function handleSimulate(dayCount: number): void {
     runDomainAction((current: SimulationState) =>
@@ -20,27 +21,12 @@ export function SimulationToolbar({ runDomainAction }: SimulationToolbarProps) {
         nowIso: new Date().toISOString(),
       }),
     )
+    setMoreOpen(false)
   }
 
-  return (
-    <div
-      aria-label="Управление симуляцией"
-      className="app-chrome-simulation"
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: 8,
-        padding: '10px 14px',
-        border: '1px solid #e8eef2',
-        borderRadius: 8,
-        background: '#fff',
-      }}
-    >
-      <Space wrap size="small">
-        <Button type="primary" onClick={() => handleSimulate(1)}>
-          Следующий день
-        </Button>
+  const morePanel = (
+    <Space orientation="vertical" size="middle" style={{ minWidth: 220 }}>
+      <Space wrap align="center">
         <InputNumber
           min={1}
           value={days}
@@ -49,14 +35,36 @@ export function SimulationToolbar({ runDomainAction }: SimulationToolbarProps) {
           {...groupedInputNumberProps}
         />
         <Button
+          size="small"
           onClick={() => {
             if (days != null) handleSimulate(days)
           }}
         >
           Симулировать дни
         </Button>
-        <Button onClick={() => handleSimulate(MONTH_DAYS)}>Симулировать месяц</Button>
       </Space>
+      <Button block size="small" onClick={() => handleSimulate(MONTH_DAYS)}>
+        Симулировать месяц ({MONTH_DAYS} дн.)
+      </Button>
+    </Space>
+  )
+
+  return (
+    <div aria-label="Управление симуляцией" className="app-chrome-simulation">
+      <div className="app-chrome-simulation__actions">
+        <Button type="primary" size="small" onClick={() => handleSimulate(1)}>
+          Следующий день
+        </Button>
+        <Popover
+          open={moreOpen}
+          onOpenChange={setMoreOpen}
+          trigger="click"
+          placement="bottomRight"
+          content={morePanel}
+        >
+          <Button size="small">Ещё</Button>
+        </Popover>
+      </div>
     </div>
   )
 }

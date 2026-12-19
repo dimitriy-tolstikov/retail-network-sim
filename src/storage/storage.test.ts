@@ -219,7 +219,7 @@ describe('exportStateJson / importStateJson', () => {
           id: 'store-1',
           name: 'Stall #1',
           cashCents: 10_000,
-          stock: [],
+          stockLots: [],
         },
       ],
       catalog: [],
@@ -232,9 +232,13 @@ describe('exportStateJson / importStateJson', () => {
     expect(imported.stores[0]).not.toHaveProperty('cashCents')
     expect(imported.day).toBe(1)
     expect(imported.automationRules).toEqual([])
-    expect(imported.adaptation).toEqual({
-      demandMultipliers: {},
-      baselineDemand: {},
+    expect(imported.adaptation.demandMultipliers).toEqual({})
+    expect(imported.adaptation.baselineDemand).toEqual({})
+    expect(imported.adaptation.economy).toMatchObject({
+      salesTaxRate: 0,
+      supplyDutyRate: 0,
+      demandSensitivity: 1,
+      stageProgressFactor: 1,
     })
   })
 })

@@ -1,3 +1,4 @@
+import { resolveAdaptationEconomy } from './adaptationConfig'
 import { REGISTER_DEMAND_BONUS } from './economy'
 import type { ProductId, SimulationState } from './types'
 
@@ -30,7 +31,6 @@ export const DEFAULT_BASELINE_DEMAND: Record<string, number> = {
 
 const MULTIPLIER_MIN = 0.5
 const MULTIPLIER_MAX = 2.0
-const ADAPTATION_OLD_WEIGHT = 0.7
 const ADAPTATION_NEW_WEIGHT = 0.3
 
 function clamp(value: number, min: number, max: number): number {
@@ -77,9 +77,13 @@ export function updateAdaptationAfterSales(
     const baseline = state.adaptation.baselineDemand[productId]
     if (baseline === undefined || baseline <= 0) continue
 
+    const sensitivity = resolveAdaptationEconomy(state.adaptation).demandSensitivity
+    const newWeight = clamp(ADAPTATION_NEW_WEIGHT * sensitivity, 0.05, 0.95)
+    const oldWeight = 1 - newWeight
+
     const oldMultiplier = demandMultipliers[productId] ?? 1
     const ratio = sold / baseline
-    const next = ADAPTATION_OLD_WEIGHT * oldMultiplier + ADAPTATION_NEW_WEIGHT * ratio
+    const next = oldWeight * oldMultiplier + newWeight * ratio
     demandMultipliers[productId] = clamp(next, MULTIPLIER_MIN, MULTIPLIER_MAX)
   }
 
@@ -106,6 +110,7 @@ export function resetAdaptation(state: SimulationState): SimulationState {
   return {
     ...state,
     adaptation: {
+      ...state.adaptation,
       demandMultipliers,
       baselineDemand,
     },

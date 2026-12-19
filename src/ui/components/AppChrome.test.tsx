@@ -12,6 +12,7 @@ describe('AppChrome', () => {
         adaptationSummary="×1.40–×2.00"
         onOpenAdaptation={vi.fn()}
         onOpenSettings={vi.fn()}
+        onOpenHelp={vi.fn()}
         metrics={<div>metrics</div>}
         simulation={<div>simulation</div>}
       >
@@ -38,6 +39,7 @@ describe('AppChrome', () => {
         adaptationSummary="×1.40–×2.00"
         onOpenAdaptation={vi.fn()}
         onOpenSettings={vi.fn()}
+        onOpenHelp={vi.fn()}
         metrics={null}
         simulation={null}
       >
@@ -48,5 +50,6 @@ describe('AppChrome', () => {
     const summary = screen.getByText('×1.40–×2.00')
     expect(summary).toHaveClass('adaptation-summary')
     expect(screen.getByRole('button', { name: /Адаптация/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Справка' })).toBeInTheDocument()
   })
 })
