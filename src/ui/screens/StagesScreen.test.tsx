@@ -46,7 +46,9 @@ describe('StagesScreen', () => {
     expect(button).toBeEnabled()
 
     await user.click(button)
-    expect(runDomainAction).toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.getAllByText(/карте/i).length).toBeGreaterThan(0)
+    expect(runDomainAction).not.toHaveBeenCalled()
   })
 
   it('disables upgrade button when requirements are not met', () => {

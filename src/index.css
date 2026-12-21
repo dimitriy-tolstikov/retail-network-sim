@@ -378,6 +378,28 @@ body {
   }
 }
 
+/* City map diagram */
+.city-map-root {
+  container-type: inline-size;
+  container-name: city-map;
+}
+
+.city-map-svg {
+  display: block;
+  max-height: min(420px, 70vh);
+}
+
+.city-map-hint-muted {
+  color: #94a3b8;
+}
+
+@container city-map (max-width: 480px) {
+  .city-map-legend {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 /* Operations / data tables: horizontal scroll instead of squashed columns */
 .sim-table-scroll {
   width: 100%;

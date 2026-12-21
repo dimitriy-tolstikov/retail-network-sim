@@ -1,5 +1,5 @@
 import { Button, Card, Col, List, Row, Space, Tag, Typography } from 'antd'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   buyCashRegister,
   CASH_REGISTER_COST_CENTS,
@@ -12,7 +12,9 @@ import {
   upgradeStage,
   type BusinessStage,
   type SimulationState,
+  type StorePlacement,
 } from '@/domain'
+import { StorePlacementModal } from '@/ui/components/StorePlacementModal'
 import { createOperationId } from '@/ui/constants'
 import type { ScreenProps } from './types'
 
@@ -23,14 +25,18 @@ function stageRank(stage: BusinessStage): number {
 export function StagesScreen({ state, runDomainAction }: ScreenProps) {
   const progress = useMemo(() => evaluateStageProgress(state), [state])
   const currentRank = stageRank(progress.current)
+  const [placementOpen, setPlacementOpen] = useState(false)
 
-  function handleUpgrade(): void {
-    runDomainAction((current: SimulationState) =>
-      upgradeStage(current, {
+  function handlePlacementConfirm(placement: StorePlacement): void {
+    runDomainAction((current: SimulationState) => {
+      const options = {
         at: new Date().toISOString(),
         operationId: createOperationId(),
-      }),
-    )
+        ...(current.stage === 'stall' ? { placement } : { networkStorePlacement: placement }),
+      }
+      return upgradeStage(current, options)
+    })
+    setPlacementOpen(false)
   }
 
   function handleBuyRegister(): void {
@@ -41,6 +47,11 @@ export function StagesScreen({ state, runDomainAction }: ScreenProps) {
       }),
     )
   }
+
+  const upgradePurpose =
+    state.stage === 'stall'
+      ? { kind: 'stage-upgrade' as const, fromStage: 'stall' as const }
+      : { kind: 'stage-upgrade' as const, fromStage: 'shop' as const }
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
@@ -146,7 +157,7 @@ export function StagesScreen({ state, runDomainAction }: ScreenProps) {
                     type="primary"
                     block
                     disabled={!progress.canUpgrade}
-                    onClick={handleUpgrade}
+                    onClick={() => setPlacementOpen(true)}
                     style={{ marginTop: 16 }}
                   >
                     Оплатить и активировать этап
@@ -157,6 +168,14 @@ export function StagesScreen({ state, runDomainAction }: ScreenProps) {
           )
         })}
       </Row>
+
+      <StorePlacementModal
+        open={placementOpen}
+        onCancel={() => setPlacementOpen(false)}
+        state={state}
+        purpose={upgradePurpose}
+        onConfirm={handlePlacementConfirm}
+      />
     </Space>
   )
 }

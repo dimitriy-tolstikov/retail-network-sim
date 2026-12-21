@@ -1,4 +1,10 @@
 import '@testing-library/jest-dom/vitest'
+import { vi } from 'vitest'
+
+vi.mock('@ant-design/plots', () => ({
+  Line: () => null,
+  Column: () => null,
+}))
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

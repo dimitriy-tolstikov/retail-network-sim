@@ -208,7 +208,11 @@ export function OperationsScreen({
       } else if (operation.type === 'writeoff') {
         moneyImpact = operation.description
         quantityValue = formatInteger(operation.quantity)
-      } else if (operation.type === 'upgrade' || operation.type === 'register') {
+      } else if (
+        operation.type === 'upgrade' ||
+        operation.type === 'register' ||
+        operation.type === 'store_open'
+      ) {
         moneyImpact = `−${formatMoney(operation.amountCents)}`
       } else if (operation.type === 'automation') {
         moneyImpact = operation.description
@@ -233,7 +237,8 @@ export function OperationsScreen({
           operation.type === 'storage' ||
           operation.type === 'writeoff' ||
           operation.type === 'upgrade' ||
-          operation.type === 'register'
+          operation.type === 'register' ||
+          operation.type === 'store_open'
             ? operation.description
             : '',
         ]

@@ -13,6 +13,8 @@ import { OperationsScreen } from '@/ui/screens/OperationsScreen'
 import { OverviewScreen } from '@/ui/screens/OverviewScreen'
 import { HelpScreen } from '@/ui/screens/HelpScreen'
 import { SettingsScreen } from '@/ui/screens/SettingsScreen'
+import { AnalyticsScreen } from '@/ui/screens/AnalyticsScreen'
+import { CityMapScreen } from '@/ui/screens/CityMapScreen'
 import { StagesScreen } from '@/ui/screens/StagesScreen'
 import { TotalsScreen } from '@/ui/screens/TotalsScreen'
 
@@ -81,6 +83,8 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
         {screen === 'totals' ? <TotalsScreen {...screenProps} /> : null}
         {screen === 'automation' ? <AutomationScreen {...screenProps} /> : null}
         {screen === 'stages' ? <StagesScreen {...screenProps} /> : null}
+        {screen === 'city' ? <CityMapScreen {...screenProps} /> : null}
+        {screen === 'analytics' ? <AnalyticsScreen {...screenProps} /> : null}
       </Space>
 
       <Drawer
