@@ -1,5 +1,6 @@
 import { getEffectiveUpgradeCostCents } from './adaptationConfig'
 import { adjustCompanyCash, companyCashCents } from './companyCash'
+import { applyStorePlacement, ensureCityMap, type StorePlacement } from './cityMap'
 import { formatMoney } from './money'
 import { resolveAdaptationEconomy } from './adaptationConfig'
 import { DEFAULT_BASELINE_DEMAND } from './demand'
@@ -61,8 +62,8 @@ export const STAGE_ORDER: BusinessStage[] = ['stall', 'shop', 'network']
 
 export const STAGE_UNLOCKS: Record<BusinessStage, string> = {
   stall: 'Стартовый каталог из 5 SKU, одна точка, заказы прибывают на следующий день.',
-  shop: 'Расширенный ассортимент (+5 товаров), схема с кассами, аренда магазина.',
-  network: 'Вторая точка, ещё +10 SKU, выбор магазина в заказах.',
+  shop: 'Расширенный ассортимент (+5 товаров), адрес на карте города, кассы, аренда магазина.',
+  network: 'Вторая точка на карте, ещё +10 SKU, открытие новых магазинов и выкуп конкурентов.',
 }
 
 export function getUpgradeCostCents(from: BusinessStage): number | null {
@@ -131,6 +132,10 @@ export function evaluateStageProgress(state: SimulationState): StageProgress {
 export interface UpgradeStageOptions {
   at: string
   operationId: string
+  /** Where to place the primary store (stall→shop) or the new network store (shop→network). */
+  placement?: StorePlacement
+  /** shop→network: placement for store #2 when it does not exist yet */
+  networkStorePlacement?: StorePlacement
 }
 
 export function upgradeStage(
@@ -155,8 +160,21 @@ export function upgradeStage(
   }
 
   const cost = progress.upgradeCostCents
-  let next = adjustCompanyCash(
-    state,
+  let next = ensureCityMap(state)
+
+  if (state.stage === 'stall' && !options.placement) {
+    throw new DomainError(
+      'PLACEMENT_REQUIRED',
+      'Выберите точку на карте города для открытия магазина',
+    )
+  }
+
+  if (state.stage === 'shop' && next.stores.length < 2 && !options.networkStorePlacement) {
+    throw new DomainError('PLACEMENT_REQUIRED', 'Выберите точку на карте для второго магазина сети')
+  }
+
+  next = adjustCompanyCash(
+    next,
     -cost,
     'Недостаточно средств компании для оплаты перехода на следующий этап',
   )
@@ -188,10 +206,26 @@ export function upgradeStage(
   }
 
   if (state.stage === 'stall') {
-    return expandCatalog(next, 'shop', SHOP_EXTRA_PRODUCTS)
+    const expanded = expandCatalog(next, 'shop', SHOP_EXTRA_PRODUCTS)
+    return applyStorePlacement(expanded, options.placement!, {
+      targetStoreId: renamedPrimary.id,
+      at: options.at,
+      operationId: `${options.operationId}-place`,
+      operationDescription: 'Открытие магазина на карте города',
+    })
   }
 
-  return ensureNetworkStores(expandCatalog(next, 'network', NETWORK_EXTRA_PRODUCTS))
+  let network = expandCatalog(next, 'network', NETWORK_EXTRA_PRODUCTS)
+  if (network.stores.length < 2 && options.networkStorePlacement) {
+    network = applyStorePlacement(network, options.networkStorePlacement, {
+      at: options.at,
+      operationId: `${options.operationId}-store2`,
+      operationDescription: 'Вторая точка сети на карте города',
+    })
+  } else {
+    network = ensureNetworkStores(network)
+  }
+  return network
 }
 
 export interface BuyCashRegisterOptions {

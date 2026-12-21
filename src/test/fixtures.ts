@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { DEFAULT_ADAPTATION_ECONOMY } from '@/domain/adaptationConfig'
+import { ensureCityMap } from '@/domain/cityMap'
 import { ensureAdaptationMarketPrices } from '@/domain/demand'
 import { marketPriceCentsFromCost } from '@/domain/pricing'
 import type { Product, SimulationState } from '@/domain/types'
@@ -45,7 +46,7 @@ export function createTestSimulation(overrides: Partial<SimulationState> = {}): 
     ],
     ...overrides,
   }
-  return ensureAdaptationMarketPrices(base)
+  return ensureCityMap(ensureAdaptationMarketPrices(base))
 }
 
 export function createScreenProps(

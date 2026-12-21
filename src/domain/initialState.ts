@@ -1,4 +1,5 @@
 import { DEFAULT_ADAPTATION_ECONOMY } from './adaptationConfig'
+import { createDefaultCityMap } from './cityMap'
 import { DEFAULT_BASELINE_DEMAND } from './demand'
 import { marketPriceCentsFromCost } from './pricing'
 import { STALL_STARTING_CASH_CENTS } from './economy'
@@ -37,6 +38,8 @@ function createStallAdaptation(): AdaptationState {
  */
 export function createInitialState(): SimulationState {
   const firstProductId = STALL_CATALOG[0]!.id
+  const adaptation = createStallAdaptation()
+  const cityMap = createDefaultCityMap(STALL_CATALOG, adaptation)
 
   return {
     stage: 'stall',
@@ -60,7 +63,9 @@ export function createInitialState(): SimulationState {
         orderMode: 'fixed',
       },
     ],
-    adaptation: createStallAdaptation(),
+    adaptation,
+    cityMap,
+    dailyRevenueHistory: [],
     stores: [
       {
         id: 'store-1',

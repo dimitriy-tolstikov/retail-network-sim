@@ -1,5 +1,6 @@
 import { migrateAutomationUnlockIds } from '@/domain/automationUnlockMigration'
 import { normalizeAdaptationEconomy } from '@/domain/adaptationConfig'
+import { ensureCityMap } from '@/domain/cityMap'
 import { ensureAdaptationMarketPrices } from '@/domain/demand'
 import type {
   AdaptationState,
@@ -12,7 +13,7 @@ import type {
 import { STORAGE_SCHEMA_VERSION } from './constants'
 
 const STAGES: ReadonlySet<string> = new Set(['stall', 'shop', 'network'])
-const SUPPORTED_SCHEMA_VERSIONS = new Set([2, STORAGE_SCHEMA_VERSION])
+const SUPPORTED_SCHEMA_VERSIONS = new Set([2, 3, STORAGE_SCHEMA_VERSION])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -118,10 +119,17 @@ function normalizeStore(raw: unknown): StoreState {
     throw new Error('Invalid simulation state: store id and name must be strings')
   }
   const stockLots = normalizeStockLots(raw.stockLots ?? raw.stock)
+  const position =
+    isRecord(raw.position) &&
+    typeof raw.position.x === 'number' &&
+    typeof raw.position.y === 'number'
+      ? { x: Math.floor(raw.position.x), y: Math.floor(raw.position.y) }
+      : undefined
   return {
     id: raw.id,
     name: raw.name,
     stockLots,
+    ...(position ? { position } : {}),
   }
 }
 
@@ -231,6 +239,10 @@ export function parseSimulationState(value: unknown): SimulationState {
     orderMode: rule.orderMode ?? 'fixed',
   }))
 
+  const dailyRevenueHistory = Array.isArray(value.dailyRevenueHistory)
+    ? (value.dailyRevenueHistory as SimulationState['dailyRevenueHistory'])
+    : []
+
   const normalized: SimulationState = {
     stage: value.stage,
     day,
@@ -245,8 +257,12 @@ export function parseSimulationState(value: unknown): SimulationState {
     adaptation,
     pendingOrders: pendingOrders as SimulationState['pendingOrders'],
     cashRegisters,
+    ...(isRecord(value.cityMap)
+      ? { cityMap: value.cityMap as unknown as SimulationState['cityMap'] }
+      : {}),
+    dailyRevenueHistory,
   }
-  return ensureAdaptationMarketPrices(normalized)
+  return ensureCityMap(ensureAdaptationMarketPrices(normalized))
 }
 
 /**

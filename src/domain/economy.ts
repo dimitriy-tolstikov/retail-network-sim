@@ -36,6 +36,24 @@ export const DAILY_WAREHOUSE_STORAGE_CENTS: Record<BusinessStage, MoneyCents> = 
 /** Multiplier on the daily warehouse fee when total stock exceeds capacity. */
 export const WAREHOUSE_STORAGE_OVER_CAPACITY_MULTIPLIER = 3
 
+/** City map grid size (cells). */
+export const CITY_MAP_WIDTH = 12
+export const CITY_MAP_HEIGHT = 8
+
+/** Cells within which rival stores affect demand and local market price. */
+export const COMPETITOR_INFLUENCE_RADIUS = 4
+
+/** One-time fee for placing on an empty cell (added to stage upgrade when applicable). */
+export const GREENFIELD_STORE_COST_CENTS: MoneyCents = 5_000_000 // 50 000 ₽
+
+/** Extra fee to open another store after the network stage is reached. */
+export const NETWORK_EXTRA_STORE_COST_CENTS: MoneyCents = 35_000_000 // 350 000 ₽
+
+/** Multiplier on rival estimated revenue for buy-out cost. */
+export const ACQUIRE_COMPETITOR_PREMIUM_MULTIPLIER = 12
+
+export const MAX_NETWORK_STORES = 6
+
 /**
  * Extra demand factor per cash register beyond the first.
  * 1 register → ×1, 2 → ×1.25, 3 → ×1.5, …

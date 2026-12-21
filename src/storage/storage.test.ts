@@ -37,7 +37,7 @@ function createMemoryStorage(): Storage {
 
 describe('storage constants', () => {
   it('exposes schema version and storage key', () => {
-    expect(STORAGE_SCHEMA_VERSION).toBe(3)
+    expect(STORAGE_SCHEMA_VERSION).toBe(4)
     expect(STORAGE_KEY).toBe('retail-network-sim:state')
   })
 })

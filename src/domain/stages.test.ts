@@ -2,10 +2,23 @@ import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import {
   CASH_REGISTER_COST_CENTS,
+  GREENFIELD_STORE_COST_CENTS,
   NETWORK_UPGRADE_COST_CENTS,
   SHOP_UPGRADE_COST_CENTS,
 } from './economy'
 import { createInitialState } from './initialState'
+
+const FAR_MAP_SPOT = { x: 10, y: 6 }
+const SECOND_STORE_SPOT = { x: 11, y: 1 }
+
+function stageUpgradeOpts(operationId: string) {
+  return {
+    at: '2026-01-01T00:00:00.000Z',
+    operationId,
+    placement: { position: FAR_MAP_SPOT, mode: 'greenfield' as const },
+    networkStorePlacement: { position: SECOND_STORE_SPOT, mode: 'greenfield' as const },
+  }
+}
 import {
   buyCashRegister,
   evaluateStageProgress,
@@ -85,7 +98,7 @@ describe('evaluateStageProgress', () => {
 })
 
 describe('upgradeStage', () => {
-  const opts = { at: '2026-01-01T00:00:00.000Z', operationId: 'op-upgrade' }
+  const opts = stageUpgradeOpts('op-upgrade')
 
   it('throws when requirements are not met', () => {
     const state = createTestSimulation({
@@ -102,16 +115,16 @@ describe('upgradeStage', () => {
   })
 
   it('throws ALREADY_MAX_STAGE on network', () => {
-    expect(() => upgradeStage(createTestSimulation({ stage: 'network', day: 100 }), opts)).toThrow(
-      DomainError,
-    )
+    expect(() =>
+      upgradeStage(createTestSimulation({ stage: 'network', day: 100 }), stageUpgradeOpts('op-x')),
+    ).toThrow(DomainError)
   })
 
   it('stall→shop charges fee, expands catalog, renames store', () => {
     const start = createInitialState()
     const ready = {
       ...start,
-      companyCashCents: SHOP_UPGRADE_COST_CENTS + 50_000,
+      companyCashCents: SHOP_UPGRADE_COST_CENTS + GREENFIELD_STORE_COST_CENTS + 50_000,
     }
     const next = upgradeStage(ready, opts)
 
@@ -131,14 +144,14 @@ describe('upgradeStage', () => {
     const shop = upgradeStage(
       {
         ...stall,
-        companyCashCents: SHOP_UPGRADE_COST_CENTS,
+        companyCashCents: SHOP_UPGRADE_COST_CENTS + GREENFIELD_STORE_COST_CENTS,
       },
       opts,
     )
     const network = upgradeStage(
       {
         ...shop,
-        companyCashCents: NETWORK_UPGRADE_COST_CENTS,
+        companyCashCents: NETWORK_UPGRADE_COST_CENTS + GREENFIELD_STORE_COST_CENTS,
       },
       { ...opts, operationId: 'op-upgrade-2' },
     )
@@ -157,7 +170,7 @@ describe('upgradeStage', () => {
     const shop = upgradeStage(
       {
         ...stall,
-        companyCashCents: SHOP_UPGRADE_COST_CENTS,
+        companyCashCents: SHOP_UPGRADE_COST_CENTS + GREENFIELD_STORE_COST_CENTS,
       },
       opts,
     )

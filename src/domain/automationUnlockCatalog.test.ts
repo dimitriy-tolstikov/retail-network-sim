@@ -24,7 +24,7 @@ function computeLayer(id: AutomationUnlockId, cache: Map<AutomationUnlockId, num
 
 describe('AUTOMATION_UNLOCKS graph', () => {
   it('keeps a compact purchasable tree for layout', () => {
-    expect(PURCHASABLE.length).toBeLessThanOrEqual(15)
+    expect(PURCHASABLE.length).toBeLessThanOrEqual(21)
     expect(PURCHASABLE.some((def) => def.id === 'onec-core')).toBe(true)
     expect(PURCHASABLE.find((def) => def.id === 'onec-core')?.title).toContain('1С')
   })

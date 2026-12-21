@@ -1,7 +1,8 @@
 import { applyDailyInflation } from './inflation'
 import { getStoreStockQuantity, runAutomation } from './automation'
 import { recordDailySales } from './automationSalesStats'
-import { getDailyDemand, updateAdaptationAfterSales, type ProductSales } from './demand'
+import { ensureCityMap, simulateCompetitorEconomyDay } from './cityMap'
+import { getDailyDemandForStore, updateAdaptationAfterSales, type ProductSales } from './demand'
 import { applySale } from './operations'
 import { deliverPendingOrders } from './orders'
 import { pruneOperations } from './operationHistory'
@@ -40,7 +41,7 @@ export function simulateDays(
   }
 
   const baseIso = options.nowIso ?? new Date().toISOString()
-  let next = state
+  let next = ensureCityMap(state)
   const aggregatedSales: ProductSales[] = []
 
   for (let dayOffset = 0; dayOffset < options.days; dayOffset += 1) {
@@ -49,10 +50,14 @@ export function simulateDays(
 
     next = deliverPendingOrders(next, { at, idFactory: options.idFactory })
     next = expirePerishableStock(next, { at, idFactory: options.idFactory })
+    next = simulateCompetitorEconomyDay(next)
+
+    let dayRevenueCents = 0
+    let dayUnitsSold = 0
 
     for (const store of next.stores) {
       for (const product of next.catalog) {
-        const demand = getDailyDemand(next, product.id)
+        const demand = getDailyDemandForStore(next, store.id, product.id)
         if (demand <= 0) continue
 
         const currentStore = next.stores.find((item) => item.id === store.id)!
@@ -60,6 +65,7 @@ export function simulateDays(
         const quantity = Math.min(demand, available)
         if (quantity <= 0) continue
 
+        const beforeOps = next.operations.length
         next = applySale(next, {
           storeId: store.id,
           productId: product.id,
@@ -67,10 +73,24 @@ export function simulateDays(
           at,
           operationId: options.idFactory(),
         })
+        const newSale = next.operations.slice(beforeOps).find((op) => op.type === 'sale')
+        if (newSale && newSale.type === 'sale') {
+          dayRevenueCents += newSale.totalRevenueCents
+          dayUnitsSold += quantity
+        }
         const sale = { productId: product.id, quantity }
         aggregatedSales.push(sale)
         daySales.push(sale)
       }
+    }
+
+    const history = [
+      ...(next.dailyRevenueHistory ?? []),
+      { day: next.day, revenueCents: dayRevenueCents, unitsSold: dayUnitsSold },
+    ]
+    next = {
+      ...next,
+      dailyRevenueHistory: history.length > 60 ? history.slice(-60) : history,
     }
 
     next = recordDailySales(next, daySales)

@@ -19,6 +19,9 @@ export type AutomationUnlockId =
   | 'cond-threshold'
   | 'act-fixed-qty'
   | 'scope-pick-one'
+  | 'intel-price-monitor'
+  | 'intel-turnover-analytics'
+  | 'stats-dashboard'
 
 const BUNDLED_WITH_ONEC: ReadonlySet<AutomationUnlockId> = new Set([
   'cond-threshold',
@@ -174,6 +177,30 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
     costCents: 11_000_000,
     minStage: 'shop',
     requires: ['scope-per-store'],
+    purchasable: true,
+  },
+  {
+    id: 'intel-price-monitor',
+    title: 'Мониторинг цен конкурентов',
+    costCents: 22_000_000,
+    minStage: 'shop',
+    requires: ['demand-analytics'],
+    purchasable: true,
+  },
+  {
+    id: 'stats-dashboard',
+    title: 'BI-дашборд: графики и KPI',
+    costCents: 18_000_000,
+    minStage: 'shop',
+    requires: ['intel-price-monitor'],
+    purchasable: true,
+  },
+  {
+    id: 'intel-turnover-analytics',
+    title: 'Оборот и статистика конкурентов',
+    costCents: 32_000_000,
+    minStage: 'network',
+    requires: ['stats-dashboard'],
     purchasable: true,
   },
 ]

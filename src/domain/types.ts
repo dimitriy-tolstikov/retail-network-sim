@@ -31,10 +31,35 @@ export interface StockLot {
   expiresOnDay?: number
 }
 
+/** Grid cell on the city map (0-based). */
+export interface MapPosition {
+  x: number
+  y: number
+}
+
+export interface CompetitorStore {
+  id: string
+  name: string
+  brand: string
+  position: MapPosition
+  /** Shelf prices per SKU in the city catchment. */
+  priceCents: Record<ProductId, MoneyCents>
+  /** Estimated gross daily revenue at current prices (cents/day). */
+  estimatedDailyRevenueCents: number
+}
+
+export interface CityMapState {
+  width: number
+  height: number
+  competitors: CompetitorStore[]
+}
+
 export interface StoreState {
   id: StoreId
   name: string
   stockLots: StockLot[]
+  /** Set when the shop has a fixed address on the city map (shop stage+). */
+  position?: MapPosition
 }
 
 export type AutomationRuleScope = 'single' | 'stallCatalog' | 'fullCatalog' | 'abc'
@@ -130,6 +155,16 @@ export interface SimulationState {
   pendingOrders: PendingOrder[]
   /** Number of cash registers (affects demand capacity) */
   cashRegisters: number
+  /** Competitors and grid for location-based demand */
+  cityMap?: CityMapState
+  /** Last N days of gross sale revenue (newest last) */
+  dailyRevenueHistory?: DailyRevenueSnapshot[]
+}
+
+export interface DailyRevenueSnapshot {
+  day: number
+  revenueCents: MoneyCents
+  unitsSold: number
 }
 
 export type OperationType =
@@ -144,6 +179,7 @@ export type OperationType =
   | 'writeoff'
   | 'upgrade'
   | 'register'
+  | 'store_open'
 
 export interface OperationBase {
   id: string
@@ -235,6 +271,14 @@ export interface AutomationUnlockOperation extends OperationBase {
   description: string
 }
 
+export interface StoreOpenOperation extends OperationBase {
+  type: 'store_open'
+  amountCents: MoneyCents
+  description: string
+  position: MapPosition
+  acquiredCompetitorId?: string
+}
+
 export type Operation =
   | OrderOperation
   | SupplyOperation
@@ -247,6 +291,7 @@ export type Operation =
   | UpgradeOperation
   | RegisterOperation
   | AutomationUnlockOperation
+  | StoreOpenOperation
 
 export type DomainErrorCode =
   | 'STORE_NOT_FOUND'
@@ -262,6 +307,10 @@ export type DomainErrorCode =
   | 'ALREADY_MAX_STAGE'
   | 'AUTOMATION_UNLOCK_NOT_AVAILABLE'
   | 'AUTOMATION_RULE_SLOT_LIMIT'
+  | 'INVALID_PLACEMENT'
+  | 'COMPETITOR_NOT_FOUND'
+  | 'PLACEMENT_REQUIRED'
+  | 'NETWORK_STORE_LIMIT'
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode

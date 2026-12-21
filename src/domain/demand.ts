@@ -1,7 +1,8 @@
+import { getLocalizedMarketPriceCents, getProximityDemandFactor } from './cityMap'
 import { resolveAdaptationEconomy } from './adaptationConfig'
 import { REGISTER_DEMAND_BONUS } from './economy'
 import { marketPriceCentsFromCost, priceCentsForTargetMargin } from './pricing'
-import type { MoneyCents, ProductId, SimulationState } from './types'
+import type { MoneyCents, ProductId, SimulationState, StoreId } from './types'
 
 /**
  * Default baseline daily demand (units/day) for all stage catalogs.
@@ -84,16 +85,62 @@ export function getPriceDemandFactor(
  * round(baseline × multiplier × registerFactor × priceFactor), floored at 0.
  * Extra cash registers increase throughput (+25% each beyond the first).
  */
-export function getDailyDemand(state: SimulationState, productId: ProductId): number {
+function coreDailyDemandUnits(
+  state: SimulationState,
+  productId: ProductId,
+  priceFactor: number,
+  locationFactor = 1,
+): number {
   const baseline = state.adaptation.baselineDemand[productId] ?? 0
   const multiplier = state.adaptation.demandMultipliers[productId] ?? 1
   const registers = Math.max(1, state.cashRegisters)
   const registerFactor = 1 + REGISTER_DEMAND_BONUS * (registers - 1)
-  const product = state.catalog.find((item) => item.id === productId)
+  return Math.max(
+    0,
+    Math.round(baseline * multiplier * registerFactor * priceFactor * locationFactor),
+  )
+}
+
+export function getDailyDemand(state: SimulationState, productId: ProductId): number {
   const marketPriceCents = getProductMarketPriceCents(state, productId)
+  const product = state.catalog.find((item) => item.id === productId)
   const ourPriceCents = product?.priceCents ?? marketPriceCents
   const priceFactor = getPriceDemandFactor(marketPriceCents, ourPriceCents)
-  return Math.max(0, Math.round(baseline * multiplier * registerFactor * priceFactor))
+  return coreDailyDemandUnits(state, productId, priceFactor)
+}
+
+export function priceDemandFactorForStore(
+  state: SimulationState,
+  storeId: StoreId,
+  productId: ProductId,
+): number {
+  const product = state.catalog.find((p) => p.id === productId)
+  const market = getLocalizedMarketPriceCents(state, storeId, productId)
+  const our = product?.priceCents ?? market
+  return getPriceDemandFactor(market, our)
+}
+
+/** Location-aware demand for a single store (map competition + local market price). */
+export function getDailyDemandForStore(
+  state: SimulationState,
+  storeId: StoreId,
+  productId: ProductId,
+): number {
+  const store = state.stores.find((item) => item.id === storeId)
+  if (!store) {
+    return 0
+  }
+  const priceFactor = priceDemandFactorForStore(state, storeId, productId)
+  const locationFactor = getProximityDemandFactor(state, store)
+  return coreDailyDemandUnits(state, productId, priceFactor, locationFactor)
+}
+
+export function getDailyDemandAtStore(
+  state: SimulationState,
+  storeId: StoreId,
+  productId: ProductId,
+): number {
+  return getDailyDemandForStore(state, storeId, productId)
 }
 
 export interface ProductSales {
