@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest'
+import { getCityCellKind, getCityMap } from '@/domain'
+import { createTestSimulation } from '@/test/fixtures'
+import {
+  COMPETITOR_TAG_H,
+  COMPETITOR_TAG_W,
+  computeIsoInitialViewBox,
+  expandViewBox,
+  isoBlockStyle,
+  isoCellsByDepth,
+  isoCenterXY,
+  isoBuildingLeaderTarget,
+  isoLayout,
+  competitorLabelLeaderStart,
+  layoutCompetitorLabels,
+} from './cityMapIsoLayout'
+
+describe('cityMapIsoLayout', () => {
+  it('orders cells back-to-front by x+y depth', () => {
+    const cells = isoCellsByDepth(3, 3)
+    expect(cells[0]).toEqual({ x: 0, y: 0 })
+    expect(cells[cells.length - 1]).toEqual({ x: 2, y: 2 })
+    const sums = cells.map((c) => c.x + c.y)
+    for (let i = 1; i < sums.length; i += 1) {
+      expect(sums[i]!).toBeGreaterThanOrEqual(sums[i - 1]!)
+    }
+  })
+
+  it('places grid neighbors in isometric step pattern', () => {
+    const layout = isoLayout()
+    const a = isoCenterXY(0, 0, layout)
+    const b = isoCenterXY(1, 0, layout)
+    const c = isoCenterXY(0, 1, layout)
+    expect(b.cx).toBeGreaterThan(a.cx)
+    expect(c.cx).toBeLessThan(a.cx)
+    expect(b.cy).toBeGreaterThan(a.cy)
+    expect(c.cy).toBeGreaterThan(a.cy)
+  })
+
+  it('uses gold faces for vacant commercial and orange for rivals', () => {
+    const vacant = isoBlockStyle('commercial', 'vacant')
+    const rival = isoBlockStyle('commercial', 'competitor')
+    expect(vacant.building?.left).toBe('#ca8a04')
+    expect(rival.building?.left).toBe('#fb923c')
+  })
+
+  it('computes a positive viewBox for the default city map', () => {
+    const state = createTestSimulation()
+    const cityMap = getCityMap(state)
+    const vb = computeIsoInitialViewBox(cityMap.width, cityMap.height, (x, y) =>
+      getCityCellKind(cityMap, { x, y }),
+    )
+    expect(vb.w).toBeGreaterThan(100)
+    expect(vb.h).toBeGreaterThan(100)
+    expect(Number.isFinite(vb.x)).toBe(true)
+    expect(Number.isFinite(vb.y)).toBe(true)
+  })
+
+  it('zooms initial viewBox out from tight bounds', () => {
+    const tight = { x: 10, y: 20, w: 200, h: 100 }
+    const out = expandViewBox(tight, 1.1)
+    expect(out.w).toBeCloseTo(220)
+    expect(out.h).toBeCloseTo(110)
+    expect(out.x).toBeCloseTo(10 - 10)
+    expect(out.y).toBeCloseTo(20 - 5)
+  })
+
+  it('separates overlapping competitor labels', () => {
+    const tagW = COMPETITOR_TAG_W
+    const tagH = COMPETITOR_TAG_H
+    const placements = layoutCompetitorLabels([
+      { id: 'a', anchorX: 100, anchorY: 80 },
+      { id: 'b', anchorX: 103, anchorY: 81 },
+    ])
+    expect(placements).toHaveLength(2)
+    const rect = (p: (typeof placements)[number]) => ({
+      x: p.labelX,
+      y: p.labelY,
+      w: tagW,
+      h: tagH,
+    })
+    const a = rect(placements[0]!)
+    const b = rect(placements[1]!)
+    const gap = 3
+    const separated =
+      a.x + a.w + gap <= b.x ||
+      b.x + b.w + gap <= a.x ||
+      a.y + a.h + gap <= b.y ||
+      b.y + b.h + gap <= a.y
+    expect(separated).toBe(true)
+    expect(placements.some((p) => p.offsetX !== 0 || p.offsetY !== 0)).toBe(true)
+  })
+
+  it('aims leader at building target below the label anchor slot', () => {
+    const placements = layoutCompetitorLabels([
+      { id: 'a', anchorX: 100, anchorY: 40, targetX: 100, targetY: 68 },
+    ])
+    expect(placements[0]!.leaderToX).toBe(100)
+    expect(placements[0]!.leaderToY).toBe(68)
+    expect(placements[0]!.leaderToY).toBeGreaterThan(placements[0]!.anchorY)
+  })
+
+  it('uses center of commercial building top for leader target', () => {
+    const layout = isoLayout()
+    const { cx, cy } = isoCenterXY(3, 4, layout)
+    const building = isoBlockStyle('commercial', 'competitor').building!
+    const target = isoBuildingLeaderTarget(cx, cy, layout, building)
+    expect(target.x).toBe(cx)
+    expect(target.y).toBeCloseTo(cy - building.bh + layout.d * building.inset)
+  })
+
+  it('starts leader on the shifted label edge toward the building', () => {
+    const labelX = 80
+    const labelY = 50
+    const anchorX = 100
+    const anchorY = 80
+    const start = competitorLabelLeaderStart(
+      labelX,
+      labelY,
+      COMPETITOR_TAG_W,
+      COMPETITOR_TAG_H,
+      anchorX,
+      anchorY,
+    )
+    expect(start.x).toBeGreaterThanOrEqual(labelX)
+    expect(start.x).toBeLessThanOrEqual(labelX + COMPETITOR_TAG_W)
+    expect(start.y).toBeGreaterThanOrEqual(labelY)
+    expect(start.y).toBeLessThanOrEqual(labelY + COMPETITOR_TAG_H)
+    const cx = labelX + COMPETITOR_TAG_W / 2
+    const cy = labelY + COMPETITOR_TAG_H / 2
+    const onEdge =
+      Math.abs(start.x - labelX) < 0.01 ||
+      Math.abs(start.x - (labelX + COMPETITOR_TAG_W)) < 0.01 ||
+      Math.abs(start.y - labelY) < 0.01 ||
+      Math.abs(start.y - (labelY + COMPETITOR_TAG_H)) < 0.01
+    expect(onEdge).toBe(true)
+    const toAnchorDx = anchorX - start.x
+    const toAnchorDy = anchorY - start.y
+    const outwardDx = start.x - cx
+    const outwardDy = start.y - cy
+    expect(toAnchorDx * outwardDx + toAnchorDy * outwardDy).toBeGreaterThan(0)
+  })
+})

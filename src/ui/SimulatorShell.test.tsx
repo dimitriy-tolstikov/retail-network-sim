@@ -70,11 +70,14 @@ describe('SimulatorShell', () => {
     expect(screen.getByRole('button', { name: 'Сбросить состояние' })).toBeInTheDocument()
   })
 
-  it('shows scheme on the main screen without a separate tab', () => {
+  it('shows scheme and city map on the main screen without a separate map tab', () => {
     renderUi(<SimulatorShell initialState={cheapMilkState()} />)
 
     expect(screen.getByLabelText('Схема сети')).toBeInTheDocument()
     expect(screen.getByText(/1 касса \+ 1 склад/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Карта города')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Точки' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Карта города' })).not.toBeInTheDocument()
   })
 
   it('advances the simulation day from the header on any screen', async () => {

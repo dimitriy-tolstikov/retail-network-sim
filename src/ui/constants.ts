@@ -6,7 +6,7 @@ export const SCREEN_KEYS = [
   'totals',
   'automation',
   'stages',
-  'city',
+  'stores',
   'analytics',
 ] as const
 
@@ -18,7 +18,7 @@ export const SCREEN_OPTIONS: { label: string; value: ScreenKey }[] = [
   { label: 'Автоматика', value: 'automation' },
   { label: 'Отчёты', value: 'totals' },
   { label: 'Развитие', value: 'stages' },
-  { label: 'Карта города', value: 'city' },
+  { label: 'Точки', value: 'stores' },
   { label: 'Аналитика', value: 'analytics' },
 ]
 

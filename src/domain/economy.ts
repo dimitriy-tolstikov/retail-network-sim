@@ -37,8 +37,8 @@ export const DAILY_WAREHOUSE_STORAGE_CENTS: Record<BusinessStage, MoneyCents> = 
 export const WAREHOUSE_STORAGE_OVER_CAPACITY_MULTIPLIER = 3
 
 /** City map grid size (cells). */
-export const CITY_MAP_WIDTH = 12
-export const CITY_MAP_HEIGHT = 8
+export const CITY_MAP_WIDTH = 14
+export const CITY_MAP_HEIGHT = 10
 
 /** Cells within which rival stores affect demand and local market price. */
 export const COMPETITOR_INFLUENCE_RADIUS = 4

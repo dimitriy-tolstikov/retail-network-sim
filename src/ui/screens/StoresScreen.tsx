@@ -1,9 +1,11 @@
 import { LockOutlined } from '@ant-design/icons'
 import { Button, Card, List, Space, Tag, Typography } from 'antd'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
+  CITY_CELL_LABELS,
   COMPETITOR_INFLUENCE_RADIUS,
   formatMoney,
+  getCityCellKind,
   getCityMap,
   getProximityDemandFactor,
   isUnlockGrantedForIntel,
@@ -13,15 +15,22 @@ import {
   type StorePlacement,
 } from '@/domain'
 import { createOperationId } from '@/ui/constants'
-import { CityMapDiagram } from '@/ui/components/CityMapDiagram'
+import { StorePointSelector } from '@/ui/components/StorePointSelector'
+import { CityMapDiagram, type CityMapDiagramHandle } from '@/ui/components/CityMapDiagram'
 import {
   StorePlacementModal,
   type StorePlacementModalPurpose,
 } from '@/ui/components/StorePlacementModal'
 import type { ScreenProps } from './types'
 
-export function CityMapScreen({ state, runDomainAction, activeStoreId }: ScreenProps) {
+export function StoresScreen({
+  state,
+  runDomainAction,
+  activeStoreId,
+  setActiveStoreId,
+}: ScreenProps) {
   const cityMap = getCityMap(state)
+  const mapRef = useRef<CityMapDiagramHandle>(null)
   const [placementOpen, setPlacementOpen] = useState(false)
   const showPrices = isUnlockGrantedForIntel(state, 'prices')
   const showTurnover = isUnlockGrantedForIntel(state, 'turnover')
@@ -31,8 +40,12 @@ export function CityMapScreen({ state, runDomainAction, activeStoreId }: ScreenP
       state.stores.map((store) => ({
         store,
         factor: store.position ? getProximityDemandFactor(state, store) : null,
+        district:
+          store.position != null
+            ? CITY_CELL_LABELS[getCityCellKind(cityMap, store.position)]
+            : null,
       })),
-    [state],
+    [state, cityMap],
   )
 
   const placementPurpose: StorePlacementModalPurpose = { kind: 'network-open' }
@@ -54,12 +67,12 @@ export function CityMapScreen({ state, runDomainAction, activeStoreId }: ScreenP
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-      <Typography.Paragraph style={{ marginBottom: 0 }}>
-        Карта города: позиции ваших точек и конкурентов влияют на локальный спрос. Радиус влияния
-        конкурентов — до {COMPETITOR_INFLUENCE_RADIUS} клеток.
-      </Typography.Paragraph>
+      <StorePointSelector state={state} value={activeStoreId} onChange={setActiveStoreId} />
 
-      <CityMapDiagram state={state} mode="view" activeStoreId={activeStoreId} />
+      <Typography.Paragraph style={{ marginBottom: 0 }}>
+        Управление точками сети: адрес на карте города (см. главный экран), локальный спрос и
+        конкуренты в радиусе до {COMPETITOR_INFLUENCE_RADIUS} кварталов.
+      </Typography.Paragraph>
 
       {state.stage === 'network' ? (
         <Card size="small" title="Развитие сети">
@@ -68,34 +81,66 @@ export function CityMapScreen({ state, runDomainAction, activeStoreId }: ScreenP
               Открыто {state.stores.length} из {MAX_NETWORK_STORES} точек.
             </Typography.Text>
             <Button type="primary" disabled={!canOpenStore} onClick={() => setPlacementOpen(true)}>
-              Открыть точку на карте
+              Купить помещение / открыть точку
             </Button>
           </Space>
         </Card>
       ) : (
         <Card size="small">
           <Typography.Text type="secondary">
-            Полное управление сетью на карте доступно на этапе «Сеть». Сейчас карта показывает
-            конкурентную среду для планирования.
+            Новые точки и выкуп конкурентов на этапе «Сеть». Адрес первого магазина выбирается при
+            переходе с ларька.
           </Typography.Text>
         </Card>
       )}
 
-      <Card size="small" title="Ваши точки на карте">
+      <Card size="small" title="Карта точек">
+        <CityMapDiagram
+          ref={mapRef}
+          state={state}
+          mode="view"
+          compact
+          activeStoreId={activeStoreId}
+          onActiveStoreSelect={setActiveStoreId}
+        />
+      </Card>
+
+      <Card size="small" title="Ваши точки">
         <List
           size="small"
           dataSource={storeSummaries}
-          locale={{ emptyText: 'Нет размещённых точек — выберите адрес при переходе этапа.' }}
-          renderItem={({ store, factor }) => (
-            <List.Item>
+          locale={{ emptyText: 'Нет точек — откройте магазин на карте при смене этапа.' }}
+          renderItem={({ store, factor, district }) => (
+            <List.Item
+              actions={
+                store.position
+                  ? [
+                      <Button
+                        key="focus"
+                        type="link"
+                        size="small"
+                        onClick={() => {
+                          setActiveStoreId(store.id)
+                          mapRef.current?.focusOnStore(store.id)
+                        }}
+                      >
+                        На карте
+                      </Button>,
+                    ]
+                  : undefined
+              }
+            >
               <Space wrap>
                 <strong>{store.name}</strong>
                 {store.position ? (
-                  <Tag>
-                    ({store.position.x}, {store.position.y})
-                  </Tag>
+                  <>
+                    <Tag>
+                      ({store.position.x}, {store.position.y})
+                    </Tag>
+                    {district ? <Tag color="blue">{district}</Tag> : null}
+                  </>
                 ) : (
-                  <Tag color="default">без координат</Tag>
+                  <Tag color="default">без адреса</Tag>
                 )}
                 {factor != null ? <span>спрос ×{factor.toFixed(2)}</span> : null}
               </Space>
@@ -104,11 +149,11 @@ export function CityMapScreen({ state, runDomainAction, activeStoreId }: ScreenP
         />
       </Card>
 
-      <Card size="small" title="Конкуренты">
+      <Card size="small" title="Конкуренты в городе">
         <List
           size="small"
           dataSource={cityMap.competitors}
-          locale={{ emptyText: 'На карте нет активных конкурентов.' }}
+          locale={{ emptyText: 'Активных конкурентов нет.' }}
           renderItem={(rival) => (
             <List.Item>
               <Space orientation="vertical" size={2} style={{ width: '100%' }}>
@@ -118,6 +163,7 @@ export function CityMapScreen({ state, runDomainAction, activeStoreId }: ScreenP
                   <Tag>
                     ({rival.position.x}, {rival.position.y})
                   </Tag>
+                  <Tag>{CITY_CELL_LABELS[getCityCellKind(cityMap, rival.position)]}</Tag>
                 </Space>
                 {showPrices || showTurnover ? (
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>

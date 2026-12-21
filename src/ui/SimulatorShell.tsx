@@ -5,7 +5,6 @@ import { useSimulationState } from '@/app/useSimulationState'
 import { AppChrome } from '@/ui/components/AppChrome'
 import { SimulationToolbar } from '@/ui/components/SimulationToolbar'
 import { StatusBar } from '@/ui/components/StatusBar'
-import { StorePointSelector } from '@/ui/components/StorePointSelector'
 import { type ScreenKey } from '@/ui/constants'
 import { AdaptationScreen } from '@/ui/screens/AdaptationScreen'
 import { AutomationScreen } from '@/ui/screens/AutomationScreen'
@@ -14,7 +13,7 @@ import { OverviewScreen } from '@/ui/screens/OverviewScreen'
 import { HelpScreen } from '@/ui/screens/HelpScreen'
 import { SettingsScreen } from '@/ui/screens/SettingsScreen'
 import { AnalyticsScreen } from '@/ui/screens/AnalyticsScreen'
-import { CityMapScreen } from '@/ui/screens/CityMapScreen'
+import { StoresScreen } from '@/ui/screens/StoresScreen'
 import { StagesScreen } from '@/ui/screens/StagesScreen'
 import { TotalsScreen } from '@/ui/screens/TotalsScreen'
 
@@ -73,17 +72,12 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
       ) : null}
 
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <StorePointSelector
-          state={state}
-          value={effectiveActiveStoreId}
-          onChange={setActiveStoreId}
-        />
         {screen === 'overview' ? <OverviewScreen {...screenProps} /> : null}
         {screen === 'operations' ? <OperationsScreen {...screenProps} /> : null}
         {screen === 'totals' ? <TotalsScreen {...screenProps} /> : null}
         {screen === 'automation' ? <AutomationScreen {...screenProps} /> : null}
         {screen === 'stages' ? <StagesScreen {...screenProps} /> : null}
-        {screen === 'city' ? <CityMapScreen {...screenProps} /> : null}
+        {screen === 'stores' ? <StoresScreen {...screenProps} /> : null}
         {screen === 'analytics' ? <AnalyticsScreen {...screenProps} /> : null}
       </Space>
 

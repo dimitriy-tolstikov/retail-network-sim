@@ -1,3 +1,13 @@
+import {
+  ensureCityLayout,
+  getCityCellKind,
+  getPopulationDemandFactor,
+  isRetailPlacementCell,
+  pickDefaultCompetitorPositions,
+  buildDefaultCityCells,
+  pickCityLayoutVariantFromSeed,
+  pickDefaultStallPosition,
+} from './cityLayout'
 import { resolveAdaptationEconomy } from './adaptationConfig'
 import { adjustCompanyCash } from './companyCash'
 import { marketPriceCentsFromCost, priceCentsForTargetMargin } from './pricing'
@@ -13,6 +23,7 @@ import {
 import {
   DomainError,
   type AdaptationState,
+  type CityLayoutVariant,
   type CityMapState,
   type CompetitorStore,
   type MapPosition,
@@ -35,16 +46,6 @@ const COMPETITOR_BRANDS = [
   'Копеечка',
 ] as const
 
-const SEEDED_POSITIONS: MapPosition[] = [
-  { x: 2, y: 2 },
-  { x: 5, y: 1 },
-  { x: 8, y: 3 },
-  { x: 3, y: 5 },
-  { x: 7, y: 6 },
-  { x: 1, y: 6 },
-  { x: 9, y: 1 },
-]
-
 export type StorePlacementMode = 'greenfield' | 'acquire'
 
 export interface StorePlacement {
@@ -58,7 +59,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-function isValidCell(pos: MapPosition, cityMap: CityMapState): boolean {
+function isInsideMapBounds(pos: MapPosition, cityMap: CityMapState): boolean {
   return (
     Number.isInteger(pos.x) &&
     Number.isInteger(pos.y) &&
@@ -67,6 +68,14 @@ function isValidCell(pos: MapPosition, cityMap: CityMapState): boolean {
     pos.x < cityMap.width &&
     pos.y < cityMap.height
   )
+}
+
+function isValidCell(pos: MapPosition, cityMap: CityMapState): boolean {
+  if (!isInsideMapBounds(pos, cityMap)) {
+    return false
+  }
+  const kind = getCityCellKind(cityMap, pos)
+  return kind !== 'void'
 }
 
 export function mapDistance(a: MapPosition, b: MapPosition): number {
@@ -105,20 +114,35 @@ function estimateCompetitorDailyRevenue(
   return Math.round(total)
 }
 
+function defaultLayoutVariantSeed(catalog: Product[]): number {
+  let seed = catalog.length * 17
+  for (const product of catalog) {
+    seed += product.id.length * 13 + product.name.length
+  }
+  return seed
+}
+
 export function createDefaultCityMap(
   catalog: Product[],
   adaptation: AdaptationState,
+  layoutVariant?: CityLayoutVariant,
 ): CityMapState {
+  const variant = layoutVariant ?? pickCityLayoutVariantFromSeed(defaultLayoutVariantSeed(catalog))
+  const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant)
+  const draftMap: CityMapState = {
+    width: CITY_MAP_WIDTH,
+    height: CITY_MAP_HEIGHT,
+    competitors: [],
+    cells,
+    layoutVariant: variant,
+  }
+  const positions = pickDefaultCompetitorPositions(draftMap, COMPETITOR_BRANDS.length)
   const prices = competitorPricesForCatalog(catalog, adaptation)
   const competitors: CompetitorStore[] = []
 
-  for (
-    let index = 0;
-    index < Math.min(SEEDED_POSITIONS.length, COMPETITOR_BRANDS.length);
-    index += 1
-  ) {
+  for (let index = 0; index < Math.min(positions.length, COMPETITOR_BRANDS.length); index += 1) {
     const brand = COMPETITOR_BRANDS[index]!
-    const position = SEEDED_POSITIONS[index]!
+    const position = positions[index]!
     const rivalPrices = { ...prices }
     for (const product of catalog) {
       const jitter = 0.94 + (index % 5) * 0.03
@@ -141,19 +165,61 @@ export function createDefaultCityMap(
   return {
     width: CITY_MAP_WIDTH,
     height: CITY_MAP_HEIGHT,
+    cells,
     competitors,
+    layoutVariant: variant,
   }
 }
 
 export function ensureCityMap(state: SimulationState): SimulationState {
-  if (state.cityMap && state.cityMap.competitors.length > 0) {
+  let next = state
+  let cityMap = next.cityMap
+  if (!cityMap || cityMap.competitors.length === 0) {
+    next = {
+      ...next,
+      cityMap: createDefaultCityMap(next.catalog, next.adaptation),
+      dailyRevenueHistory: next.dailyRevenueHistory ?? [],
+    }
+  } else {
+    const layout = ensureCityLayout(cityMap)
+    if (layout !== cityMap) {
+      next = { ...next, cityMap: layout }
+    }
+  }
+  return ensureStallStorePositions(next)
+}
+
+/** Assigns central street/park coordinates to stall-stage stores missing an address. */
+export function ensureStallStorePositions(state: SimulationState): SimulationState {
+  if (state.stage !== 'stall') {
     return state
   }
-  return {
-    ...state,
-    cityMap: createDefaultCityMap(state.catalog, state.adaptation),
-    dailyRevenueHistory: state.dailyRevenueHistory ?? [],
+  const missing = state.stores.some((s) => !s.position)
+  if (!missing) {
+    return state
   }
+
+  const cityMap = state.cityMap
+  if (!cityMap) {
+    return state
+  }
+  const taken: MapPosition[] = [
+    ...cityMap.competitors.map((c) => c.position),
+    ...state.stores.map((s) => s.position).filter((p): p is MapPosition => p != null),
+  ]
+  const stores = state.stores.map((store) => {
+    if (store.position) {
+      return store
+    }
+    const spot = pickDefaultStallPosition(cityMap, taken)
+    if (!spot) {
+      return store
+    }
+    taken.push(spot)
+    return { ...store, position: { ...spot } }
+  })
+
+  return { ...state, stores }
 }
 
 export function getCityMap(state: SimulationState): CityMapState {
@@ -183,6 +249,7 @@ function occupantAt(
 export function canPlaceGreenfieldStore(state: SimulationState, position: MapPosition): boolean {
   const cityMap = getCityMap(state)
   if (!isValidCell(position, cityMap)) return false
+  if (!isRetailPlacementCell(getCityCellKind(cityMap, position))) return false
   return occupantAt(state, position) === null
 }
 
@@ -222,6 +289,12 @@ function assertValidPlacement(state: SimulationState, placement: StorePlacement)
     return
   }
 
+  if (!isRetailPlacementCell(getCityCellKind(cityMap, placement.position))) {
+    throw new DomainError(
+      'INVALID_PLACEMENT',
+      'Помещение под магазин можно купить только в торговой зоне дома',
+    )
+  }
   if (!canPlaceGreenfieldStore(state, placement.position)) {
     throw new DomainError('INVALID_PLACEMENT', 'Клетка занята — выберите другую точку')
   }
@@ -419,7 +492,7 @@ export function averagePriceSimilarityForStore(
 }
 
 export function getProximityDemandFactor(state: SimulationState, store: StoreState): number {
-  if (state.stage === 'stall' || !store.position) {
+  if (!store.position) {
     return 1
   }
 
@@ -443,7 +516,9 @@ export function getProximityDemandFactor(state: SimulationState, store: StoreSta
     }
   }
 
-  return clamp(1 - penalty, 0.2, 1)
+  const competition = clamp(1 - penalty, 0.2, 1)
+  const population = store.position ? getPopulationDemandFactor(cityMap, store.position) : 1
+  return clamp(competition * population, 0.15, 1.35)
 }
 
 function globalMarketPriceCents(state: SimulationState, productId: string): number {

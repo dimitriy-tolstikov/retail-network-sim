@@ -48,10 +48,26 @@ export interface CompetitorStore {
   estimatedDailyRevenueCents: number
 }
 
+export type CityCellKind =
+  | 'void'
+  | 'street'
+  | 'park'
+  | 'residential_low'
+  | 'residential_mid'
+  | 'residential_high'
+  | 'commercial'
+
+/** Procedural city terrain preset (stored on new saves). */
+export type CityLayoutVariant = 'classic' | 'harbor' | 'ring' | 'plateau'
+
 export interface CityMapState {
   width: number
   height: number
   competitors: CompetitorStore[]
+  /** Row-major terrain and zoning; length = width × height */
+  cells?: CityCellKind[]
+  /** Generator preset when cells were built; omitted on legacy saves. */
+  layoutVariant?: CityLayoutVariant
 }
 
 export interface StoreState {

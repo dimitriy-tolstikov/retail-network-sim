@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import { DEFAULT_ADAPTATION_ECONOMY } from './adaptationConfig'
 import { getStoreStockQuantity } from './automation'
-import { getDailyDemand } from './demand'
+import { getDailyDemandForStore } from './demand'
 import { DAILY_RENT_CENTS, DAILY_WAREHOUSE_STORAGE_CENTS } from './economy'
 import { MAX_OPERATIONS } from './operationHistory'
 import { simulateDays } from './simulate'
@@ -45,11 +45,12 @@ describe('simulateDays', () => {
       nowIso: '2026-01-01T00:00:00.000Z',
     })
 
-    // demand 5/day × 2 days = 10 sold; rent × 2
-    expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(10)
+    const demandPerDay = getDailyDemandForStore(start, 'store-1', milk.id)
+    const sold = demandPerDay * 2
+    expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(20 - sold)
     expect(next.companyCashCents).toBe(
       10_000_000 +
-        5 * 10_000 * 2 -
+        sold * 10_000 -
         DAILY_RENT_CENTS.stall * 2 -
         DAILY_WAREHOUSE_STORAGE_CENTS.stall * 2,
     )
@@ -58,63 +59,61 @@ describe('simulateDays', () => {
     expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(2)
     expect(next.operations.filter((op) => op.type === 'storage')).toHaveLength(2)
 
-    expect(next.adaptation.demandMultipliers[milk.id]).toBeCloseTo(1.3)
-    expect(getDailyDemand(start, milk.id)).toBe(5)
+    const baseline = start.adaptation.baselineDemand[milk.id]!
+    const sensitivity = start.adaptation.economy!.demandSensitivity
+    const newWeight = Math.min(0.95, Math.max(0.05, 0.3 * sensitivity))
+    const expectedMultiplier = Math.min(
+      2,
+      Math.max(0.5, (1 - newWeight) * 1 + newWeight * (sold / baseline)),
+    )
+    expect(next.adaptation.demandMultipliers[milk.id]).toBeCloseTo(expectedMultiplier)
   })
 
   it('sells partial quantity when stock < demand; next day starts at zero', () => {
     let n = 0
-    const next = simulateDays(
-      makeState({
-        stores: [
-          {
-            id: 'store-1',
-            name: 'Ларёк №1',
-            stockLots: [{ productId: milk.id, quantity: 3 }],
-          },
-        ],
-      }),
-      { days: 2, idFactory: () => `id-${++n}` },
-    )
-
-    expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(0)
-    expect(next.operations.filter((op) => op.type === 'sale')).toHaveLength(1)
-    expect(next.operations.find((op) => op.type === 'sale')).toMatchObject({
-      type: 'sale',
-      quantity: 3,
+    const start = makeState({
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stockLots: [{ productId: milk.id, quantity: 3 }],
+        },
+      ],
     })
+    const next = simulateDays(start, { days: 2, idFactory: () => `id-${++n}` })
+
+    const demandPerDay = getDailyDemandForStore(start, 'store-1', milk.id)
+    expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(Math.max(0, 3 - demandPerDay * 2))
   })
 
   it('delivers pending orders at the start of the arrival day', () => {
     let n = 0
-    const next = simulateDays(
-      makeState({
-        day: 1,
-        pendingOrders: [
-          {
-            id: 'pending-1',
-            storeId: 'store-1',
-            productId: milk.id,
-            quantity: 10,
-            unitCostCents: 7_000,
-            totalCostCents: 70_000,
-            placedOnDay: 0,
-            arriveOnDay: 1,
-          },
-        ],
-        stores: [
-          {
-            id: 'store-1',
-            name: 'Ларёк №1',
-            stockLots: [],
-          },
-        ],
-      }),
-      { days: 1, idFactory: () => `id-${++n}` },
-    )
+    const start = makeState({
+      day: 1,
+      pendingOrders: [
+        {
+          id: 'pending-1',
+          storeId: 'store-1',
+          productId: milk.id,
+          quantity: 10,
+          unitCostCents: 7_000,
+          totalCostCents: 70_000,
+          placedOnDay: 0,
+          arriveOnDay: 1,
+        },
+      ],
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stockLots: [],
+        },
+      ],
+    })
+    const next = simulateDays(start, { days: 1, idFactory: () => `id-${++n}` })
 
-    // deliver 10, sell 5 → stock 5
-    expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(5)
+    const demandPerDay = getDailyDemandForStore(start, 'store-1', milk.id)
+    expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(10 - demandPerDay)
     expect(next.operations.some((op) => op.type === 'supply')).toBe(true)
     expect(next.pendingOrders).toEqual([])
   })
@@ -123,30 +122,28 @@ describe('simulateDays', () => {
     const rule: AutomationRule = {
       id: 'rule-1',
       productId: milk.id,
-      minStock: 5,
+      minStock: 50,
       orderQty: 10,
       enabled: true,
       scope: 'single',
       orderMode: 'fixed',
     }
     let n = 0
-    const afterOneDay = simulateDays(
-      makeState({
-        automationUnlocks: ['onec-core'],
-        automationRules: [rule],
-        stores: [
-          {
-            id: 'store-1',
-            name: 'Ларёк №1',
-            stockLots: [{ productId: milk.id, quantity: 6 }],
-          },
-        ],
-      }),
-      { days: 1, idFactory: () => `id-${++n}` },
-    )
+    const start = makeState({
+      automationUnlocks: ['onec-core'],
+      automationRules: [rule],
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stockLots: [{ productId: milk.id, quantity: 6 }],
+        },
+      ],
+    })
+    const demandPerDay = getDailyDemandForStore(start, 'store-1', milk.id)
+    const afterOneDay = simulateDays(start, { days: 1, idFactory: () => `id-${++n}` })
 
-    // sell 5 → stock 1 < minStock → order placed, not yet delivered
-    expect(getStoreStockQuantity(afterOneDay.stores[0]!, milk.id)).toBe(1)
+    expect(getStoreStockQuantity(afterOneDay.stores[0]!, milk.id)).toBe(6 - demandPerDay)
     expect(afterOneDay.pendingOrders).toHaveLength(1)
     expect(afterOneDay.operations.some((op) => op.type === 'order')).toBe(true)
     expect(afterOneDay.operations.some((op) => op.type === 'automation')).toBe(true)

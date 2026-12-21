@@ -1,13 +1,19 @@
-import { Alert, Card, Space } from 'antd'
+import { Alert, Card, Space, Typography } from 'antd'
 import { useMemo } from 'react'
 import { formatInteger, getProductStockQuantity } from '@/domain'
 import { LOW_STOCK_THRESHOLD } from '@/ui/constants'
 import { ActiveStorePanel } from '@/ui/components/ActiveStorePanel'
+import { CityMapDiagram } from '@/ui/components/CityMapDiagram'
 import { OwnerWithdrawPanel } from '@/ui/components/OwnerWithdrawPanel'
 import { StageSchemeDiagram } from '@/ui/components/StageSchemeDiagram'
 import type { ScreenProps } from './types'
 
-export function OverviewScreen({ state, activeStoreId, runDomainAction }: ScreenProps) {
+export function OverviewScreen({
+  state,
+  activeStoreId,
+  runDomainAction,
+  setActiveStoreId,
+}: ScreenProps) {
   const stockAlerts = useMemo(() => {
     const alerts: string[] = []
     for (const store of state.stores) {
@@ -36,6 +42,23 @@ export function OverviewScreen({ state, activeStoreId, runDomainAction }: Screen
           }
         />
       ) : null}
+
+      <Card
+        size="small"
+        title="Карта города"
+        extra={
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            Плотность жителей и конкуренция задают спрос
+          </Typography.Text>
+        }
+      >
+        <CityMapDiagram
+          state={state}
+          mode="view"
+          activeStoreId={activeStoreId}
+          onActiveStoreSelect={setActiveStoreId}
+        />
+      </Card>
 
       <ActiveStorePanel state={state} storeId={activeStoreId} />
 

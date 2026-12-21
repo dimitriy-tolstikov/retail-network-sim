@@ -6,17 +6,29 @@ import {
   NETWORK_UPGRADE_COST_CENTS,
   SHOP_UPGRADE_COST_CENTS,
 } from './economy'
+import { listCellsOfKind } from './cityLayout'
+import { createDefaultCityMap } from './cityMap'
 import { createInitialState } from './initialState'
 
-const FAR_MAP_SPOT = { x: 10, y: 6 }
-const SECOND_STORE_SPOT = { x: 11, y: 1 }
-
 function stageUpgradeOpts(operationId: string) {
+  const state = createInitialState()
+  const cityMap = createDefaultCityMap(state.catalog, state.adaptation)
+  const occupiedByRivals = new Set(
+    cityMap.competitors.map((c) => `${c.position.x},${c.position.y}`),
+  )
+  const vacantCommercial = listCellsOfKind(cityMap, 'commercial').filter(
+    (spot) => !occupiedByRivals.has(`${spot.x},${spot.y}`),
+  )
+  const primaryVacant = vacantCommercial[0]!
+  const secondary =
+    vacantCommercial.find((spot) => spot.x !== primaryVacant.x || spot.y !== primaryVacant.y) ??
+    vacantCommercial[1] ??
+    primaryVacant
   return {
     at: '2026-01-01T00:00:00.000Z',
     operationId,
-    placement: { position: FAR_MAP_SPOT, mode: 'greenfield' as const },
-    networkStorePlacement: { position: SECOND_STORE_SPOT, mode: 'greenfield' as const },
+    placement: { position: { ...primaryVacant }, mode: 'greenfield' as const },
+    networkStorePlacement: { position: { ...secondary }, mode: 'greenfield' as const },
   }
 }
 import {

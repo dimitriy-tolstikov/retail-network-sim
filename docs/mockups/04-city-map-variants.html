@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Макеты карты города — варианты оформления</title>
+    <style>
+      :root {
+        --teal-800: #0f766e;
+        --teal-700: #0d9488;
+        --ink: #14212b;
+        --ink-soft: #475569;
+        --muted: #64748b;
+        --line: #e2e8f0;
+        --surface: #ffffff;
+        --bg: #f4f7f7;
+        --radius: 10px;
+        --font: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+        --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+        --cell: 34px;
+        --pad: 16px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        font-family: var(--font);
+        color: var(--ink);
+        background: var(--bg);
+        line-height: 1.45;
+      }
+
+      .mock-banner {
+        background: linear-gradient(90deg, #0f766e, #115e59 50%, #0f172a);
+        color: #ecfeff;
+        text-align: center;
+        padding: 10px 16px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .mock-banner small {
+        display: block;
+        font-weight: 400;
+        opacity: 0.88;
+        margin-top: 4px;
+        font-size: 12px;
+      }
+
+      .wrap {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px 20px 48px;
+      }
+
+      h1 {
+        font-size: 1.35rem;
+        margin: 0 0 8px;
+        font-weight: 650;
+      }
+
+      .intro {
+        color: var(--ink-soft);
+        font-size: 14px;
+        max-width: 72ch;
+        margin-bottom: 20px;
+      }
+
+      .variant-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+
+      .variant-tabs button {
+        font: inherit;
+        font-size: 13px;
+        font-weight: 550;
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        cursor: pointer;
+        transition:
+          background 0.15s,
+          border-color 0.15s,
+          color 0.15s;
+      }
+
+      .variant-tabs button:hover {
+        border-color: #94a3b8;
+      }
+
+      .variant-tabs button[aria-selected='true'] {
+        background: var(--teal-800);
+        border-color: var(--teal-800);
+        color: #fff;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+
+      @media (min-width: 900px) {
+        .layout.has-compare {
+          grid-template-columns: 1fr 280px;
+        }
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid #d7e0e6;
+        border-radius: var(--radius);
+        padding: 16px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      }
+
+      .panel h2 {
+        margin: 0 0 4px;
+        font-size: 1.05rem;
+        font-weight: 650;
+      }
+
+      .panel .tagline {
+        font-size: 13px;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+
+      .map-host {
+        width: 100%;
+        overflow: auto;
+        border-radius: 8px;
+        min-height: 120px;
+        position: relative;
+      }
+
+      .map-host svg {
+        display: block;
+        width: 100%;
+        max-height: min(480px, 70vh);
+      }
+
+      .map-host--iso-pan {
+        overflow: hidden;
+        touch-action: none;
+        cursor: grab;
+        user-select: none;
+        min-height: min(480px, 70vh);
+        background: #dbeafe;
+        border: 1px solid #bae6fd;
+      }
+
+      .map-host--iso-pan.is-dragging {
+        cursor: grabbing;
+      }
+
+      .map-host--iso-pan svg {
+        max-height: min(520px, 72vh);
+      }
+
+      .iso-toolbar {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 2;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        pointer-events: auto;
+      }
+
+      .iso-toolbar button {
+        font: inherit;
+        font-size: 12px;
+        font-weight: 550;
+        padding: 6px 10px;
+        border-radius: 6px;
+        border: 1px solid #94a3b8;
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--ink);
+        cursor: pointer;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      }
+
+      .iso-toolbar button:hover {
+        background: #fff;
+      }
+
+      .iso-toolbar .iso-hint {
+        font-size: 11px;
+        color: #475569;
+        background: rgba(255, 255, 255, 0.88);
+        padding: 5px 8px;
+        border-radius: 6px;
+        border: 1px solid #e2e8f0;
+      }
+
+      .hint-bar {
+        margin-top: 12px;
+        padding: 10px 12px;
+        background: #f8fbfb;
+        border: 1px solid #e8efef;
+        border-radius: 8px;
+        font-size: 12px;
+        color: #334155;
+        min-height: 44px;
+      }
+
+      .hint-bar strong {
+        color: var(--teal-800);
+      }
+
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        margin-top: 10px;
+        font-size: 11px;
+        color: var(--ink-soft);
+      }
+
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .sw {
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        border: 1px solid #94a3b8;
+        flex-shrink: 0;
+      }
+
+      .sw.round {
+        border-radius: 50%;
+      }
+
+      .sidebar .card {
+        background: #f8fbfb;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 12px;
+        font-size: 13px;
+      }
+
+      .sidebar .card h3 {
+        margin: 0 0 8px;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .sidebar ul {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--ink-soft);
+      }
+
+      .sidebar li {
+        margin-bottom: 6px;
+      }
+
+      .compare-toggle {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        margin-bottom: 16px;
+        color: var(--ink-soft);
+      }
+
+      .compare-toggle input {
+        width: 16px;
+        height: 16px;
+      }
+
+      .compare-grid {
+        display: none;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+        gap: 16px;
+        margin-top: 24px;
+      }
+
+      .compare-grid.visible {
+        display: grid;
+      }
+
+      .compare-grid .panel {
+        padding: 12px;
+      }
+
+      .compare-grid h2 {
+        font-size: 0.95rem;
+      }
+
+      .compare-grid .map-host svg {
+        max-height: 220px;
+      }
+
+      .compare-grid .hint-bar,
+      .compare-grid .legend {
+        display: none;
+      }
+
+      .pros-cons {
+        font-size: 12px;
+        margin-top: 10px;
+        display: grid;
+        gap: 8px;
+      }
+
+      .pros-cons div {
+        padding: 8px 10px;
+        border-radius: 6px;
+      }
+
+      .pros-cons .pro {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        color: #166534;
+      }
+
+      .pros-cons .con {
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        color: #92400e;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="mock-banner">
+      Макет: карта города (14×10) · не подключено к приложению
+      <small>Наведите на клетку · те же типы районов, что в симуляторе</small>
+    </div>
+
+    <div class="wrap">
+      <h1>Варианты оформления карты города</h1>
+      <p class="intro">
+        Ниже шесть направлений для экрана «Карта города» и модалки выбора точки. Сетка и районы
+        совпадают с доменом (<code>cityLayout</code>): улицы, парки, жилая застройка трёх
+        плотностей, торговые помещения, вода за чертой города. На карте — условные «ВЫ», конкуренты
+        и подсветка свободного помещения.
+      </p>
+
+      <label class="compare-toggle">
+        <input type="checkbox" id="compareAll" />
+        Показать все варианты сразу (миниатюры)
+      </label>
+
+      <div class="variant-tabs" id="tabs" role="tablist"></div>
+
+      <div class="layout" id="mainLayout">
+        <div class="panel" id="activePanel">
+          <h2 id="variantTitle"></h2>
+          <p class="tagline" id="variantTagline"></p>
+          <div class="map-host" id="mapHost"></div>
+          <div class="legend" id="legend"></div>
+          <div class="hint-bar" id="hintBar">
+            Наведите курсор на район: плотность жителей и близость конкурентов меняют спрос.
+          </div>
+          <div class="pros-cons" id="prosCons"></div>
+        </div>
+        <aside class="sidebar" id="sidebar">
+          <div class="card">
+            <h3>Критерии симулятора</h3>
+            <ul>
+              <li>Читаемость типа клетки и маркеров «вы / конкурент»</li>
+              <li>Режим выбора: свободное помещение vs выкуп</li>
+              <li>Не «игровой мультик» в ущерб учёту (AGENTS.md)</li>
+              <li>Масштаб на узком экране (container queries)</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Рекомендация</h3>
+            <p style="margin: 0; color: var(--ink-soft); font-size: 13px">
+              Для продакшена чаще всего берут <strong>A</strong> или <strong>C</strong> как базу, а
+              слой спроса из <strong>E</strong> — опциональным переключателем в UI.
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      <div class="compare-grid" id="compareGrid"></div>
+    </div>
+
+    <script>
+      const W = 14
+      const H = 10
+      const CELL = 34
+      const PAD = 18
+
+      const LABELS = {
+        void: 'За городом',
+        street: 'Улица',
+        park: 'Парк',
+        residential_low: 'Малоэтажный район',
+        residential_mid: 'Спальный район',
+        residential_high: 'Центр, плотная застройка',
+        commercial: 'Торговое помещение в доме',
+      }
+
+      const POP = {
+        void: 0,
+        street: 0.35,
+        park: 0.25,
+        residential_low: 0.72,
+        residential_mid: 0.92,
+        residential_high: 1.08,
+        commercial: 1,
+      }
+
+      function classifyCityCell(x, y) {
+        const cx = W / 2 - 0.5
+        const cy = H / 2 - 0.5
+        const dx = (x - cx) / (W * 0.4)
+        const dy = (y - cy) / (H * 0.36)
+        const shoreline =
+          0.12 * Math.sin(x * 0.88 + 1.1) * Math.cos(y * 0.74 - 0.35) +
+          0.07 * Math.sin((x - y) * 0.42)
+        const r2 = dx * dx + dy * dy + shoreline
+        if (r2 > 1.06) return 'void'
+        if (r2 > 0.9 && (x * 3 + y * 5) % 11 < 2) return 'park'
+        if (x % 4 === 0 || y % 3 === 1) return 'street'
+        const dist = Math.sqrt(dx * dx + dy * dy)
+        const cornerShop =
+          (x % 4 === 2 || x % 4 === 3) &&
+          (y % 3 === 0 || y % 3 === 2) &&
+          (x + y + dist * 3) % 4 !== 0
+        if (cornerShop) return 'commercial'
+        if (dist < 0.42) return 'residential_high'
+        if (dist < 0.76) return 'residential_mid'
+        return 'residential_low'
+      }
+
+      const grid = []
+      for (let y = 0; y < H; y++) {
+        const row = []
+        for (let x = 0; x < W; x++) row.push(classifyCityCell(x, y))
+        grid.push(row)
+      }
+
+      const competitors = [
+        { id: 'r1', brand: 'Марк', x: 3, y: 2 },
+        { id: 'r2', brand: 'У дом', x: 7, y: 4 },
+        { id: 'r3', brand: 'Сити', x: 10, y: 6 },
+        { id: 'r4', brand: 'Низк', x: 5, y: 7 },
+      ]
+
+      const playerStores = [{ id: 's1', name: 'Ларёк №1', x: 8, y: 3 }]
+
+      const selectedCell = { x: 9, y: 5 }
+
+      function distCells(x1, y1, x2, y2) {
+        return Math.hypot(x1 - x2, y1 - y2)
+      }
+
+      function demandAt(x, y) {
+        let factor = POP[grid[y][x]] || 1
+        const R = 4.2
+        for (const c of competitors) {
+          const d = distCells(x, y, c.x, c.y)
+          if (d < R) factor *= 0.72 + (d / R) * 0.28
+        }
+        for (const s of playerStores) {
+          const d = distCells(x, y, s.x, s.y)
+          if (d < R && d > 0.01) factor *= 0.85 + (d / R) * 0.15
+        }
+        return Math.min(1.15, Math.max(0.35, factor))
+      }
+
+      const VARIANTS = [
+        {
+          id: 'a',
+          title: 'A — Учётная схема (развитие текущего)',
+          tagline:
+            'Плоская сетка, лёгкие «домики», градиент неба — близко к CityMapDiagram сейчас.',
+          pro: 'Минимальный риск: доработка SVG и палитры, без смены геометрии.',
+          con: 'Визуально «типовая» сетка; изометрия не добавляет глубины.',
+        },
+        {
+          id: 'b',
+          title: 'B — Изометрические кварталы',
+          tagline:
+            'Плоские плитки улиц и воды, параллелепипеды зданий по плотности. Перетаскивание и колёсико — вид.',
+          pro: 'Сильнее «карта местности», хорошо запоминаются районы.',
+          con: 'Сложнее hit-area и подписи; больше кода в SVG.',
+        },
+        {
+          id: 'c',
+          title: 'C — Транспортная схема',
+          tagline: 'Улицы — жирные линии, кварталы — плоские заливки без фасадов.',
+          pro: 'Максимальная ясность для симулятора; хорошо на маленьком экранe.',
+          con: 'Меньше «городской» атмосферы.',
+        },
+        {
+          id: 'd',
+          title: 'D — Пастельный план с зазорами',
+          tagline: 'Клетки с отступом, скругления, мягкие тени — дружелюбный операционный UI.',
+          pro: 'Современный вид без игровой мультяшности.',
+          con: 'Зазоры уменьшают плотность информации на 14×10.',
+        },
+        {
+          id: 'e',
+          title: 'E — Слой спроса (heatmap)',
+          tagline: 'Приглушённая подложка + цвет спроса; маркеры поверх.',
+          pro: 'Сразу видно «где выгодно» — бизнес-смысл на карте.',
+          con: 'Нужен переключатель «районы / спрос», иначе шум.',
+        },
+        {
+          id: 'f',
+          title: 'F — Ночной дашборд',
+          tagline: 'Тёмная подложка, неон сетки, светящиеся точки — акцент на данных.',
+          pro: 'Контрастные маркеры; стиль «аналитика».',
+          con: 'Расходится со светлой темой Ant Design по умолчанию.',
+        },
+      ]
+
+      const FILL = {
+        void: '#dce8f0',
+        street: '#94a3b8',
+        park: '#86efac',
+        residential_low: '#e8edf2',
+        residential_mid: '#dce4ec',
+        residential_high: '#c8d4e0',
+        commercial: '#fdebd3',
+      }
+
+      function svgOpen(w, h, variantId) {
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Карта города ${variantId}">`
+      }
+
+      function occupantAt(x, y) {
+        for (const s of playerStores) if (s.x === x && s.y === y) return 'player'
+        for (const c of competitors) if (c.x === x && c.y === y) return 'competitor'
+        return 'empty'
+      }
+
+      function renderVariantA(svgW, svgH, uid) {
+        let s = svgOpen(svgW, svgH, 'A')
+        s += `<defs>
+          <pattern id="water-${uid}" width="12" height="12" patternUnits="userSpaceOnUse">
+            <path d="M0 6 Q3 0 6 6 T12 6" fill="none" stroke="#b8d4e8" stroke-width="0.8"/>
+          </pattern>
+          <linearGradient id="sky-${uid}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#f0f9ff"/>
+          </linearGradient>
+        </defs>`
+        s += `<rect width="${svgW}" height="${svgH}" fill="url(#sky-${uid})"/>`
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const kind = grid[y][x]
+            const rx = PAD + x * CELL
+            const ry = PAD + y * CELL
+            const fill = kind === 'void' ? `url(#water-${uid})` : FILL[kind]
+            s += `<g class="cell" data-x="${x}" data-y="${y}">`
+            s += `<rect x="${rx}" y="${ry}" width="${CELL}" height="${CELL}" fill="${fill}" stroke="#cbd5e1" stroke-width="0.4"/>`
+            if (kind === 'street') {
+              s += `<line x1="${rx + CELL / 2}" y1="${ry + 2}" x2="${rx + CELL / 2}" y2="${ry + CELL - 2}" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="3 3" opacity="0.7"/>`
+            }
+            if (kind === 'park') {
+              s += `<circle cx="${rx + 10}" cy="${ry + 12}" r="4" fill="#22c55e" opacity="0.5"/>`
+            }
+            const bh =
+              kind === 'residential_low'
+                ? 0.38
+                : kind === 'residential_mid'
+                  ? 0.58
+                  : kind === 'residential_high'
+                    ? 0.78
+                    : kind === 'commercial'
+                      ? 0.62
+                      : 0
+            if (bh > 0) {
+              const by = ry + CELL - bh * CELL - 1
+              const col =
+                kind === 'commercial'
+                  ? '#fdba74'
+                  : kind === 'residential_high'
+                    ? '#94a3b8'
+                    : '#b8c5d2'
+              s += `<rect x="${rx + 3}" y="${by}" width="${CELL - 6}" height="${bh * CELL}" fill="${col}" stroke="#64748b" stroke-width="0.5" rx="2"/>`
+            }
+            s += `</g>`
+          }
+        }
+        s += renderMarkers(svgW, svgH, 'light')
+        s += renderPickOverlay(selectedCell)
+        return s + '</svg>'
+      }
+
+      function isoLayout() {
+        /** Половина ширины ромба w; вертикальный шаг ребра d (соотношение 2:1). */
+        const w = CELL * 0.28
+        const d = CELL * 0.14
+        const ox = PAD + CELL * 2.2
+        const oy = PAD + CELL * 0.6
+        return { w, d, ox, oy }
+      }
+
+      /** Вершина ромба — top; соседи стыкуются при шаге (x−y)·w и (x+y)·d. */
+      function isoCenterXY(x, y, layout) {
+        const { w, d, ox, oy } = layout
+        return {
+          cx: ox + (x - y) * w,
+          cy: oy + (x + y) * d,
+        }
+      }
+
+      function isoTileMetrics(layout) {
+        return { w: layout.w, d: layout.d }
+      }
+
+      /** Плоская плитка: дорога, вода, парк. Здания — отдельный параллелепипед сверху. */
+      function isoBlockStyle(kind) {
+        let plate = '#dce4ec'
+        let building = null
+        if (kind === 'void') {
+          plate = '#a8d4ea'
+        } else if (kind === 'street') {
+          plate = '#64748b'
+        } else if (kind === 'park') {
+          plate = '#86efac'
+        } else if (kind === 'commercial') {
+          plate = '#fdebd3'
+          building = {
+            inset: 0.76,
+            bh: 8,
+            top: '#fdba74',
+            left: '#fb923c',
+            right: '#ea580c',
+          }
+        } else if (kind === 'residential_high') {
+          plate = '#cbd5e1'
+          building = {
+            inset: 0.78,
+            bh: 13,
+            top: '#94a3b8',
+            left: '#64748b',
+            right: '#475569',
+          }
+        } else if (kind === 'residential_mid') {
+          plate = '#dce4ec'
+          building = {
+            inset: 0.78,
+            bh: 9,
+            top: '#b8c5d2',
+            left: '#94a3b8',
+            right: '#64748b',
+          }
+        } else {
+          plate = '#e8edf2'
+          building = {
+            inset: 0.8,
+            bh: 6,
+            top: '#dce4ec',
+            left: '#b8c5d2',
+            right: '#94a3b8',
+          }
+        }
+        return { plate, building }
+      }
+
+      function isoStackHeight(style) {
+        return style.building ? style.building.bh : 0
+      }
+
+      function isoPlateTopPoints(cx, cy, w, d) {
+        return `${cx},${cy} ${cx + w},${cy + d} ${cx},${cy + 2 * d} ${cx - w},${cy + d}`
+      }
+
+      function isoFlatPlateSvg(cx, cy, layout, plateFill) {
+        const { w, d } = isoTileMetrics(layout)
+        return `<polygon points="${isoPlateTopPoints(cx, cy, w, d)}" fill="${plateFill}" stroke="none"/>`
+      }
+
+      function isoBuildingPrismSvg(cx, cy, layout, building) {
+        const { w, d } = isoTileMetrics(layout)
+        const bw = w * building.inset
+        const bd = d * building.inset
+        const { top, left, right, bh } = building
+        const yTop = cy - bh
+        const edge = 'rgba(51,65,85,0.3)'
+        const leftFace = `<polygon points="${cx - bw},${yTop + bd} ${cx},${yTop + 2 * bd} ${cx},${cy + 2 * bd} ${cx - bw},${cy + bd}" fill="${left}" stroke="${edge}" stroke-width="0.2" stroke-linejoin="round"/>`
+        const rightFace = `<polygon points="${cx + bw},${yTop + bd} ${cx + bw},${cy + bd} ${cx},${cy + 2 * bd} ${cx},${yTop + 2 * bd}" fill="${right}" stroke="${edge}" stroke-width="0.2" stroke-linejoin="round"/>`
+        const topFace = `<polygon points="${cx},${yTop} ${cx + bw},${yTop + bd} ${cx},${yTop + 2 * bd} ${cx - bw},${yTop + bd}" fill="${top}" stroke="${edge}" stroke-width="0.22" stroke-linejoin="round"/>`
+        return leftFace + rightFace + topFace
+      }
+
+      function isoCellSvg(cx, cy, layout, kind) {
+        const style = isoBlockStyle(kind)
+        let out = isoFlatPlateSvg(cx, cy, layout, style.plate)
+        if (style.building) out += isoBuildingPrismSvg(cx, cy, layout, style.building)
+        return out
+      }
+
+      /** Painter order: back → front (smaller x+y first, then smaller x). */
+      function isoCellsByDepth() {
+        const cells = []
+        for (let y = 0; y < H; y += 1) {
+          for (let x = 0; x < W; x += 1) {
+            cells.push({ x, y })
+          }
+        }
+        cells.sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x)
+        return cells
+      }
+
+      function isoFootprintHit(cx, cy, layout) {
+        const { w, d } = isoTileMetrics(layout)
+        const y0 = cy
+        return `<polygon class="cell-hit" points="${cx},${y0} ${cx + w},${y0 + d} ${cx},${y0 + 2 * d} ${cx - w},${y0 + d}" fill="transparent" pointer-events="all"/>`
+      }
+
+      function isoBuildingTopPolygon(cx, cy, layout, building) {
+        const { w, d } = isoTileMetrics(layout)
+        const bw = w * building.inset
+        const bd = d * building.inset
+        const yTop = cy - building.bh
+        return `${cx},${yTop} ${cx + bw},${yTop + bd} ${cx},${yTop + 2 * bd} ${cx - bw},${yTop + bd}`
+      }
+
+      function renderVariantB(_svgW, _svgH, uid) {
+        const layout = isoLayout()
+        const cells = isoCellsByDepth()
+
+        let minX = Infinity
+        let minY = Infinity
+        let maxX = -Infinity
+        let maxY = -Infinity
+        const { w, d } = isoTileMetrics(layout)
+        for (const { x, y } of cells) {
+          const { cx, cy } = isoCenterXY(x, y, layout)
+          const bh = isoStackHeight(isoBlockStyle(grid[y][x]))
+          minX = Math.min(minX, cx - w - 8)
+          maxX = Math.max(maxX, cx + w + 8)
+          minY = Math.min(minY, cy - bh - 8)
+          maxY = Math.max(maxY, cy + 2 * d + 36)
+        }
+
+        const margin = 24
+        const vbX = minX - margin
+        const vbY = minY - margin
+        const vbW = maxX - minX + margin * 2
+        const vbH = maxY - minY + margin * 2
+        const vbInit = JSON.stringify({ x: vbX, y: vbY, w: vbW, h: vbH })
+
+        let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vbX} ${vbY} ${vbW} ${vbH}" data-vb-init='${vbInit}' role="img" aria-label="Карта города B" class="iso-svg">`
+        s += `<defs>
+          <linearGradient id="iso-sky-${uid}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#eef8fc"/>
+          </linearGradient>
+        </defs>`
+        s += `<rect x="${vbX}" y="${vbY}" width="${vbW}" height="${vbH}" fill="url(#iso-sky-${uid})"/>`
+        s += `<g class="iso-world">`
+
+        for (const { x, y } of cells) {
+          const kind = grid[y][x]
+          const { cx, cy } = isoCenterXY(x, y, layout)
+          s += `<g class="cell" data-x="${x}" data-y="${y}">`
+          s += isoCellSvg(cx, cy, layout, kind)
+          s += isoFootprintHit(cx, cy, layout)
+          s += `</g>`
+        }
+
+        const overlays = []
+        for (const st of playerStores) {
+          overlays.push({ x: st.x, y: st.y, kind: 'player', name: st.name })
+        }
+        for (const c of competitors) {
+          overlays.push({ x: c.x, y: c.y, kind: 'competitor', brand: c.brand })
+        }
+        overlays.sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x)
+
+        for (const item of overlays) {
+          const { cx, cy } = isoCenterXY(item.x, item.y, layout)
+          const lift = isoStackHeight(isoBlockStyle(grid[item.y][item.x])) + 14
+          if (item.kind === 'player') {
+            s += `<g class="iso-marker iso-marker--player" pointer-events="none">
+              <circle cx="${cx}" cy="${cy - lift}" r="11" fill="#fff" stroke="#0f766e" stroke-width="2"/>
+              <circle cx="${cx}" cy="${cy - lift}" r="8" fill="#14b8a6"/>
+              <text x="${cx}" y="${cy - lift + 3}" text-anchor="middle" font-size="7" fill="#fff" font-weight="700">ВЫ</text>
+            </g>`
+          } else {
+            s += `<g class="iso-marker iso-marker--rival" pointer-events="none">
+              <rect x="${cx - 15}" y="${cy - lift - 8}" width="30" height="18" rx="4" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+              <text x="${cx}" y="${cy - lift + 4}" text-anchor="middle" font-size="7" fill="#991b1b">${item.brand.slice(0, 4)}</text>
+            </g>`
+          }
+        }
+
+        const sel = selectedCell
+        if (grid[sel.y]?.[sel.x] === 'commercial') {
+          const { cx, cy } = isoCenterXY(sel.x, sel.y, layout)
+          const selStyle = isoBlockStyle(grid[sel.y][sel.x])
+          if (selStyle.building) {
+            s += `<polygon points="${isoBuildingTopPolygon(cx, cy, layout, selStyle.building)}" fill="rgba(249, 115, 22, 0.35)" stroke="#ea580c" stroke-width="2" pointer-events="none"/>`
+          }
+        }
+
+        s += `</g></svg>`
+        return s
+      }
+
+      function renderVariantC(svgW, svgH) {
+        let s = svgOpen(svgW, svgH, 'C')
+        s += `<rect width="${svgW}" height="${svgH}" fill="#fafafa"/>`
+        const blockColors = {
+          residential_low: '#e2e8f0',
+          residential_mid: '#cbd5e1',
+          residential_high: '#94a3b8',
+          commercial: '#fed7aa',
+          park: '#bbf7d0',
+          void: '#dbeafe',
+          street: 'transparent',
+        }
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const kind = grid[y][x]
+            if (kind === 'street') continue
+            const rx = PAD + x * CELL + 2
+            const ry = PAD + y * CELL + 2
+            s += `<rect class="cell" data-x="${x}" data-y="${y}" x="${rx}" y="${ry}" width="${CELL - 4}" height="${CELL - 4}" fill="${blockColors[kind]}" rx="2" stroke="none"/>`
+          }
+        }
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const kind = grid[y][x]
+            if (kind !== 'street') continue
+            const rx = PAD + x * CELL
+            const ry = PAD + y * CELL
+            s += `<rect class="cell" data-x="${x}" data-y="${y}" x="${rx}" y="${ry}" width="${CELL}" height="${CELL}" fill="#f1f5f9"/>`
+            s += `<line x1="${rx}" y1="${ry + CELL / 2}" x2="${rx + CELL}" y2="${ry + CELL / 2}" stroke="#334155" stroke-width="5" stroke-linecap="round"/>`
+            s += `<line x1="${rx + CELL / 2}" y1="${ry}" x2="${rx + CELL / 2}" y2="${ry + CELL}" stroke="#334155" stroke-width="3" stroke-linecap="round" opacity="0.35"/>`
+          }
+        }
+        s += renderMarkers(svgW, svgH, 'schematic')
+        s += renderPickOverlay(selectedCell, '#2563eb')
+        return s + '</svg>'
+      }
+
+      function renderVariantD(svgW, svgH) {
+        let s = svgOpen(svgW, svgH, 'D')
+        s += `<defs><filter id="soft-shadow"><feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-opacity="0.12"/></filter></defs>`
+        s += `<rect width="${svgW}" height="${svgH}" fill="#f0fdfa" rx="0"/>`
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const kind = grid[y][x]
+            const rx = PAD + x * CELL + 3
+            const ry = PAD + y * CELL + 3
+            const w = CELL - 6
+            const fill = kind === 'void' ? '#bae6fd' : FILL[kind]
+            const stroke = kind === 'commercial' ? '#fb923c' : '#e2e8f0'
+            s += `<rect class="cell" data-x="${x}" data-y="${y}" x="${rx}" y="${ry}" width="${w}" height="${w}" fill="${fill}" stroke="${stroke}" stroke-width="1" rx="6" filter="url(#soft-shadow)"/>`
+            if (kind === 'park') {
+              s += `<text x="${rx + w / 2}" y="${ry + w / 2 + 3}" text-anchor="middle" font-size="10" opacity="0.5">🌳</text>`
+            }
+          }
+        }
+        s += renderMarkers(svgW, svgH, 'light')
+        s += renderPickOverlay(selectedCell, '#0d9488')
+        return s + '</svg>'
+      }
+
+      function renderVariantE(svgW, svgH, uid) {
+        let s = svgOpen(svgW, svgH, 'E')
+        s += `<defs>
+          <linearGradient id="heat-${uid}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fef3c7"/>
+            <stop offset="50%" stop-color="#fdba74"/>
+            <stop offset="100%" stop-color="#dc2626"/>
+          </linearGradient>
+        </defs>`
+        s += `<rect width="${svgW}" height="${svgH}" fill="#f8fafc"/>`
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const kind = grid[y][x]
+            const rx = PAD + x * CELL
+            const ry = PAD + y * CELL
+            const base = kind === 'void' ? '#e2e8f0' : '#f1f5f9'
+            s += `<rect x="${rx}" y="${ry}" width="${CELL}" height="${CELL}" fill="${base}" stroke="#e2e8f0" stroke-width="0.3"/>`
+            const d = demandAt(x, y)
+            const alpha = kind === 'void' ? 0 : 0.15 + (d - 0.35) * 0.55
+            const hue = 220 - d * 180
+            s += `<rect class="cell" data-x="${x}" data-y="${y}" data-demand="${d.toFixed(2)}" x="${rx + 1}" y="${ry + 1}" width="${CELL - 2}" height="${CELL - 2}" fill="hsl(${hue}, 70%, 55%)" opacity="${alpha}" rx="2"/>`
+          }
+        }
+        s += renderMarkers(svgW, svgH, 'light')
+        s += `<text x="${PAD}" y="${PAD - 4}" font-size="11" fill="#64748b">Подложка: итоговый спрос (жители × конкуренция)</text>`
+        s += renderPickOverlay(selectedCell)
+        return s + '</svg>'
+      }
+
+      function renderVariantF(svgW, svgH, uid) {
+        let s = svgOpen(svgW, svgH, 'F')
+        s += `<defs>
+          <filter id="glow-${uid}"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>`
+        s += `<rect width="${svgW}" height="${svgH}" fill="#0f172a"/>`
+        const darkFill = {
+          void: '#1e293b',
+          street: '#334155',
+          park: '#14532d',
+          residential_low: '#1e293b',
+          residential_mid: '#273549',
+          residential_high: '#334155',
+          commercial: '#422006',
+        }
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const kind = grid[y][x]
+            const rx = PAD + x * CELL
+            const ry = PAD + y * CELL
+            s += `<rect class="cell" data-x="${x}" data-y="${y}" x="${rx}" y="${ry}" width="${CELL}" height="${CELL}" fill="${darkFill[kind]}" stroke="#1e3a5f" stroke-width="0.5"/>`
+            if (kind === 'street') {
+              s += `<line x1="${rx + CELL / 2}" y1="${ry}" x2="${rx + CELL / 2}" y2="${ry + CELL}" stroke="#38bdf8" stroke-width="1" opacity="0.25"/>`
+            }
+          }
+        }
+        s += renderMarkers(svgW, svgH, 'dark')
+        s += `<rect x="${PAD + selectedCell.x * CELL + 2}" y="${PAD + selectedCell.y * CELL + 2}" width="${CELL - 4}" height="${CELL - 4}" fill="none" stroke="#38bdf8" stroke-width="2" rx="3" filter="url(#glow-${uid})"/>`
+        return s + '</svg>'
+      }
+
+      function renderMarkers(svgW, svgH, theme) {
+        let s = ''
+        const strokePlayer = theme === 'dark' ? '#5eead4' : '#0f766e'
+        const fillPlayer = theme === 'dark' ? '#14b8a6' : '#14b8a6'
+        for (const st of playerStores) {
+          const cx = PAD + st.x * CELL + CELL / 2
+          const cy = PAD + st.y * CELL + CELL / 2
+          const r = CELL * 0.22
+          s += `<g filter="${theme === 'dark' ? 'url(#glow-f)' : 'none'}">
+            <circle cx="${cx}" cy="${cy}" r="${r + 4}" fill="${theme === 'dark' ? '#0f172a' : '#fff'}" stroke="${strokePlayer}" stroke-width="2"/>
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fillPlayer}"/>
+            <text x="${cx}" y="${cy + 3}" text-anchor="middle" font-size="8" fill="#fff" font-weight="700">ВЫ</text>
+          </g>`
+        }
+        for (const c of competitors) {
+          const cx = PAD + c.x * CELL + CELL / 2
+          const cy = PAD + c.y * CELL + CELL / 2
+          if (theme === 'schematic') {
+            s += `<rect x="${cx - 14}" y="${cy - 10}" width="28" height="20" rx="4" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+              <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="7" fill="#991b1b" font-family="var(--mono)">${c.brand.slice(0, 4)}</text>`
+          } else if (theme === 'dark') {
+            s += `<rect x="${cx - 14}" y="${cy - 10}" width="28" height="20" rx="4" fill="#450a0a" stroke="#f87171" stroke-width="1.5"/>
+              <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="7" fill="#fecaca">${c.brand.slice(0, 4)}</text>`
+          } else {
+            s += `<rect x="${cx - 14}" y="${cy - 10}" width="28" height="20" rx="4" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+              <text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="7" fill="#991b1b">${c.brand.slice(0, 4)}</text>`
+          }
+        }
+        return s
+      }
+
+      function renderPickOverlay(cell, stroke = '#1677ff') {
+        const rx = PAD + cell.x * CELL + 1
+        const ry = PAD + cell.y * CELL + 1
+        return `<rect x="${rx}" y="${ry}" width="${CELL - 2}" height="${CELL - 2}" fill="rgba(249, 115, 22, 0.22)" stroke="${stroke}" stroke-width="2" pointer-events="none"/>`
+      }
+
+      function buildSvg(variantId, uid) {
+        const svgW = PAD * 2 + W * CELL
+        const svgH = PAD * 2 + H * CELL + (variantId === 'e' ? 8 : 0)
+        switch (variantId) {
+          case 'a':
+            return renderVariantA(svgW, svgH, uid)
+          case 'b':
+            return renderVariantB(svgW, svgH, uid)
+          case 'c':
+            return renderVariantC(svgW, svgH)
+          case 'd':
+            return renderVariantD(svgW, svgH)
+          case 'e':
+            return renderVariantE(svgW, svgH, uid)
+          case 'f':
+            return renderVariantF(svgW, svgH, uid)
+          default:
+            return renderVariantA(svgW, svgH, uid)
+        }
+      }
+
+      let activeId = 'a'
+      let hover = null
+      let isoPanCleanup = null
+
+      const tabsEl = document.getElementById('tabs')
+      const mapHost = document.getElementById('mapHost')
+      const hintBar = document.getElementById('hintBar')
+      const compareGrid = document.getElementById('compareGrid')
+      const mainLayout = document.getElementById('mainLayout')
+
+      function detachIsoPan() {
+        if (isoPanCleanup) {
+          isoPanCleanup()
+          isoPanCleanup = null
+        }
+      }
+
+      function setViewBox(svg, vb) {
+        svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`)
+      }
+
+      function attachIsoPanZoom(host, { ownsSession = false } = {}) {
+        if (host._isoPanCleanup) {
+          host._isoPanCleanup()
+          host._isoPanCleanup = null
+        }
+        if (ownsSession) detachIsoPan()
+        const svg = host.querySelector('svg.iso-svg')
+        if (!svg || !svg.dataset.vbInit) return
+
+        const init = JSON.parse(svg.dataset.vbInit)
+        let vb = { ...init }
+
+        const toolbar = document.createElement('div')
+        toolbar.className = 'iso-toolbar'
+        toolbar.innerHTML = `
+          <span class="iso-hint">Перетащите · колёсико — зум</span>
+          <button type="button" data-iso-reset>Сбросить вид</button>`
+        host.appendChild(toolbar)
+
+        toolbar.querySelector('[data-iso-reset]').addEventListener('click', (e) => {
+          e.stopPropagation()
+          vb = { ...init }
+          setViewBox(svg, vb)
+        })
+
+        let dragging = false
+        let pointerId = null
+        let startClient = { x: 0, y: 0 }
+        let startVb = { x: 0, y: 0 }
+
+        const onPointerDown = (e) => {
+          if (e.button !== 0) return
+          if (e.target.closest('.iso-toolbar')) return
+          dragging = true
+          pointerId = e.pointerId
+          startClient = { x: e.clientX, y: e.clientY }
+          startVb = { ...vb }
+          host.classList.add('is-dragging')
+          host.setPointerCapture(e.pointerId)
+        }
+
+        const onPointerMove = (e) => {
+          if (!dragging || e.pointerId !== pointerId) return
+          const rect = svg.getBoundingClientRect()
+          const scaleX = vb.w / rect.width
+          const scaleY = vb.h / rect.height
+          const dx = e.clientX - startClient.x
+          const dy = e.clientY - startClient.y
+          vb.x = startVb.x - dx * scaleX
+          vb.y = startVb.y - dy * scaleY
+          setViewBox(svg, vb)
+        }
+
+        const endDrag = (e) => {
+          if (e.pointerId !== pointerId) return
+          dragging = false
+          pointerId = null
+          host.classList.remove('is-dragging')
+          try {
+            host.releasePointerCapture(e.pointerId)
+          } catch {
+            /* already released */
+          }
+        }
+
+        const onWheel = (e) => {
+          e.preventDefault()
+          const rect = svg.getBoundingClientRect()
+          const mx = (e.clientX - rect.left) / rect.width
+          const my = (e.clientY - rect.top) / rect.height
+          const factor = e.deltaY > 0 ? 1.12 : 0.9
+          const nw = Math.min(init.w * 3, Math.max(init.w * 0.35, vb.w * factor))
+          const nh = nw * (vb.h / vb.w)
+          const fx = vb.x + mx * vb.w
+          const fy = vb.y + my * vb.h
+          vb.x = fx - mx * nw
+          vb.y = fy - my * nh
+          vb.w = nw
+          vb.h = nh
+          setViewBox(svg, vb)
+        }
+
+        host.addEventListener('pointerdown', onPointerDown)
+        host.addEventListener('pointermove', onPointerMove)
+        host.addEventListener('pointerup', endDrag)
+        host.addEventListener('pointercancel', endDrag)
+        host.addEventListener('wheel', onWheel, { passive: false })
+
+        const cleanup = () => {
+          host.removeEventListener('pointerdown', onPointerDown)
+          host.removeEventListener('pointermove', onPointerMove)
+          host.removeEventListener('pointerup', endDrag)
+          host.removeEventListener('pointercancel', endDrag)
+          host.removeEventListener('wheel', onWheel)
+          if (ownsSession) host.classList.remove('map-host--iso-pan', 'is-dragging')
+          toolbar.remove()
+          host._isoPanCleanup = null
+        }
+        host._isoPanCleanup = cleanup
+        if (ownsSession) isoPanCleanup = cleanup
+      }
+
+      function wireMapInteraction(host, isIso) {
+        host.querySelectorAll('.cell').forEach((el) => {
+          if (!isIso) el.style.cursor = 'crosshair'
+          el.addEventListener('mouseenter', () => {
+            const x = +el.dataset.x
+            const y = +el.dataset.y
+            hover = { x, y }
+            updateHint()
+          })
+        })
+        const svg = host.querySelector('svg')
+        if (svg) {
+          svg.addEventListener('mouseleave', () => {
+            hover = null
+            updateHint()
+          })
+        }
+      }
+
+      function updateHint() {
+        if (!hover) {
+          hintBar.innerHTML =
+            activeId === 'b'
+              ? 'Изометрия: перетащите карту или крутите колёсико. Наведите на ромб клетки — подсказка по спросу.'
+              : 'Наведите курсор на район: плотность жителей и близость конкурентов меняют спрос.'
+          return
+        }
+        const { x, y } = hover
+        const kind = grid[y][x]
+        const pop = POP[kind]
+        const dem = demandAt(x, y)
+        hintBar.innerHTML = `${LABELS[kind]} (${x}, ${y}): жители ×${pop.toFixed(2)}, итоговый спрос <strong>×${dem.toFixed(2)}</strong>${
+          kind === 'commercial' ? ' — можно купить помещение' : ''
+        }${dem < 0.85 ? ' — сильная конкуренция рядом' : ''}`
+      }
+
+      function showVariant(id) {
+        detachIsoPan()
+        activeId = id
+        const v = VARIANTS.find((x) => x.id === id)
+        document.getElementById('variantTitle').textContent = v.title
+        document.getElementById('variantTagline').textContent = v.tagline
+        document.getElementById('prosCons').innerHTML = `
+          <div class="pro"><strong>+</strong> ${v.pro}</div>
+          <div class="con"><strong>−</strong> ${v.con}</div>`
+        const uid = 'v' + id + Date.now()
+        mapHost.classList.toggle('map-host--iso-pan', id === 'b')
+        mapHost.innerHTML = buildSvg(id, uid)
+        wireMapInteraction(mapHost, id === 'b')
+        if (id === 'b') {
+          attachIsoPanZoom(mapHost, { ownsSession: true })
+        }
+        updateHint()
+        tabsEl.querySelectorAll('button').forEach((btn) => {
+          btn.setAttribute('aria-selected', btn.dataset.id === id ? 'true' : 'false')
+        })
+      }
+
+      function buildLegend() {
+        const el = document.getElementById('legend')
+        el.innerHTML = `
+          <span><i class="sw round" style="background:#14b8a6;border-color:#0f766e"></i> Ваши магазины</span>
+          <span><i class="sw" style="background:#fef2f2;border-color:#dc2626"></i> Конкуренты</span>
+          <span><i class="sw" style="background:#fdebd3;border-color:#fb923c"></i> Свободное помещение</span>
+          <span><i class="sw" style="background:#c8d4e0"></i> Плотная застройка</span>
+          <span><i class="sw" style="background:#94a3b8"></i> Улицы</span>`
+      }
+
+      VARIANTS.forEach((v) => {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.role = 'tab'
+        btn.dataset.id = v.id
+        btn.textContent = v.id.toUpperCase()
+        btn.title = v.title
+        btn.addEventListener('click', () => showVariant(v.id))
+        tabsEl.appendChild(btn)
+      })
+
+      document.getElementById('compareAll').addEventListener('change', (e) => {
+        const on = e.target.checked
+        compareGrid.classList.toggle('visible', on)
+        mainLayout.style.display = on ? 'none' : ''
+        document.getElementById('sidebar').style.display = on ? 'none' : ''
+        if (on && !compareGrid.children.length) {
+          VARIANTS.forEach((v) => {
+            const panel = document.createElement('div')
+            panel.className = 'panel'
+            panel.innerHTML = `<h2>${v.title}</h2><p class="tagline">${v.tagline}</p><div class="map-host"></div>`
+            const host = panel.querySelector('.map-host')
+            host.innerHTML = buildSvg(v.id, 'cmp' + v.id)
+            if (v.id === 'b') {
+              host.classList.add('map-host--iso-pan')
+              attachIsoPanZoom(host, { ownsSession: false })
+              wireMapInteraction(host, true)
+            } else {
+              wireMapInteraction(host, false)
+            }
+            compareGrid.appendChild(panel)
+          })
+        }
+      })
+
+      buildLegend()
+      showVariant('a')
+    </script>
+  </body>
+</html>

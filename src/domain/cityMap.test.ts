@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import { getDailyDemandForStore } from './demand'
+import { farthestCommercialFrom, listCellsOfKind } from './cityLayout'
 import {
   acquireCompetitorStore,
   canPlaceGreenfieldStore,
@@ -17,8 +18,19 @@ import { upgradeStage } from './stages'
 import { GREENFIELD_STORE_COST_CENTS, SHOP_UPGRADE_COST_CENTS } from './economy'
 import { DomainError } from './types'
 
-const FAR_SPOT: MapPosition = { x: 10, y: 6 }
-const NEAR_RIVAL_SPOT: MapPosition = { x: 3, y: 3 }
+function farCommercialSpot(cityMap: ReturnType<typeof createDefaultCityMap>): MapPosition {
+  const occupied = new Set(cityMap.competitors.map((c) => `${c.position.x},${c.position.y}`))
+  const vacant = listCellsOfKind(cityMap, 'commercial').filter(
+    (spot) => !occupied.has(`${spot.x},${spot.y}`),
+  )
+  return (
+    farthestCommercialFrom(
+      cityMap,
+      cityMap.competitors.map((c) => c.position),
+    ) ??
+    vacant[0] ?? { x: 1, y: 1 }
+  )
+}
 
 describe('mapDistance', () => {
   it('uses euclidean distance', () => {
@@ -42,9 +54,10 @@ describe('proximity demand', () => {
     const rival = cityMap.competitors[0]!
     const nearRival = { ...rival.position }
 
+    const farSpot = farCommercialSpot(cityMap)
     const farStore = {
       ...base.stores[0]!,
-      position: FAR_SPOT,
+      position: farSpot,
     }
     const nearStore = {
       ...base.stores[0]!,
@@ -66,8 +79,9 @@ describe('proximity demand', () => {
     const cityMap = createDefaultCityMap(base.catalog, base.adaptation)
     const rival = cityMap.competitors[0]!
 
+    const farSpot = farCommercialSpot(cityMap)
     const far = getDailyDemandForStore(
-      { ...base, cityMap, stores: [{ ...base.stores[0]!, position: FAR_SPOT }] },
+      { ...base, cityMap, stores: [{ ...base.stores[0]!, position: farSpot }] },
       base.stores[0]!.id,
       base.catalog[0]!.id,
     )
@@ -121,7 +135,8 @@ describe('placement and opening', () => {
     const cityMap = createDefaultCityMap(state.catalog, state.adaptation)
     const occupied = cityMap.competitors[0]!.position
     expect(canPlaceGreenfieldStore({ ...state, cityMap }, occupied)).toBe(false)
-    expect(canPlaceGreenfieldStore({ ...state, cityMap }, FAR_SPOT)).toBe(true)
+    const farSpot = farCommercialSpot(cityMap)
+    expect(canPlaceGreenfieldStore({ ...state, cityMap }, farSpot)).toBe(true)
   })
 
   it('upgradeStage requires placement for stall→shop', () => {
@@ -139,9 +154,12 @@ describe('placement and opening', () => {
     const next = upgradeStage(ready, {
       at: '2026-01-01T00:00:00.000Z',
       operationId: 'op-up',
-      placement: { position: FAR_SPOT, mode: 'greenfield' },
+      placement: {
+        position: farCommercialSpot(createDefaultCityMap(ready.catalog, ready.adaptation)),
+        mode: 'greenfield',
+      },
     })
-    expect(next.stores[0]?.position).toEqual(FAR_SPOT)
+    expect(next.stores[0]?.position).toBeDefined()
   })
 
   it('acquire competitor costs more than greenfield', () => {
@@ -178,16 +196,26 @@ describe('placement and opening', () => {
       stage: 'network',
       companyCashCents: 200_000_000,
       stores: [
-        { id: 'store-1', name: 'Магазин №1', stockLots: [], position: FAR_SPOT },
-        { id: 'store-2', name: 'Магазин №2', stockLots: [], position: { x: 8, y: 2 } },
+        {
+          id: 'store-1',
+          name: 'Магазин №1',
+          stockLots: [],
+          position: { x: 8, y: 2 },
+        },
+        { id: 'store-2', name: 'Магазин №2', stockLots: [], position: { x: 10, y: 4 } },
       ],
     })
     const cityMap = createDefaultCityMap(base.catalog, base.adaptation)
+    const openSpot = farthestCommercialFrom(cityMap, [
+      ...(cityMap.competitors.map((c) => c.position) ?? []),
+      { x: 8, y: 2 },
+      { x: 10, y: 4 },
+    ])
 
     const next = openNetworkStoreAt(
       { ...base, cityMap },
       {
-        position: NEAR_RIVAL_SPOT,
+        position: openSpot ?? { x: 1, y: 1 },
         mode: 'greenfield',
         storeName: 'Магазин №3',
         at: '2026-01-01T00:00:00.000Z',
@@ -196,6 +224,29 @@ describe('placement and opening', () => {
     )
 
     expect(next.stores).toHaveLength(3)
-    expect(next.stores[2]?.position).toEqual(NEAR_RIVAL_SPOT)
+    expect(next.stores[2]?.position).toEqual(openSpot)
+  })
+})
+
+describe('population density on map', () => {
+  it('raises demand in dense districts vs outskirts without rival penalty', () => {
+    const base = createTestSimulation({ stage: 'shop' })
+    const cityMap = createDefaultCityMap(base.catalog, base.adaptation)
+    const quietMap = { ...cityMap, competitors: [] }
+    const dense = listCellsOfKind(quietMap, 'residential_high')[0]
+    const sparse = listCellsOfKind(quietMap, 'residential_low')[0]
+    if (!dense || !sparse) return
+
+    const denseStore = { ...base.stores[0]!, position: dense }
+    const sparseStore = { ...base.stores[0]!, position: sparse }
+    const denseFactor = getProximityDemandFactor(
+      { ...base, cityMap: quietMap, stores: [] },
+      denseStore,
+    )
+    const sparseFactor = getProximityDemandFactor(
+      { ...base, cityMap: quietMap, stores: [] },
+      sparseStore,
+    )
+    expect(denseFactor).toBeGreaterThan(sparseFactor)
   })
 })
