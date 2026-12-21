@@ -1,5 +1,6 @@
 import { migrateAutomationUnlockIds } from '@/domain/automationUnlockMigration'
 import { normalizeAdaptationEconomy } from '@/domain/adaptationConfig'
+import { ensureAdaptationMarketPrices } from '@/domain/demand'
 import type {
   AdaptationState,
   AutomationRule,
@@ -25,14 +26,21 @@ function defaultAdaptation(): AdaptationState {
   return {
     demandMultipliers: {},
     baselineDemand: {},
+    marketPriceCents: {},
     economy: normalizeAdaptationEconomy(undefined),
   }
 }
 
 function normalizeAdaptation(value: Record<string, unknown>): AdaptationState {
+  const marketRaw = value.marketPriceCents
+  const marketPriceCents =
+    isRecord(marketRaw) && marketRaw !== null
+      ? (marketRaw as AdaptationState['marketPriceCents'])
+      : {}
   return {
     demandMultipliers: value.demandMultipliers as AdaptationState['demandMultipliers'],
     baselineDemand: value.baselineDemand as AdaptationState['baselineDemand'],
+    marketPriceCents,
     economy: normalizeAdaptationEconomy(value.economy),
   }
 }
@@ -40,6 +48,12 @@ function normalizeAdaptation(value: Record<string, unknown>): AdaptationState {
 function isAdaptation(value: unknown): value is AdaptationState {
   if (!isRecord(value)) return false
   if (!isRecord(value.demandMultipliers) || !isRecord(value.baselineDemand)) return false
+  if (
+    value.marketPriceCents !== undefined &&
+    (typeof value.marketPriceCents !== 'object' || value.marketPriceCents === null)
+  ) {
+    return false
+  }
   if (
     value.economy !== undefined &&
     (typeof value.economy !== 'object' || value.economy === null)
@@ -217,7 +231,7 @@ export function parseSimulationState(value: unknown): SimulationState {
     orderMode: rule.orderMode ?? 'fixed',
   }))
 
-  return {
+  const normalized: SimulationState = {
     stage: value.stage,
     day,
     companyCashCents,
@@ -232,6 +246,7 @@ export function parseSimulationState(value: unknown): SimulationState {
     pendingOrders: pendingOrders as SimulationState['pendingOrders'],
     cashRegisters,
   }
+  return ensureAdaptationMarketPrices(normalized)
 }
 
 /**

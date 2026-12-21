@@ -8,12 +8,22 @@ import {
   isPendingOrderEditable,
   isPendingQuantityChangeAffordable,
   placeOrder,
+  updateCatalogProduct,
   updatePendingOrderQuantity,
 } from '@/domain'
 import { DataTable } from '@/ui/components/DataTable'
 import { createOperationId, OPERATION_LABELS } from '@/ui/constants'
 import { groupedInputNumberProps, toInputNumberValue } from '@/ui/numberFormat'
 import type { ScreenProps } from './types'
+
+function centsToRubles(cents: number): number {
+  return cents / 100
+}
+
+function rublesToCents(rubles: number | null): number | undefined {
+  if (rubles === null || !Number.isFinite(rubles)) return undefined
+  return Math.round(rubles * 100)
+}
 
 function PendingQuantityEditor({
   quantity,
@@ -139,10 +149,11 @@ export function OperationsScreen({
       const qty = getProductStockQuantity(store, catalogProduct.id)
       return {
         key: catalogProduct.id,
+        productId: catalogProduct.id,
         name: catalogProduct.name,
         quantity: formatInteger(qty),
         cost: formatMoney(catalogProduct.costCents),
-        price: formatMoney(catalogProduct.priceCents),
+        priceRubles: centsToRubles(catalogProduct.priceCents),
       }
     })
   }, [state.catalog, store])
@@ -268,6 +279,10 @@ export function OperationsScreen({
     runDomainAction((current) => cancelPendingOrder(current, { pendingOrderId: orderId }))
   }
 
+  function handleShelfPriceChange(productId: string, priceCents: number): void {
+    runDomainAction((current) => updateCatalogProduct(current, productId, { priceCents }))
+  }
+
   if (!store || !product) {
     return <Alert type="error" title="Не удалось загрузить состояние симулятора" showIcon />
   }
@@ -387,9 +402,13 @@ export function OperationsScreen({
       </Card>
 
       <Card title={`Остатки — ${store.name}`} size="small">
+        <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+          Ценник — цена, по которой товар уйдёт при симуляции дней. Чем он выше средней рыночной (в
+          разделе «Адаптация»), тем ниже спрос.
+        </Typography.Paragraph>
         <DataTable
           size="small"
-          minScrollWidth={420}
+          minScrollWidth={480}
           tableAriaLabel="Остатки"
           pagination={false}
           locale={{ emptyText: 'Остатков пока нет' }}
@@ -398,7 +417,27 @@ export function OperationsScreen({
             { title: 'Товар', dataIndex: 'name', key: 'name', ellipsis: true },
             { title: 'Кол-во', dataIndex: 'quantity', key: 'quantity', width: 72 },
             { title: 'Закупка', dataIndex: 'cost', key: 'cost', width: 88 },
-            { title: 'Цена', dataIndex: 'price', key: 'price', width: 88 },
+            {
+              title: 'Ценник',
+              key: 'price',
+              width: 120,
+              render: (_, row) => (
+                <InputNumber
+                  aria-label={`Ценник ${row.name}`}
+                  min={0.01}
+                  step={0.01}
+                  size="small"
+                  value={row.priceRubles}
+                  onChange={(next) => {
+                    const priceCents = rublesToCents(next)
+                    if (priceCents !== undefined) {
+                      handleShelfPriceChange(row.productId, priceCents)
+                    }
+                  }}
+                  {...groupedInputNumberProps}
+                />
+              ),
+            },
           ]}
         />
       </Card>

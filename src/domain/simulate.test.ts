@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
+import { DEFAULT_ADAPTATION_ECONOMY } from './adaptationConfig'
 import { getStoreStockQuantity } from './automation'
 import { getDailyDemand } from './demand'
 import { DAILY_RENT_CENTS, DAILY_WAREHOUSE_STORAGE_CENTS } from './economy'
@@ -20,6 +21,7 @@ function makeState(overrides: Partial<SimulationState> = {}): SimulationState {
     adaptation: {
       baselineDemand: { [milk.id]: 5 },
       demandMultipliers: { [milk.id]: 1 },
+      economy: { ...DEFAULT_ADAPTATION_ECONOMY, dailyInflationRate: 0 },
     },
     companyCashCents: 10_000_000,
     stores: [

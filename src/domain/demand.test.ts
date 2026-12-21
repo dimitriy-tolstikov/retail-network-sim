@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
+import { DEFAULT_ADAPTATION_ECONOMY } from './adaptationConfig'
 import {
   DEFAULT_BASELINE_DEMAND,
   getDailyDemand,
+  getPriceDemandFactor,
+  getProductMarketPriceCents,
   resetAdaptation,
   updateAdaptationAfterSales,
 } from './demand'
@@ -20,14 +23,52 @@ function stateWithAdaptation(
   })
 }
 
+describe('getPriceDemandFactor', () => {
+  it('is 1 when our price equals market price', () => {
+    expect(getPriceDemandFactor(10_000, 10_000)).toBe(1)
+  })
+
+  it('boosts demand when our price is below market', () => {
+    expect(getPriceDemandFactor(10_000, 8_000)).toBeGreaterThan(1)
+  })
+
+  it('reduces demand when our price is above market', () => {
+    expect(getPriceDemandFactor(10_000, 12_000)).toBeLessThan(1)
+  })
+})
+
 describe('getDailyDemand', () => {
   it('returns round(baseline * multiplier), never below 0', () => {
     const state = stateWithAdaptation({
       baselineDemand: { [milkId]: 5 },
       demandMultipliers: { [milkId]: 1.4 },
+      marketPriceCents: { [milkId]: 10_000 },
     })
 
     expect(getDailyDemand(state, milkId)).toBe(7)
+  })
+
+  it('scales demand by price vs market when our tag differs', () => {
+    const base = stateWithAdaptation({
+      baselineDemand: { [milkId]: 20 },
+      demandMultipliers: { [milkId]: 1 },
+      marketPriceCents: { [milkId]: 10_000 },
+      economy: { ...DEFAULT_ADAPTATION_ECONOMY, dailyInflationRate: 0 },
+    })
+    const expensive = createTestSimulation({
+      ...base,
+      catalog: [{ id: milkId, name: 'Молоко', costCents: 5_000, priceCents: 12_000 }],
+      adaptation: base.adaptation,
+    })
+    const cheap = createTestSimulation({
+      ...base,
+      catalog: [{ id: milkId, name: 'Молоко', costCents: 5_000, priceCents: 8_000 }],
+      adaptation: base.adaptation,
+    })
+
+    const atMarket = getDailyDemand(base, milkId)
+    expect(getDailyDemand(expensive, milkId)).toBeLessThan(atMarket)
+    expect(getDailyDemand(cheap, milkId)).toBeGreaterThan(atMarket)
   })
 
   it('boosts demand with extra cash registers', () => {
@@ -35,6 +76,7 @@ describe('getDailyDemand', () => {
       {
         baselineDemand: { [milkId]: 20 },
         demandMultipliers: { [milkId]: 1 },
+        marketPriceCents: { [milkId]: 10_000 },
       },
       { cashRegisters: 2 },
     )
@@ -47,10 +89,37 @@ describe('getDailyDemand', () => {
     const state = stateWithAdaptation({
       baselineDemand: { [milkId]: 0 },
       demandMultipliers: { [milkId]: 1 },
+      marketPriceCents: {},
     })
 
     expect(getDailyDemand(state, milkId)).toBe(0)
     expect(getDailyDemand(state, 'unknown')).toBe(0)
+  })
+})
+
+describe('getProductMarketPriceCents', () => {
+  it('reads stored market price and falls back from economy margin', () => {
+    const state = createTestSimulation({
+      catalog: [{ id: milkId, name: 'Молоко', costCents: 7_000, priceCents: 9_000 }],
+      adaptation: {
+        baselineDemand: {},
+        demandMultipliers: {},
+        marketPriceCents: { [milkId]: 11_000 },
+        economy: { ...DEFAULT_ADAPTATION_ECONOMY, targetMarginRate: 0.3 },
+      },
+    })
+    expect(getProductMarketPriceCents(state, milkId)).toBe(11_000)
+
+    const noStored = createTestSimulation({
+      catalog: [{ id: milkId, name: 'Молоко', costCents: 7_000, priceCents: 9_000 }],
+      adaptation: {
+        baselineDemand: {},
+        demandMultipliers: {},
+        marketPriceCents: {},
+        economy: { ...DEFAULT_ADAPTATION_ECONOMY, targetMarginRate: 0.3 },
+      },
+    })
+    expect(getProductMarketPriceCents(noStored, milkId)).toBe(10_000)
   })
 })
 
@@ -72,6 +141,7 @@ describe('updateAdaptationAfterSales', () => {
       {
         baselineDemand: { [milkId]: 5 },
         demandMultipliers: { [milkId]: 1 },
+        marketPriceCents: {},
       },
       { operations: ops },
     )
@@ -89,6 +159,7 @@ describe('updateAdaptationAfterSales', () => {
       stateWithAdaptation({
         baselineDemand: { [milkId]: 10 },
         demandMultipliers: { [milkId]: 0.6 },
+        marketPriceCents: {},
       }),
       [{ productId: milkId, quantity: 1 }],
     )
@@ -99,6 +170,7 @@ describe('updateAdaptationAfterSales', () => {
       stateWithAdaptation({
         baselineDemand: { [milkId]: 1 },
         demandMultipliers: { [milkId]: 1.8 },
+        marketPriceCents: {},
       }),
       [{ productId: milkId, quantity: 100 }],
     )
@@ -116,6 +188,7 @@ describe('updateAdaptationAfterSales', () => {
       adaptation: {
         baselineDemand: { [milkId]: 5, [breadId]: 8 },
         demandMultipliers: { [milkId]: 1, [breadId]: 1.2 },
+        marketPriceCents: {},
       },
     })
 
@@ -140,6 +213,7 @@ describe('resetAdaptation', () => {
       adaptation: {
         baselineDemand: { [milkId]: 99, 'prod-bread': 99 },
         demandMultipliers: { [milkId]: 1.7, 'prod-bread': 0.5 },
+        marketPriceCents: { [milkId]: 50_000 },
       },
     })
 
@@ -149,5 +223,6 @@ describe('resetAdaptation', () => {
     expect(next.adaptation.demandMultipliers['prod-bread']).toBe(1)
     expect(next.adaptation.baselineDemand[milkId]).toBe(DEFAULT_BASELINE_DEMAND[milkId])
     expect(next.adaptation.baselineDemand['prod-bread']).toBe(DEFAULT_BASELINE_DEMAND['prod-bread'])
+    expect(next.adaptation.marketPriceCents?.[milkId]).toBeGreaterThan(80)
   })
 })

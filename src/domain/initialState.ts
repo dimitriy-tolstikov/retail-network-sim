@@ -1,5 +1,6 @@
 import { DEFAULT_ADAPTATION_ECONOMY } from './adaptationConfig'
 import { DEFAULT_BASELINE_DEMAND } from './demand'
+import { marketPriceCentsFromCost } from './pricing'
 import { STALL_STARTING_CASH_CENTS } from './economy'
 import type { AdaptationState, Product, SimulationState } from './types'
 
@@ -15,13 +16,17 @@ const STALL_CATALOG: Product[] = [
 function createStallAdaptation(): AdaptationState {
   const demandMultipliers: Record<string, number> = {}
   const baselineDemand: Record<string, number> = {}
+  const marketPriceCents: Record<string, number> = {}
+  const marginRate = DEFAULT_ADAPTATION_ECONOMY.targetMarginRate
   for (const product of STALL_CATALOG) {
     demandMultipliers[product.id] = 1
     baselineDemand[product.id] = DEFAULT_BASELINE_DEMAND[product.id]!
+    marketPriceCents[product.id] = marketPriceCentsFromCost(product.costCents, marginRate)
   }
   return {
     baselineDemand,
     demandMultipliers,
+    marketPriceCents,
     economy: { ...DEFAULT_ADAPTATION_ECONOMY },
   }
 }

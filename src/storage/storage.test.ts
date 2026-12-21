@@ -239,6 +239,8 @@ describe('exportStateJson / importStateJson', () => {
       supplyDutyRate: 0,
       demandSensitivity: 1,
       stageProgressFactor: 1,
+      dailyInflationRate: 0.0002,
+      targetMarginRate: 0.3,
     })
   })
 })

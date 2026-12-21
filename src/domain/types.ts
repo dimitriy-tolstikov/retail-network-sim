@@ -78,6 +78,13 @@ export interface AdaptationEconomy {
   demandSensitivity: number
   /** Multiplier on stage upgrade costs; lower = faster progression (0.25..4). */
   stageProgressFactor: number
+  /** Daily inflation on catalog cost and price (0..0.01 = 0–1% per day). */
+  dailyInflationRate: number
+  /**
+   * Reference margin for deriving competitor (market) shelf prices from cost:
+   * market ≈ cost / (1 − rate). Does not set our tag price.
+   */
+  targetMarginRate: number
 }
 
 export interface AdaptationState {
@@ -85,6 +92,8 @@ export interface AdaptationState {
   demandMultipliers: Record<ProductId, number>
   /** Baseline daily demand units per productId */
   baselineDemand: Record<ProductId, number>
+  /** Average competitor shelf price per SKU (cents); drives price elasticity of demand */
+  marketPriceCents?: Record<ProductId, MoneyCents>
   economy?: AdaptationEconomy
 }
 

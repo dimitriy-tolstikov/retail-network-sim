@@ -1,3 +1,4 @@
+import { syncMarketPricesFromTargetMargin } from './inflation'
 import { NETWORK_UPGRADE_COST_CENTS, SHOP_UPGRADE_COST_CENTS } from './economy'
 import {
   DomainError,
@@ -20,6 +21,8 @@ export const DEFAULT_ADAPTATION_ECONOMY: AdaptationEconomy = {
   supplyDutyRate: 0,
   demandSensitivity: 1,
   stageProgressFactor: 1,
+  dailyInflationRate: 0.0002,
+  targetMarginRate: 0.3,
 }
 
 const MULTIPLIER_MIN = 0.5
@@ -47,6 +50,16 @@ function clampEconomy(patch: Partial<AdaptationEconomy>): AdaptationEconomy {
       0.25,
       4,
     ),
+    dailyInflationRate: clamp(
+      patch.dailyInflationRate ?? DEFAULT_ADAPTATION_ECONOMY.dailyInflationRate,
+      0,
+      0.01,
+    ),
+    targetMarginRate: clamp(
+      patch.targetMarginRate ?? DEFAULT_ADAPTATION_ECONOMY.targetMarginRate,
+      0,
+      0.85,
+    ),
   }
 }
 
@@ -66,6 +79,10 @@ export function normalizeAdaptationEconomy(raw: unknown): AdaptationEconomy {
       typeof record.demandSensitivity === 'number' ? record.demandSensitivity : undefined,
     stageProgressFactor:
       typeof record.stageProgressFactor === 'number' ? record.stageProgressFactor : undefined,
+    dailyInflationRate:
+      typeof record.dailyInflationRate === 'number' ? record.dailyInflationRate : undefined,
+    targetMarginRate:
+      typeof record.targetMarginRate === 'number' ? record.targetMarginRate : undefined,
   })
 }
 
@@ -97,11 +114,42 @@ export function setAdaptationEconomy(
   patch: Partial<AdaptationEconomy>,
 ): SimulationState {
   const economy = clampEconomy({ ...resolveAdaptationEconomy(state.adaptation), ...patch })
-  return {
+  let next: SimulationState = {
     ...state,
     adaptation: {
       ...state.adaptation,
       economy,
+    },
+  }
+  if (patch.targetMarginRate !== undefined) {
+    next = syncMarketPricesFromTargetMargin(next)
+  }
+  return next
+}
+
+export function setProductMarketPrice(
+  state: SimulationState,
+  productId: ProductId,
+  marketPriceCents: number,
+): SimulationState {
+  if (!state.catalog.some((item) => item.id === productId)) {
+    throw new DomainError('PRODUCT_NOT_FOUND', `Товар ${productId} не найден`)
+  }
+  if (!Number.isInteger(marketPriceCents) || marketPriceCents <= 0) {
+    throw new DomainError(
+      'INVALID_AMOUNT',
+      'Рыночная цена должна быть целым положительным числом копеек',
+    )
+  }
+
+  return {
+    ...state,
+    adaptation: {
+      ...state.adaptation,
+      marketPriceCents: {
+        ...(state.adaptation.marketPriceCents ?? {}),
+        [productId]: marketPriceCents,
+      },
     },
   }
 }

@@ -148,6 +148,7 @@ describe('computeReplenishment', () => {
       adaptation: {
         baselineDemand: { p1: 10 },
         demandMultipliers: { p1: 1 },
+        marketPriceCents: { p1: stallCatalog[0]!.priceCents },
       },
       stores: [
         {

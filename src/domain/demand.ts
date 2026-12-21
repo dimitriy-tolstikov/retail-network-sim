@@ -1,6 +1,7 @@
 import { resolveAdaptationEconomy } from './adaptationConfig'
 import { REGISTER_DEMAND_BONUS } from './economy'
-import type { ProductId, SimulationState } from './types'
+import { marketPriceCentsFromCost, priceCentsForTargetMargin } from './pricing'
+import type { MoneyCents, ProductId, SimulationState } from './types'
 
 /**
  * Default baseline daily demand (units/day) for all stage catalogs.
@@ -33,13 +34,54 @@ const MULTIPLIER_MIN = 0.5
 const MULTIPLIER_MAX = 2.0
 const ADAPTATION_NEW_WEIGHT = 0.3
 
+/** How strongly daily demand reacts to our tag price vs market average. */
+export const DEFAULT_PRICE_ELASTICITY = 1.25
+const PRICE_FACTOR_MIN = 0.2
+const PRICE_FACTOR_MAX = 2.5
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
+export function getProductMarketPriceCents(
+  state: SimulationState,
+  productId: ProductId,
+): MoneyCents {
+  const stored = state.adaptation.marketPriceCents?.[productId]
+  if (stored !== undefined && stored > 0) {
+    return stored
+  }
+  const product = state.catalog.find((item) => item.id === productId)
+  if (!product) {
+    return 1
+  }
+  const economy = resolveAdaptationEconomy(state.adaptation)
+  return Math.max(
+    product.costCents,
+    priceCentsForTargetMargin(product.costCents, economy.targetMarginRate),
+  )
+}
+
+/**
+ * Demand multiplier from our shelf tag vs average market price.
+ * Below market → above 1; above market → below 1; equal → 1.
+ */
+export function getPriceDemandFactor(
+  marketPriceCents: number,
+  ourPriceCents: number,
+  elasticity = DEFAULT_PRICE_ELASTICITY,
+): number {
+  if (marketPriceCents <= 0 || ourPriceCents <= 0) {
+    return 1
+  }
+  const ratio = marketPriceCents / ourPriceCents
+  const factor = ratio ** elasticity
+  return clamp(factor, PRICE_FACTOR_MIN, PRICE_FACTOR_MAX)
+}
+
 /**
  * Daily demand units for a product:
- * round(baseline × multiplier × registerFactor), floored at 0.
+ * round(baseline × multiplier × registerFactor × priceFactor), floored at 0.
  * Extra cash registers increase throughput (+25% each beyond the first).
  */
 export function getDailyDemand(state: SimulationState, productId: ProductId): number {
@@ -47,7 +89,11 @@ export function getDailyDemand(state: SimulationState, productId: ProductId): nu
   const multiplier = state.adaptation.demandMultipliers[productId] ?? 1
   const registers = Math.max(1, state.cashRegisters)
   const registerFactor = 1 + REGISTER_DEMAND_BONUS * (registers - 1)
-  return Math.max(0, Math.round(baseline * multiplier * registerFactor))
+  const product = state.catalog.find((item) => item.id === productId)
+  const marketPriceCents = getProductMarketPriceCents(state, productId)
+  const ourPriceCents = product?.priceCents ?? marketPriceCents
+  const priceFactor = getPriceDemandFactor(marketPriceCents, ourPriceCents)
+  return Math.max(0, Math.round(baseline * multiplier * registerFactor * priceFactor))
 }
 
 export interface ProductSales {
@@ -100,11 +146,17 @@ export function updateAdaptationAfterSales(
 export function resetAdaptation(state: SimulationState): SimulationState {
   const demandMultipliers: Record<string, number> = {}
   const baselineDemand: Record<string, number> = {}
+  const economy = resolveAdaptationEconomy(state.adaptation)
+  const marketPriceCents: Record<string, number> = {}
 
   for (const product of state.catalog) {
     demandMultipliers[product.id] = 1
     baselineDemand[product.id] =
       DEFAULT_BASELINE_DEMAND[product.id] ?? state.adaptation.baselineDemand[product.id] ?? 3
+    marketPriceCents[product.id] = Math.max(
+      product.costCents,
+      priceCentsForTargetMargin(product.costCents, economy.targetMarginRate),
+    )
   }
 
   return {
@@ -113,6 +165,36 @@ export function resetAdaptation(state: SimulationState): SimulationState {
       ...state.adaptation,
       demandMultipliers,
       baselineDemand,
+      marketPriceCents,
+    },
+  }
+}
+
+/** Fills missing market prices from catalog costs and economy margin reference. */
+export function ensureAdaptationMarketPrices(state: SimulationState): SimulationState {
+  const economy = resolveAdaptationEconomy(state.adaptation)
+  const marketPriceCents = { ...(state.adaptation.marketPriceCents ?? {}) }
+  let changed = state.adaptation.marketPriceCents === undefined
+
+  for (const product of state.catalog) {
+    if (marketPriceCents[product.id] === undefined || marketPriceCents[product.id]! <= 0) {
+      marketPriceCents[product.id] = marketPriceCentsFromCost(
+        product.costCents,
+        economy.targetMarginRate,
+      )
+      changed = true
+    }
+  }
+
+  if (!changed) {
+    return state
+  }
+
+  return {
+    ...state,
+    adaptation: {
+      ...state.adaptation,
+      marketPriceCents,
     },
   }
 }

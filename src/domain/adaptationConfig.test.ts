@@ -124,6 +124,8 @@ describe('setAdaptationEconomy', () => {
       supplyDutyRate: 0,
       demandSensitivity: 3,
       stageProgressFactor: 0.25,
+      dailyInflationRate: 0.0002,
+      targetMarginRate: 0.3,
     })
   })
 })

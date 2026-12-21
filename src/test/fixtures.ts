@@ -1,5 +1,7 @@
 import { vi } from 'vitest'
 import { DEFAULT_ADAPTATION_ECONOMY } from '@/domain/adaptationConfig'
+import { ensureAdaptationMarketPrices } from '@/domain/demand'
+import { marketPriceCentsFromCost } from '@/domain/pricing'
 import type { Product, SimulationState } from '@/domain/types'
 import type { ScreenProps } from '@/ui/screens/types'
 
@@ -11,7 +13,7 @@ export const milkProduct: Product = {
 }
 
 export function createTestSimulation(overrides: Partial<SimulationState> = {}): SimulationState {
-  return {
+  const base: SimulationState = {
     stage: 'stall',
     day: 1,
     ownerCashCents: 0,
@@ -23,6 +25,12 @@ export function createTestSimulation(overrides: Partial<SimulationState> = {}): 
     adaptation: {
       baselineDemand: { [milkProduct.id]: 5 },
       demandMultipliers: { [milkProduct.id]: 1 },
+      marketPriceCents: {
+        [milkProduct.id]: marketPriceCentsFromCost(
+          milkProduct.costCents,
+          DEFAULT_ADAPTATION_ECONOMY.targetMarginRate,
+        ),
+      },
       economy: { ...DEFAULT_ADAPTATION_ECONOMY },
     },
     pendingOrders: [],
@@ -37,6 +45,7 @@ export function createTestSimulation(overrides: Partial<SimulationState> = {}): 
     ],
     ...overrides,
   }
+  return ensureAdaptationMarketPrices(base)
 }
 
 export function createScreenProps(

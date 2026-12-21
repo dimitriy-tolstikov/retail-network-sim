@@ -1,13 +1,18 @@
 import { Button, Card, InputNumber, Space, Table, Typography } from 'antd'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   DEFAULT_ADAPTATION_ECONOMY,
   formatInteger,
+  formatMoney,
   getDailyDemand,
+  getPriceDemandFactor,
+  getProductMarketPriceCents,
+  grantDebugCompanyCash,
   resolveAdaptationEconomy,
   resetAdaptation,
   setAdaptationEconomy,
   setProductDemandParams,
+  setProductMarketPrice,
   updateCatalogProduct,
   type SimulationState,
 } from '@/domain'
@@ -23,6 +28,7 @@ function rublesToCents(rubles: number | null): number | undefined {
 }
 
 export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
+  const [debugGrantRubles, setDebugGrantRubles] = useState<number | null>(100_000)
   const economy = useMemo(() => resolveAdaptationEconomy(state.adaptation), [state.adaptation])
 
   const rows = useMemo(() => {
@@ -34,10 +40,16 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
       multiplier: state.adaptation.demandMultipliers[product.id] ?? 1,
       dailyDemand: getDailyDemand(state, product.id),
       costRubles: centsToRubles(product.costCents),
+      marketRubles: centsToRubles(getProductMarketPriceCents(state, product.id)),
       priceRubles: centsToRubles(product.priceCents),
-      marginPercent: Math.round(
-        ((product.priceCents - product.costCents) / product.priceCents) * 100,
+      priceFactor: getPriceDemandFactor(
+        getProductMarketPriceCents(state, product.id),
+        product.priceCents,
       ),
+      marginPercent:
+        product.priceCents > 0
+          ? Math.round(((product.priceCents - product.costCents) / product.priceCents) * 100)
+          : 0,
     }))
   }, [state])
 
@@ -51,6 +63,8 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
       supplyDutyRate: number
       demandSensitivity: number
       stageProgressFactor: number
+      dailyInflationRate: number
+      targetMarginRate: number
     }>,
   ): void {
     runDomainAction((current) => setAdaptationEconomy(current, patch))
@@ -70,12 +84,16 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
     runDomainAction((current) => updateCatalogProduct(current, productId, patch))
   }
 
+  function patchMarketPrice(productId: string, marketPriceCents: number): void {
+    runDomainAction((current) => setProductMarketPrice(current, productId, marketPriceCents))
+  }
+
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <Typography.Paragraph style={{ marginBottom: 0 }}>
         Глобальные ставки меняют налоги, пошлины и темп перехода между этапами; правки влияют только
-        на будущие операции. Базовый спрос, множители и цены можно менять по SKU; сброс возвращает
-        только спрос к заводским значениям.
+        на будущие операции. Рыночная цена — средняя у конкурентов; наш ценник влияет на спрос при
+        симуляции дней. Сброс возвращает спрос и рыночные ориентиры к заводским значениям.
       </Typography.Paragraph>
 
       <Card title="Ставки и прогресс по этапам" size="small">
@@ -146,10 +164,73 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
               }
             />
           </label>
+          <label>
+            <Typography.Text type="secondary">Инфляция в день, %</Typography.Text>
+            <InputNumber
+              aria-label="Инфляция в день"
+              min={0}
+              max={1}
+              step={0.001}
+              style={{ width: 140, display: 'block', marginTop: 4 }}
+              value={Math.round(economy.dailyInflationRate * 1_000_000) / 10_000}
+              onChange={(value) =>
+                patchEconomy({
+                  dailyInflationRate: typeof value === 'number' ? value / 100 : 0,
+                })
+              }
+            />
+          </label>
+          <label>
+            <Typography.Text type="secondary">Рынок от себест., % маржи</Typography.Text>
+            <InputNumber
+              aria-label="Рыночная цена от себестоимости"
+              min={0}
+              max={85}
+              step={1}
+              style={{ width: 140, display: 'block', marginTop: 4 }}
+              value={Math.round(economy.targetMarginRate * 1000) / 10}
+              onChange={(value) =>
+                patchEconomy({
+                  targetMarginRate: typeof value === 'number' ? value / 100 : 0,
+                })
+              }
+            />
+          </label>
         </Space>
         <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-          Ниже 1× на «Стоимость этапов» — быстрее открыть магазин и сеть; налоги и пошлины замедляют
-          накопление кассы. Маржа в таблице — справочно по цене и себестоимости SKU.
+          Инфляция поднимает закупку, наш ценник и рыночный ориентир. Поле «Рынок от себест.»
+          пересчитывает средние цены конкурентов по SKU; наш ценник на спрос не пересчитывается
+          автоматически. Ниже 1× на «Стоимость этапов» — быстрее открыть магазин и сеть.
+        </Typography.Paragraph>
+      </Card>
+
+      <Card title="Отладка: чит-коды" size="small">
+        <Space wrap align="end">
+          <label>
+            <Typography.Text type="secondary">Начислить на кассу компании, ₽</Typography.Text>
+            <InputNumber
+              aria-label="Чит-код: сумма на кассу"
+              min={0.01}
+              step={1000}
+              style={{ width: 200, display: 'block', marginTop: 4 }}
+              value={debugGrantRubles}
+              onChange={(value) => setDebugGrantRubles(typeof value === 'number' ? value : null)}
+            />
+          </label>
+          <Button
+            type="primary"
+            onClick={() => {
+              const cents = rublesToCents(debugGrantRubles)
+              if (cents === undefined) return
+              runDomainAction((current) => grantDebugCompanyCash(current, cents))
+            }}
+          >
+            Начислить
+          </Button>
+        </Space>
+        <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+          Только для отладки: текущая касса компании — {formatMoney(state.companyCashCents)}.
+          Начисление не попадает в историю операций.
         </Typography.Paragraph>
       </Card>
 
@@ -223,7 +304,7 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
                 <InputNumber
                   aria-label={`Себестоимость ${row.name}`}
                   min={0.01}
-                  step={1}
+                  step={0.01}
                   size="small"
                   value={value}
                   onChange={(next) => {
@@ -236,15 +317,36 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
               ),
             },
             {
-              title: 'Цена, ₽',
+              title: 'Рынок, ₽',
+              dataIndex: 'marketRubles',
+              key: 'market',
+              width: 110,
+              render: (value: number, row) => (
+                <InputNumber
+                  aria-label={`Рыночная цена ${row.name}`}
+                  min={0.01}
+                  step={0.01}
+                  size="small"
+                  value={value}
+                  onChange={(next) => {
+                    const cents = rublesToCents(next)
+                    if (cents !== undefined) {
+                      patchMarketPrice(row.productId, cents)
+                    }
+                  }}
+                />
+              ),
+            },
+            {
+              title: 'Ценник, ₽',
               dataIndex: 'priceRubles',
               key: 'price',
               width: 110,
               render: (value: number, row) => (
                 <InputNumber
-                  aria-label={`Цена ${row.name}`}
+                  aria-label={`Наш ценник ${row.name}`}
                   min={0.01}
-                  step={1}
+                  step={0.01}
                   size="small"
                   value={value}
                   onChange={(next) => {
@@ -255,6 +357,13 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
                   }}
                 />
               ),
+            },
+            {
+              title: 'Цена×',
+              dataIndex: 'priceFactor',
+              key: 'priceFactor',
+              width: 72,
+              render: (value: number) => value.toFixed(2),
             },
             {
               title: 'Маржа',

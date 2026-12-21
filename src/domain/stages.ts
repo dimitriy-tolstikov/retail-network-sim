@@ -1,7 +1,9 @@
 import { getEffectiveUpgradeCostCents } from './adaptationConfig'
 import { adjustCompanyCash, companyCashCents } from './companyCash'
 import { formatMoney } from './money'
+import { resolveAdaptationEconomy } from './adaptationConfig'
 import { DEFAULT_BASELINE_DEMAND } from './demand'
+import { marketPriceCentsFromCost } from './pricing'
 import {
   CASH_REGISTER_COST_CENTS,
   NETWORK_UPGRADE_COST_CENTS,
@@ -252,10 +254,13 @@ function expandCatalog(
 
   const demandMultipliers = { ...state.adaptation.demandMultipliers }
   const baselineDemand = { ...state.adaptation.baselineDemand }
+  const marketPriceCents = { ...(state.adaptation.marketPriceCents ?? {}) }
+  const marginRate = resolveAdaptationEconomy(state.adaptation).targetMarginRate
 
   for (const product of toAdd) {
     demandMultipliers[product.id] = 1
     baselineDemand[product.id] = DEFAULT_BASELINE_DEMAND[product.id] ?? 3
+    marketPriceCents[product.id] = marketPriceCentsFromCost(product.costCents, marginRate)
   }
 
   return {
@@ -266,6 +271,7 @@ function expandCatalog(
       ...state.adaptation,
       demandMultipliers,
       baselineDemand,
+      marketPriceCents,
     },
   }
 }

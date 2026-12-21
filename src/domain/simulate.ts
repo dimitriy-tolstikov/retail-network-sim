@@ -1,3 +1,4 @@
+import { applyDailyInflation } from './inflation'
 import { getStoreStockQuantity, runAutomation } from './automation'
 import { recordDailySales } from './automationSalesStats'
 import { getDailyDemand, updateAdaptationAfterSales, type ProductSales } from './demand'
@@ -76,6 +77,7 @@ export function simulateDays(
     next = chargeDailyRent(next, { at, idFactory: options.idFactory })
     next = chargeDailyWarehouseStorage(next, { at, idFactory: options.idFactory })
     next = runAutomation(next, { at, idFactory: options.idFactory })
+    next = applyDailyInflation(next)
     next = { ...next, day: next.day + 1 }
   }
 
