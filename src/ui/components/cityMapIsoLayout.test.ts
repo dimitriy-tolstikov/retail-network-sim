@@ -10,8 +10,16 @@ import {
   isoCellsByDepth,
   isoCenterXY,
   isoBuildingLeaderTarget,
+  isoBuildingPlatformCenter,
+  isoBuildingTopPolygon,
+  isoFootprintPoints,
+  ISO_HOVER_CARD_BUILDING_LIFT,
+  isoHoverCardLiftCssPx,
   isoLayout,
+  isoStackHeight,
+  isoTileMetrics,
   competitorLabelLeaderStart,
+  competitorLabelTagWidth,
   layoutCompetitorLabels,
 } from './cityMapIsoLayout'
 
@@ -44,6 +52,15 @@ describe('cityMapIsoLayout', () => {
     expect(rival.building?.left).toBe('#fb923c')
   })
 
+  it('scales hover-card lift with viewBox zoom (2× building height in user units)', () => {
+    const bh = isoStackHeight(isoBlockStyle('commercial', 'vacant'))
+    const hostH = 400
+    const zoomedOut = isoHoverCardLiftCssPx(bh, 200, hostH)
+    const zoomedIn = isoHoverCardLiftCssPx(bh, 100, hostH)
+    expect(zoomedOut).toBeCloseTo((ISO_HOVER_CARD_BUILDING_LIFT * bh * hostH) / 200)
+    expect(zoomedIn).toBeCloseTo(zoomedOut * 2)
+  })
+
   it('computes a positive viewBox for the default city map', () => {
     const state = createTestSimulation()
     const cityMap = getCityMap(state)
@@ -66,8 +83,6 @@ describe('cityMapIsoLayout', () => {
   })
 
   it('separates overlapping competitor labels', () => {
-    const tagW = COMPETITOR_TAG_W
-    const tagH = COMPETITOR_TAG_H
     const placements = layoutCompetitorLabels([
       { id: 'a', anchorX: 100, anchorY: 80 },
       { id: 'b', anchorX: 103, anchorY: 81 },
@@ -76,8 +91,8 @@ describe('cityMapIsoLayout', () => {
     const rect = (p: (typeof placements)[number]) => ({
       x: p.labelX,
       y: p.labelY,
-      w: tagW,
-      h: tagH,
+      w: p.tagW,
+      h: p.tagH,
     })
     const a = rect(placements[0]!)
     const b = rect(placements[1]!)
@@ -106,7 +121,51 @@ describe('cityMapIsoLayout', () => {
     const building = isoBlockStyle('commercial', 'competitor').building!
     const target = isoBuildingLeaderTarget(cx, cy, layout, building)
     expect(target.x).toBe(cx)
-    expect(target.y).toBeCloseTo(cy - building.bh + layout.d * building.inset)
+    expect(target.y).toBeCloseTo(cy - building.bh + layout.d)
+  })
+
+  it('centers building footprint on the tile diamond', () => {
+    const layout = isoLayout()
+    const { cx, cy } = isoCenterXY(2, 3, layout)
+    const building = isoBlockStyle('residential_mid').building!
+    const { cy: by } = isoBuildingPlatformCenter(cx, cy, layout, building.inset)
+    const bd = layout.d * building.inset
+    expect(by + bd).toBeCloseTo(cy + layout.d)
+  })
+
+  it('inscribes building roof diamond with equal margin on all tile sides', () => {
+    const layout = isoLayout()
+    const { cx, cy } = isoCenterXY(4, 2, layout)
+    const building = isoBlockStyle('commercial', 'vacant').building!
+    const { d, w } = isoTileMetrics(layout)
+    const inset = building.inset
+    const marginY = d * (1 - inset)
+    const marginX = w * (1 - inset)
+    const roof = isoBuildingTopPolygon(cx, cy, layout, building)
+    const tileTopY = cy
+    const tileBottomY = cy + 2 * d
+    const roofTopY = cy + d * (1 - inset) - building.bh
+    const roofBottomY = roofTopY + 2 * d * inset
+    expect(roof).toContain(`${cx},${roofTopY}`)
+    expect(tileTopY + marginY).toBeCloseTo(roofTopY + building.bh)
+    expect(tileBottomY - marginY).toBeCloseTo(roofBottomY)
+    expect(cx + w - marginX).toBeCloseTo(cx + w * inset)
+    expect(cx - w + marginX).toBeCloseTo(cx - w * inset)
+  })
+
+  it('uses full tile footprint for cell hit testing, not only the roof', () => {
+    const layout = isoLayout()
+    const { cx, cy } = isoCenterXY(1, 1, layout)
+    const building = isoBlockStyle('residential_high').building!
+    const footprint = isoFootprintPoints(cx, cy, layout)
+    const roof = isoBuildingTopPolygon(cx, cy, layout, building)
+    expect(footprint).not.toEqual(roof)
+  })
+
+  it('widens competitor tags for long store titles', () => {
+    const short = competitorLabelTagWidth('М-1')
+    const long = competitorLabelTagWidth('Магазин «Северный продукт»')
+    expect(long).toBeGreaterThan(short)
   })
 
   it('starts leader on the shifted label edge toward the building', () => {

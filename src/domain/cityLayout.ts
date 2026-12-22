@@ -1,4 +1,5 @@
 import { CITY_MAP_HEIGHT, CITY_MAP_WIDTH } from './economy'
+import { listAdjacentStreetIntersectionPairs } from './streetTileLayout'
 import type { CityCellKind, CityLayoutVariant, CityMapState, MapPosition } from './types'
 
 export type { CityCellKind } from './types'
@@ -51,40 +52,130 @@ export function pickCityLayoutVariantFromSeed(seed: number): CityLayoutVariant {
   return CITY_LAYOUT_VARIANTS[index]!
 }
 
-export function buildDefaultCityCells(
-  width = CITY_MAP_WIDTH,
-  height = CITY_MAP_HEIGHT,
-  variant: CityLayoutVariant = 'classic',
-): CityCellKind[] {
-  const cells: CityCellKind[] = []
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      cells.push(classifyCityCell(x, y, width, height, variant))
-    }
-  }
-  return cells
+function cellNoise(generationSeed: number, x: number, y: number): number {
+  let h = (generationSeed ^ Math.imul(x, 374761393) ^ Math.imul(y, 668265263)) >>> 0
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return (h ^ (h >>> 16)) >>> 0
 }
 
-function classifyCityCell(
+type CityZone = 'center' | 'mid' | 'outskirts'
+
+const ZONE_PATCHES_PER_TYPE = 3
+
+interface TerrainSample {
+  isVoid: boolean
+  r2: number
+  parkOuter: number
+}
+
+interface TypedZoneAnchor {
+  position: MapPosition
+  zone: CityZone
+}
+
+function mapDistanceBetween(a: MapPosition, b: MapPosition): number {
+  const dx = a.x - b.x
+  const dy = a.y - b.y
+  return Math.sqrt(dx * dx + dy * dy)
+}
+
+/** Evenly spread picks on a candidate set (maximin), starting near map center. */
+export function pickMaximinPositions(
+  candidates: MapPosition[],
+  count: number,
+  width: number,
+  height: number,
+): MapPosition[] {
+  if (candidates.length === 0 || count <= 0) {
+    return []
+  }
+  const cx = width / 2
+  const cy = height / 2
+  const picked: MapPosition[] = []
+
+  const seedSpot = [...candidates].sort((a, b) => {
+    const da = (a.x - cx) ** 2 + (a.y - cy) ** 2
+    const db = (b.x - cx) ** 2 + (b.y - cy) ** 2
+    return da - db
+  })[0]!
+  picked.push({ ...seedSpot })
+
+  while (picked.length < count) {
+    let bestSpot: MapPosition | null = null
+    let bestMinDist = -1
+    for (const spot of candidates) {
+      if (picked.some((p) => p.x === spot.x && p.y === spot.y)) {
+        continue
+      }
+      const minDist = picked.reduce(
+        (min, anchor) => Math.min(min, mapDistanceBetween(spot, anchor)),
+        Infinity,
+      )
+      if (minDist > bestMinDist) {
+        bestMinDist = minDist
+        bestSpot = spot
+      }
+    }
+    if (!bestSpot || bestMinDist <= 0) {
+      break
+    }
+    picked.push({ ...bestSpot })
+  }
+
+  return picked
+}
+
+function buildZoneAnchors(
+  landCells: MapPosition[],
+  width: number,
+  height: number,
+): TypedZoneAnchor[] {
+  const patchCount = ZONE_PATCHES_PER_TYPE * 3
+  const positions = pickMaximinPositions(landCells, patchCount, width, height)
+  const cycle: CityZone[] = ['center', 'mid', 'outskirts']
+  return positions.map((position, index) => ({
+    position,
+    zone: cycle[index % cycle.length]!,
+  }))
+}
+
+function nearestZoneAt(
+  position: MapPosition,
+  anchors: TypedZoneAnchor[],
+  generationSeed: number,
+): CityZone {
+  const borderJitter = (cellNoise(generationSeed, position.x, position.y) % 80) * 0.02
+  let best = anchors[0]!
+  let bestScore = Infinity
+  for (const anchor of anchors) {
+    const score = mapDistanceBetween(position, anchor.position) + borderJitter
+    if (score < bestScore) {
+      bestScore = score
+      best = anchor
+    }
+  }
+  return best.zone
+}
+
+function sampleTerrain(
   x: number,
   y: number,
   width: number,
   height: number,
   variant: CityLayoutVariant,
-): CityCellKind {
+  generationSeed: number,
+): TerrainSample {
   const cx = width / 2 - 0.5
   const cy = height / 2 - 0.5
   let dx = (x - cx) / (width * 0.4)
   let dy = (y - cy) / (height * 0.36)
   const shoreline =
-    0.12 * Math.sin(x * 0.88 + 1.1) * Math.cos(y * 0.74 - 0.35) + 0.07 * Math.sin((x - y) * 0.42)
+    0.12 * Math.sin(x * 0.88 + generationSeed * 0.01 + 1.1) * Math.cos(y * 0.74 - 0.35) +
+    0.07 * Math.sin((x - y) * 0.42 + generationSeed * 0.002)
 
   let r2 = dx * dx + dy * dy + shoreline
   let voidThreshold = 1.06
   let parkOuter = 0.9
-  let distCenterScale = 1
-  let midRing = 0.76
-  let highRing = 0.42
 
   if (variant === 'harbor') {
     dx += (x - width * 0.72) / (width * 0.55)
@@ -95,43 +186,238 @@ function classifyCityCell(
     const ring = Math.abs(Math.sqrt(dx * dx + dy * dy) - 0.52)
     r2 = ring * ring * 1.35 + shoreline * 0.35
     voidThreshold = 1.12
-    highRing = 0.28
-    midRing = 0.62
   } else if (variant === 'plateau') {
     voidThreshold = 1.18
-    distCenterScale = 0.88
-    midRing = 0.82
-    highRing = 0.34
   }
 
-  if (r2 > voidThreshold) {
-    return 'void'
-  }
-  if (r2 > parkOuter && (x * 3 + y * 5) % 11 < 2) {
-    return 'park'
-  }
+  return { isVoid: r2 > voidThreshold, r2, parkOuter }
+}
 
-  const mainAvenue = x % 4 === 0
-  const crossStreet = y % 3 === 1
-  if (mainAvenue || crossStreet) {
-    return 'street'
+function isStreetInZone(x: number, y: number, zone: CityZone, generationSeed: number): boolean {
+  const n = cellNoise(generationSeed, x, y)
+  if (zone === 'center') {
+    return x % 3 === 0 || y % 3 === 1 || y % 3 === 2
   }
-
-  const dist = Math.sqrt(dx * dx + dy * dy) * distCenterScale
-  const cornerShop =
-    (x % 4 === 2 || x % 4 === 3) && (y % 3 === 0 || y % 3 === 2) && (x + y + dist * 3) % 4 !== 0
-
-  if (cornerShop) {
-    return 'commercial'
+  if (zone === 'mid') {
+    return x % 4 === 0 || y % 3 === 1
   }
+  const mainRoad = x % 5 === 0 || y % 4 === 2
+  const path = n % 11 === 0 && (x + y) % 3 !== 0
+  return mainRoad || path
+}
 
-  if (dist < highRing) {
+function isParkInZone(
+  x: number,
+  y: number,
+  zone: CityZone,
+  generationSeed: number,
+  r2: number,
+  parkOuter: number,
+): boolean {
+  const n = cellNoise(generationSeed, x, y)
+  if (zone === 'center') {
+    return n % 29 === 0 && r2 > parkOuter * 0.55
+  }
+  if (zone === 'mid') {
+    return r2 > parkOuter * 0.92 && (x * 3 + y * 5 + n) % 13 < 2
+  }
+  return r2 > parkOuter * 0.78 || n % 9 === 0 || ((x + y + n) % 17 === 0 && r2 > parkOuter * 0.5)
+}
+
+function isCommercialInZone(x: number, y: number, zone: CityZone, generationSeed: number): boolean {
+  const n = cellNoise(generationSeed, x, y)
+  if (zone === 'center') {
+    const block = (x % 3 !== 0 && y % 3 !== 1) || (x % 3 === 1 && y % 3 === 0)
+    return block && (x + y) % 3 !== 0 && n % 5 !== 0
+  }
+  if (zone === 'mid') {
+    return (x % 4 === 2 || x % 4 === 3) && (y % 3 === 0 || y % 3 === 2) && (x + y) % 4 !== 0
+  }
+  return (x % 5 === 2 || x % 5 === 3) && y % 4 === 0 && n % 4 !== 0 && (x + y) % 5 !== 1
+}
+
+function residentialKindForZone(zone: CityZone): CityCellKind {
+  if (zone === 'center') {
     return 'residential_high'
   }
-  if (dist < midRing) {
+  if (zone === 'mid') {
     return 'residential_mid'
   }
   return 'residential_low'
+}
+
+export function buildDefaultCityCells(
+  width = CITY_MAP_WIDTH,
+  height = CITY_MAP_HEIGHT,
+  variant: CityLayoutVariant = 'classic',
+  generationSeed = 0,
+): CityCellKind[] {
+  const landCells: MapPosition[] = []
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const terrain = sampleTerrain(x, y, width, height, variant, generationSeed)
+      if (!terrain.isVoid) {
+        landCells.push({ x, y })
+      }
+    }
+  }
+
+  const zoneAnchors = buildZoneAnchors(landCells, width, height)
+  const cells: CityCellKind[] = []
+
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      cells.push(classifyCityCell(x, y, width, height, variant, generationSeed, zoneAnchors))
+    }
+  }
+  return separateAdjacentStreetIntersections(
+    cells,
+    width,
+    height,
+    variant,
+    generationSeed,
+    zoneAnchors,
+  )
+}
+
+function classifyCityCellWithoutStreet(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  variant: CityLayoutVariant,
+  generationSeed: number,
+  zoneAnchors: TypedZoneAnchor[],
+): CityCellKind {
+  const terrain = sampleTerrain(x, y, width, height, variant, generationSeed)
+  if (terrain.isVoid) {
+    return 'void'
+  }
+
+  const zone = nearestZoneAt({ x, y }, zoneAnchors, generationSeed)
+
+  if (isParkInZone(x, y, zone, generationSeed, terrain.r2, terrain.parkOuter)) {
+    return 'park'
+  }
+  if (isCommercialInZone(x, y, zone, generationSeed)) {
+    return 'commercial'
+  }
+
+  return residentialKindForZone(zone)
+}
+
+function streetNeighborCountAt(
+  cells: readonly CityCellKind[],
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+): number {
+  let count = 0
+  for (const [dx, dy] of [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ] as const) {
+    const nx = x + dx
+    const ny = y + dy
+    if (nx < 0 || ny < 0 || nx >= width || ny >= height) {
+      continue
+    }
+    if (cells[ny * width + nx] === 'street') {
+      count += 1
+    }
+  }
+  return count
+}
+
+function pickStreetIntersectionToRelieve(
+  cells: readonly CityCellKind[],
+  width: number,
+  height: number,
+  a: MapPosition,
+  b: MapPosition,
+  generationSeed: number,
+): MapPosition {
+  const score = (p: MapPosition): [number, number, number] => {
+    const neighbors = streetNeighborCountAt(cells, width, height, p.x, p.y)
+    const noise = cellNoise(generationSeed, p.x, p.y)
+    return [neighbors, noise, p.x * 1000 + p.y]
+  }
+  const sa = score(a)
+  const sb = score(b)
+  if (sa[0] !== sb[0]) {
+    return sa[0] < sb[0] ? a : b
+  }
+  if (sa[1] !== sb[1]) {
+    return sa[1] > sb[1] ? a : b
+  }
+  return sa[2] > sb[2] ? a : b
+}
+
+/** Turns selected streets into buildings/parks so crossroad tiles are never edge-neighbors. */
+function separateAdjacentStreetIntersections(
+  cells: CityCellKind[],
+  width: number,
+  height: number,
+  variant: CityLayoutVariant,
+  generationSeed: number,
+  zoneAnchors: TypedZoneAnchor[],
+): CityCellKind[] {
+  const layout = [...cells]
+  const maxPasses = width * height * 6
+
+  for (let pass = 0; pass < maxPasses; pass += 1) {
+    const pairs = listAdjacentStreetIntersectionPairs(layout, width, height)
+    if (pairs.length === 0) {
+      return layout
+    }
+
+    const [a, b] = pairs[0]!
+    const victim = pickStreetIntersectionToRelieve(layout, width, height, a, b, generationSeed)
+    const index = victim.y * width + victim.x
+    layout[index] = classifyCityCellWithoutStreet(
+      victim.x,
+      victim.y,
+      width,
+      height,
+      variant,
+      generationSeed,
+      zoneAnchors,
+    )
+  }
+
+  return layout
+}
+
+function classifyCityCell(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  variant: CityLayoutVariant,
+  generationSeed: number,
+  zoneAnchors: TypedZoneAnchor[],
+): CityCellKind {
+  const terrain = sampleTerrain(x, y, width, height, variant, generationSeed)
+  if (terrain.isVoid) {
+    return 'void'
+  }
+
+  const zone = nearestZoneAt({ x, y }, zoneAnchors, generationSeed)
+
+  if (isParkInZone(x, y, zone, generationSeed, terrain.r2, terrain.parkOuter)) {
+    return 'park'
+  }
+  if (isStreetInZone(x, y, zone, generationSeed)) {
+    return 'street'
+  }
+  if (isCommercialInZone(x, y, zone, generationSeed)) {
+    return 'commercial'
+  }
+
+  return residentialKindForZone(zone)
 }
 
 export function getCityCellKind(cityMap: CityMapState, position: MapPosition): CityCellKind {
@@ -168,51 +454,57 @@ export function listCellsOfKind(cityMap: CityMapState, kind: CityCellKind): MapP
   return out
 }
 
-/** Spread rivals on commercial corners for readable competitive map. */
+/** Spread rivals on commercial cells with maximin spacing across the city. */
 export function pickDefaultCompetitorPositions(
   cityMap: CityMapState,
   count: number,
 ): MapPosition[] {
   const commercial = listCellsOfKind(cityMap, 'commercial')
-  if (commercial.length === 0) {
-    return []
-  }
-  const cx = cityMap.width / 2
-  const cy = cityMap.height / 2
-  const ranked = [...commercial].sort((a, b) => {
-    const da = Math.atan2(a.y - cy, a.x - cx)
-    const db = Math.atan2(b.y - cy, b.x - cx)
-    return da - db
-  })
-  const picked: MapPosition[] = []
-  for (const spot of ranked) {
-    if (picked.length >= count) break
-    if (picked.some((p) => p.x === spot.x && p.y === spot.y)) continue
-    picked.push({ ...spot })
-  }
-  return picked
+  return pickMaximinPositions(commercial, count, cityMap.width, cityMap.height)
 }
 
-/** Farthest commercial cell from a set of anchors — stable helper for tests. */
-/** Default lark stall spot: central street, not on a rival slot. */
+function adjacentPositions(pos: MapPosition, cityMap: CityMapState): MapPosition[] {
+  const deltas = [
+    { x: 1, y: 0 },
+    { x: -1, y: 0 },
+    { x: 0, y: 1 },
+    { x: 0, y: -1 },
+  ]
+  const out: MapPosition[] = []
+  for (const d of deltas) {
+    const n = { x: pos.x + d.x, y: pos.y + d.y }
+    if (n.x >= 0 && n.y >= 0 && n.x < cityMap.width && n.y < cityMap.height) {
+      out.push(n)
+    }
+  }
+  return out
+}
+
+function touchesResidentialLow(cityMap: CityMapState, pos: MapPosition): boolean {
+  return adjacentPositions(pos, cityMap).some(
+    (n) => getCityCellKind(cityMap, n) === 'residential_low',
+  )
+}
+
+/** Default lark stall: street/park on the outskirts, next to low-density housing. */
 export function pickDefaultStallPosition(
   cityMap: CityMapState,
   blocked: Iterable<MapPosition>,
 ): MapPosition | null {
   const blockedKeys = new Set([...blocked].map((p) => `${p.x},${p.y}`))
-  const candidates = [...listCellsOfKind(cityMap, 'street'), ...listCellsOfKind(cityMap, 'park')]
+  const candidates = [
+    ...listCellsOfKind(cityMap, 'street'),
+    ...listCellsOfKind(cityMap, 'park'),
+  ].filter((p) => !blockedKeys.has(`${p.x},${p.y}`))
   if (candidates.length === 0) {
     return null
   }
   const cx = cityMap.width / 2
   const cy = cityMap.height / 2
-  const ranked = candidates
-    .filter((p) => !blockedKeys.has(`${p.x},${p.y}`))
-    .sort((a, b) => {
-      const da = (a.x - cx) ** 2 + (a.y - cy) ** 2
-      const db = (b.x - cx) ** 2 + (b.y - cy) ** 2
-      return da - db
-    })
+  const outskirtsScore = (p: MapPosition): number => (p.x - cx) ** 2 + (p.y - cy) ** 2
+  const nearLow = candidates.filter((p) => touchesResidentialLow(cityMap, p))
+  const pool = nearLow.length > 0 ? nearLow : candidates
+  const ranked = [...pool].sort((a, b) => outskirtsScore(b) - outskirtsScore(a))
   return ranked[0] ? { ...ranked[0] } : null
 }
 
@@ -289,10 +581,10 @@ export function ensureCityLayout(cityMap: CityMapState): CityMapState {
   const variant = cityMap.layoutVariant ?? 'classic'
   const cells = buildDefaultCityCells(width, height, variant)
   const layoutMap: CityMapState = { ...cityMap, width, height, cells, layoutVariant: variant }
-  const commercial = listCellsOfKind(layoutMap, 'commercial')
+  const positions = pickDefaultCompetitorPositions(layoutMap, cityMap.competitors.length)
 
   const competitors = cityMap.competitors.map((rival, index) => {
-    const slot = commercial[index % commercial.length]
+    const slot = positions[index]
     if (!slot) {
       return rival
     }
