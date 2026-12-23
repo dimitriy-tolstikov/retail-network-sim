@@ -39,7 +39,14 @@ import {
 } from '@/ui/components/cityMap/buildCityMapScene'
 import { CityMapHoverCard, formatPlacementCostHint } from '@/ui/components/cityMap/CityMapHoverCard'
 import { CityMapLayerToolbar } from '@/ui/components/cityMap/CityMapLayerToolbar'
-import { viewBoxFocusedOnCell } from '@/ui/components/cityMap/cityMapView'
+import {
+  clientPointToViewBoxFraction,
+  normalizeWheelDelta,
+  panViewBoxByScreenDelta,
+  viewBoxFocusedOnCell,
+  viewBoxScreenScale,
+  zoomFactorFromWheelDelta,
+} from '@/ui/components/cityMap/cityMapView'
 import {
   IsoBuildingPrism,
   IsoCellHoverEmphasis,
@@ -206,11 +213,14 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
     const [isDragging, setIsDragging] = useState(false)
     const hostRef = useRef<HTMLDivElement>(null)
     const pinchSession = useRef<{ distance: number } | null>(null)
+    const activePointers = useRef<Set<number>>(new Set())
     const dragSession = useRef<{
       pointerId: number
       startClientX: number
       startClientY: number
       startVb: ViewBox
+      /** CSS px per user unit at drag start (uniform, letterbox aware). */
+      scale: number
       moved: boolean
       pendingClick: MapPosition | null
     } | null>(null)
@@ -425,6 +435,9 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
 
     const onHostPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
       if (e.button !== 0) return
+      activePointers.current.add(e.pointerId)
+      // Multi-touch: pinch-zoom owns the gesture, one-finger pan must not fight it.
+      if (activePointers.current.size > 1) return
       if ((e.target as HTMLElement).closest('.city-map-iso-toolbar')) return
       const hitEl = (e.target as HTMLElement).closest('[data-cell-x]')
       let pendingClick: MapPosition | null = null
@@ -435,15 +448,18 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
           pendingClick = { x, y }
         }
       }
+      const svg = hostRef.current?.querySelector('svg')
+      const rect = svg?.getBoundingClientRect()
       dragSession.current = {
         pointerId: e.pointerId,
         startClientX: e.clientX,
         startClientY: e.clientY,
         startVb: { ...viewBox },
+        scale: rect ? viewBoxScreenScale(rect, viewBox) : 0,
         moved: false,
         pendingClick,
       }
-      hostRef.current?.setPointerCapture(e.pointerId)
+      hostRef.current?.setPointerCapture?.(e.pointerId)
     }
 
     const onHostPointerMove = (e: ReactPointerEvent<HTMLDivElement>): void => {
@@ -456,25 +472,13 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
         session.moved = true
         setIsDragging(true)
       }
-      const host = hostRef.current
-      const svg = host?.querySelector('svg')
-      const rect = svg?.getBoundingClientRect()
-      if (!rect) return
-      const scaleX = session.startVb.w / rect.width
-      const scaleY = session.startVb.h / rect.height
       setViewBox(() =>
-        clampPannedViewBox(
-          {
-            ...session.startVb,
-            x: session.startVb.x - dx * scaleX,
-            y: session.startVb.y - dy * scaleY,
-          },
-          initialViewBox,
-        ),
+        panViewBoxByScreenDelta(session.startVb, initialViewBox, dx, dy, session.scale),
       )
     }
 
     const endHostPointer = (e: ReactPointerEvent<HTMLDivElement>): void => {
+      activePointers.current.delete(e.pointerId)
       const session = dragSession.current
       if (!session || e.pointerId !== session.pointerId) return
       if (!session.moved && session.pendingClick) {
@@ -483,7 +487,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       dragSession.current = null
       setIsDragging(false)
       try {
-        hostRef.current?.releasePointerCapture(e.pointerId)
+        hostRef.current?.releasePointerCapture?.(e.pointerId)
       } catch {
         /* released */
       }
@@ -494,8 +498,9 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
         const svg = hostRef.current?.querySelector('svg')
         const rect = svg?.getBoundingClientRect()
         if (!rect) return
-        const mx = (clientX - rect.left) / rect.width
-        const my = (clientY - rect.top) / rect.height
+        // The viewBox aspect ratio is invariant (zoom/pan keep w/h ratio), so
+        // the initial framing maps client points exactly like the current one.
+        const { mx, my } = clientPointToViewBoxFraction(rect, initialViewBox, clientX, clientY)
         setViewBox((vb) => zoomViewBoxAtPoint(vb, initialViewBox, factor, mx, my))
       },
       [initialViewBox, setViewBox],
@@ -521,7 +526,8 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       const onWheel = (e: WheelEvent): void => {
         e.preventDefault()
         e.stopPropagation()
-        const factor = e.deltaY > 0 ? 1.12 : 0.9
+        const factor = zoomFactorFromWheelDelta(normalizeWheelDelta(e.deltaY, e.deltaMode))
+        if (factor === 1) return
         applyZoomAtClientPoint(e.clientX, e.clientY, factor)
       }
       const pinchDistance = (touches: TouchList): number => {
@@ -534,6 +540,9 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       }
       const onTouchStart = (e: TouchEvent): void => {
         if (e.touches.length !== 2) return
+        // Second finger: pinch takes over from the one-finger pan.
+        dragSession.current = null
+        setIsDragging(false)
         pinchSession.current = { distance: pinchDistance(e.touches) }
       }
       const onTouchMove = (e: TouchEvent): void => {

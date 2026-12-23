@@ -1,9 +1,32 @@
-import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { getCityMap } from '@/domain'
 import { createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
 import { CityMapDiagram } from './CityMapDiagram'
+
+function parseViewBox(svg: SVGSVGElement): { x: number; y: number; w: number; h: number } {
+  const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '').split(' ').map((part) => Number(part))
+  return { x: x!, y: y!, w: w!, h: h! }
+}
+
+function stubHostRect(svg: SVGSVGElement): HTMLElement {
+  const host = svg.parentElement as HTMLElement
+  const rect = {
+    left: 0,
+    top: 0,
+    width: 800,
+    height: 400,
+    right: 800,
+    bottom: 400,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  } as DOMRect
+  vi.spyOn(host, 'getBoundingClientRect').mockReturnValue(rect)
+  vi.spyOn(svg, 'getBoundingClientRect').mockReturnValue(rect)
+  return host
+}
 
 describe('CityMapDiagram', () => {
   it('renders city map with legend and hint area', () => {
@@ -24,5 +47,26 @@ describe('CityMapDiagram', () => {
     expect(rivalLabelTexts().length).toBeGreaterThan(0)
     await user.click(screen.getByRole('checkbox', { name: /подписи конкурентов/i }))
     expect(rivalLabelTexts()).toHaveLength(0)
+  })
+
+  it('keeps panning the map after zooming in deeply', () => {
+    renderUi(<CityMapDiagram state={createTestSimulation()} />)
+    const svg = screen.getByRole('img', { name: /изометрическая карта/i }) as SVGSVGElement
+    const host = stubHostRect(svg)
+
+    // Zoom in far past the old ~1.6x threshold where panning used to pin.
+    for (let i = 0; i < 12; i += 1) {
+      fireEvent.wheel(host, { deltaY: -300, clientX: 400, clientY: 200 })
+    }
+    const zoomed = parseViewBox(svg)
+    expect(zoomed.w).toBeLessThan(200)
+
+    fireEvent.pointerDown(host, { pointerId: 1, button: 0, clientX: 400, clientY: 200 })
+    fireEvent.pointerMove(host, { pointerId: 1, clientX: 460, clientY: 220 })
+    fireEvent.pointerUp(host, { pointerId: 1, clientX: 460, clientY: 220 })
+
+    const panned = parseViewBox(svg)
+    expect(panned.x).toBeLessThan(zoomed.x)
+    expect(panned.y).toBeLessThan(zoomed.y)
   })
 })
