@@ -4,6 +4,8 @@
 
 Стек: **TypeScript + React + Vite + Ant Design**. Данные только на клиенте (`localStorage` + JSON import/export), деплой на GitHub Pages.
 
+**Демо:** https://dimitriy-tolstikov.github.io/retail-network-sim/
+
 Правила разработки и архитектура для агентов: [`AGENTS.md`](./AGENTS.md).  
 Тексты задания: [`docs/assignment/`](./docs/assignment/).
 

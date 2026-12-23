@@ -2,6 +2,7 @@
   "name": "retail-network-sim",
   "private": true,
   "version": "0.1.0",
+  "homepage": "https://dimitriy-tolstikov.github.io/retail-network-sim/",
   "type": "module",
   "packageManager": "npm@11.19.0",
   "engines": {

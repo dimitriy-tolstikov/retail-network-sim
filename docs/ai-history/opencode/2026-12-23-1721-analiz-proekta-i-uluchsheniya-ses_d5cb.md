@@ -1794,8 +1794,239 @@ E2E-сценарий приёмки прогнан на интегрирован
 
 <details><summary>Инструменты</summary>
 
-- `shell`: command=npx prettier --write README.md "docs/plans/03-backlog-после-аудита.md" scripts/screenshots.mjs package.json >/dev/null && echo formatted workdir=<repo> [running]
-- `shell`: command=npm run ai-history 2>&1 | tail -5 workdir=<repo> [running]
+- `shell`: command=npx prettier --write README.md "docs/plans/03-backlog-после-аудита.md" scripts/screenshots.mjs package.json >/dev/null && echo formatted workdir=<repo> [completed]
+- `shell`: command=npm run ai-history 2>&1 | tail -5 workdir=<repo> [completed]
+
+</details>
+
+## 202. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --check . 2>&1 | tail -4; echo '--- status ---'; git status --short | wc -l; git status --short | sed -n '1,140p' workdir=<repo> [completed]
+
+</details>
+
+## 203. Ассистент
+
+Финальная проверка пройдена: `npm run check` (68 файлов, 484 теста), `npm run build`, e2e и Prettier зелёные. Оформляю изменения локальными коммитами по смысловым группам.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add src/domain/types.ts src/domain/operations.ts src/domain/operations.test.ts src/domain/orders.ts src/domain/orders.test.ts src/domai… workdir=<repo> [completed]
+
+</details>
+
+## 204. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add src/domain/demand.ts src/domain/demand.test.ts src/domain/simulate.ts src/domain/simulate.test.ts src/domain/automation.ts src/doma… workdir=<repo> [completed]
+
+</details>
+
+## 205. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add src/app/App.tsx src/app/useSimulationState.ts src/app/useSimulationState.test.ts src/app/ErrorBoundary.tsx src/app/ErrorBoundary.te… workdir=<repo> [completed]
+
+</details>
+
+## 206. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add src/ui/constants.ts src/ui/constants.test.ts src/ui/screens/OperationsScreen.tsx src/ui/screens/OperationsScreen.test.tsx src/ui/co… workdir=<repo> [completed]
+
+</details>
+
+## 207. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add src/ui/SimulatorShell.tsx src/ui/SimulatorShell.test.tsx vite.config.ts && git commit --quiet -m "perf: ленивая загрузка аналитики … workdir=<repo> [completed]
+
+</details>
+
+## 208. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add src/domain/cityLayout.ts src/domain/cityLayout src/ui/components/automationUpgradeGraphLayout.ts src/ui/components/automationGraph … workdir=<repo> [completed]
+
+</details>
+
+## 209. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add e2e vitest.config.ts src/domain/analytics.test.ts src/ui/components/DataTable.test.tsx src/ui/components/OwnerWithdrawPanel.test.ts… workdir=<repo> [completed]
+
+</details>
+
+## 210. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add package.json package-lock.json && git commit --quiet -m "chore: убрать неиспользуемый dayjs и добавить e2e-скрипт" && git log --one… workdir=<repo> [completed]
+
+</details>
+
+## 211. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add README.md "docs/plans/03-backlog-после-аудита.md" docs/screenshots docs/ai-history scripts/screenshots.mjs && git commit --quiet -m… workdir=<repo> [completed]
+
+</details>
+
+## 212. Ассистент
+
+Готово: весь аудит выполнен двумя параллельными волнами (15 задач субагентам), сведён и проверен. `npm run check` зелёный — **68 файлов, 484 теста** (было 320), `npm run build` проходит, e2e-сценарий приёмки проходит все 10 шагов.
+
+## Что закрыто
+
+**Учёт и деньги**
+- Честная сверка кассы: якорь `cashLedger`, архив эффектов обрезанной истории, статусы «ок / расхождение / нельзя проверить» вместо фиктивного «ок».
+- Налог и пошлина записываются в операции и видны в отчётах отдельными строками.
+- Период, фильтр по точке, разбивка по SKU, сравнение с прошлым периодом.
+- Схема хранения v5 с миграцией v2–v4 и глубокой валидацией импорта.
+
+**Симуляция**
+- Адаптация спроса пересчитывается за день и не зависит от длины прогона.
+- При нехватке денег прогон останавливается с сохранением завершённых дней и понятным уведомлением.
+- Пропущенный из-за денег автозаказ попадает в историю с причиной.
+
+**Надёжность и UI**
+- ErrorBoundary с бэкапом JSON, синхронизация между вкладками, синхронизация памяти с фактически сохранённым состоянием.
+- История операций: дата, фильтры по типу/точке/периоду, Δ остатка и остаток «до → после».
+- Поиск и фильтр низкого остатка, двухзначные цены и множители.
+- Tablist с клавиатурой, `tabpanel`, текстовые таблицы данных под графиками.
+- Компактная мобильная карта без перекрытия тулбаром.
+
+**Инженерия**
+- Код-сплиттинг: стартовая загрузка JS ≈ **461 kB gzip вместо 841 kB**, графики (430 kB gzip) грузятся только при открытии аналитики.
+- Разбиты четыре крупных модуля: `cityLayout`, `automationUpgradeGraphLayout`, `CityMapDiagram`, `AutomationScreen`.
+- Порог покрытия, недостающие тесты экранов/компонентов, e2e-сценарий, устранён lint-warning, удалён неиспользуемый `dayjs`, убран `pnpm-lock.yaml`.
+
+## Что осталось
+
+- Проверить деплой Pages в реальном репозитории и добавить ссылку на работающую версию (workflow готов, нужна настройка Pages).
+- Переэкспортировать историю OpenCode после завершения этой сессии.
+- Опциональная полировка: архивные `docs/mockups`, начальное кадрирование мобильной карты, нативные date-инпуты, дальнейшее дробление vendor-чанков.
+
+Полный статус и детали: `docs/plans/03-backlog-после-аудита.md`.
+
+Локально создано 9 коммитов (`feat`/`fix`/`perf`/`refactor`/`test`/`chore`/`docs`), push не делал.
+
+## 213. Пользователь
+
+А давай ты сам сделаешь деплой на github pages, у меня есть авторизация в gh терминальной утилите
+
+## 214. Ассистент
+
+Проверю remote, авторизацию `gh` и настройки Pages, затем запушу `main` и запущу деплой.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git remote -v; echo '--- gh auth ---'; gh auth status 2>&1; echo '--- repo ---'; gh repo view --json nameWithOwner,url,defaultBranchRef,vis… workdir=<repo> [completed]
+
+</details>
+
+## 215. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh repo list dimitriy-tolstikov --limit 200 --json name,url,visibility,updatedAt --jq '.[] | select(.name | test("cash|retail|sim|lar|shop"… workdir=<repo> [completed]
+
+</details>
+
+## 216. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh api user --jq '{login: .login, plan: .plan.name, private_repos: .plan.private_repos, space: .plan.space}' 2>&1 workdir=<repo> [completed]
+
+</details>
+
+## 217. Ассистент
+
+У `gh` авторизация есть (`dimitriy-tolstikov`), но в проекте не настроен remote и подходящего репозитория на GitHub я не нашёл. Нужно создать новый — уточню два параметра, чтобы не сделать публичным лишнее.
+
+<details><summary>Инструменты</summary>
+
+- `question`: questions [completed]
+
+</details>
+
+## 218. Ассистент
+
+Создаю публичный репозиторий `retail-network-sim`, пушу `main` и включаю GitHub Pages.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh repo create retail-network-sim --public --source=. --remote=origin --push --description "Симулятор розничной сети: от ларька до торговой… workdir=<repo> [completed]
+
+</details>
+
+## 219. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh api repos/dimitriy-tolstikov/retail-network-sim/pages 2>&1 | head -5; echo '--- enable ---'; gh api -X POST repos/dimitriy-tolstikov/ret… workdir=<repo> [completed]
+
+</details>
+
+## 220. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 6 2>&1 workdir=<repo> [completed]
+
+</details>
+
+## 221. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run watch 51403082597 --repo dimitriy-tolstikov/retail-network-sim --exit-status 2>&1 | tail -30 workdir=<repo> [completed]
+
+</details>
+
+## 222. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run watch 51403082790 --repo dimitriy-tolstikov/retail-network-sim --exit-status 2>&1 | tail -20 workdir=<repo> [completed]
+
+</details>
+
+## 223. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=curl -sI https://dimitriy-tolstikov.github.io/retail-network-sim/ | head -5; echo '--- title ---'; curl -s https://dimitriy-tolstikov.githu… workdir=<repo> [completed]
+
+</details>
+
+## 224. Ассистент
+
+Сайт уже опубликован: https://dimitriy-tolstikov.github.io/retail-network-sim/ (HTTP 200). Добавляю ссылку в README и метаданные, затем запушу финальный коммит.
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/README.md [completed]
+- `edit`: path=<repo>/package.json [completed]
+- `edit`: path=<repo>/docs/plans/03-backlog-после-аудита.md [completed]
+
+</details>
+
+## 225. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --write README.md package.json "docs/plans/03-backlog-после-аудита.md" >/dev/null && npm run ai-history 2>&1 | tail -4 && git … workdir=<repo> [running]
 
 </details>
 
