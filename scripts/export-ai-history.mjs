@@ -31,12 +31,15 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const outRoot = path.join(rootDir, 'docs/ai-history')
 const cursorOutDir = path.join(outRoot, 'cursor')
 const zcodeOutDir = path.join(outRoot, 'zcode')
+const opencodeOutDir = path.join(outRoot, 'opencode')
 
 const projectSlug = rootDir.split(path.sep).filter(Boolean).join('-')
 const cursorProjectDir =
   process.env.CURSOR_PROJECT_DIR ?? path.join(os.homedir(), '.cursor', 'projects', projectSlug)
 const zcodeDbPath =
   process.env.ZCODE_DB ?? path.join(os.homedir(), '.zcode', 'cli', 'db', 'db.sqlite')
+const opencodeDbPath =
+  process.env.OPENCODE_DB ?? path.join(os.homedir(), '.local/share/opencode/opencode.db')
 
 const SECRET_PATTERNS = [
   [
@@ -144,8 +147,10 @@ function cleanUserText(text) {
 
 const TOOL_FIELDS = [
   'command',
+  'workdir',
   'path',
   'file_path',
+  'filePath',
   'pattern',
   'glob',
   'glob_pattern',
@@ -436,8 +441,169 @@ function exportZcode() {
 }
 
 // ---------------------------------------------------------------------------
+// OpenCode
+// ---------------------------------------------------------------------------
+
+function exportOpencode() {
+  if (!existsSync(opencodeDbPath)) {
+    console.log(`OpenCode: база не найдена (${opencodeDbPath})`)
+    return []
+  }
+  mkdirSync(opencodeOutDir, { recursive: true })
+
+  const db = new DatabaseSync(opencodeDbPath, { readOnly: true })
+  const exported = []
+  try {
+    const sessions = db
+      .prepare(
+        `select id, title, directory, parent_id, time_created
+         from session_v2
+         where directory = ?
+         order by time_created`,
+      )
+      .all(rootDir)
+
+    for (const session of sessions) {
+      const messages = db
+        .prepare(
+          `select id, type, seq, time_created, data
+           from session_message
+           where session_id = ?
+           order by seq`,
+        )
+        .all(session.id)
+      const parts = db
+        .prepare(
+          `select message_id, ordinal, type, data
+           from session_part
+           where session_id = ?
+           order by message_id, ordinal`,
+        )
+        .all(session.id)
+
+      const partsByMessage = new Map()
+      for (const part of parts) {
+        const list = partsByMessage.get(part.message_id) ?? []
+        list.push(part)
+        partsByMessage.set(part.message_id, list)
+      }
+
+      const blocks = []
+      let compacted = false
+
+      for (const row of messages) {
+        let data
+        try {
+          data = JSON.parse(row.data)
+        } catch {
+          continue
+        }
+
+        if (row.type === 'compaction') {
+          compacted = true
+          continue
+        }
+
+        if (row.type === 'user') {
+          const texts = new Set()
+          const direct = String(data.text ?? '').trim()
+          if (direct) texts.add(direct)
+          for (const part of partsByMessage.get(row.id) ?? []) {
+            if (part.type !== 'text') continue
+            try {
+              const parsed = JSON.parse(part.data)
+              const text = String(parsed.text ?? '').trim()
+              if (text) texts.add(text)
+            } catch {
+              // ignore malformed part
+            }
+          }
+          if (texts.size > 0) {
+            blocks.push({ role: 'user', texts: [...texts], tools: [] })
+          }
+          continue
+        }
+
+        if (row.type !== 'assistant') continue
+
+        const texts = []
+        const tools = []
+        for (const part of partsByMessage.get(row.id) ?? []) {
+          let parsed
+          try {
+            parsed = JSON.parse(part.data)
+          } catch {
+            continue
+          }
+          if (part.type === 'text') {
+            if (parsed.synthetic || parsed.metadata?.visibility === 'model-only') continue
+            const text = String(parsed.text ?? '').trim()
+            if (text) texts.push(text)
+          } else if (part.type === 'tool') {
+            const status = parsed.state?.status ? ` [${parsed.state.status}]` : ''
+            tools.push(`${summarizeToolUse(parsed.name ?? 'tool', parsed.state?.input)}${status}`)
+          }
+        }
+        if (texts.length > 0 || tools.length > 0) {
+          blocks.push({ role: 'assistant', texts, tools })
+        }
+      }
+
+      const date = new Date(Number(session.time_created))
+      const { slug, iso } = formatDate(date)
+      const title = redact(session.title || `Сессия ${session.id.slice(0, 8)}`)
+      const lines = [
+        `# OpenCode: ${title}`,
+        '',
+        `- Дата: ${iso} (локальное время)`,
+        `- Сессия: \`${session.id}\``,
+        ...(session.parent_id ? [`- Родительская сессия: \`${session.parent_id}\``] : []),
+        `- Источник: \`${opencodeDbPath.replace(os.homedir(), '~')}\``,
+        '',
+        '> Текст пользователя и ответы ассистента приведены; вызовы инструментов',
+        '> сокращены. Reasoning модели и результаты инструментов не включены.',
+        ...(compacted ? ['> Контекст сессии сжимался, часть ранней переписки недоступна.'] : []),
+        '',
+      ]
+
+      let index = 0
+      for (const block of blocks) {
+        index += 1
+        lines.push(`## ${index}. ${block.role === 'user' ? 'Пользователь' : 'Ассистент'}`, '')
+        for (const text of block.texts) lines.push(redact(text).trim(), '')
+        if (block.tools.length > 0) {
+          lines.push('<details><summary>Инструменты</summary>', '')
+          for (const tool of block.tools) lines.push(`- ${redact(tool)}`)
+          lines.push('', '</details>', '')
+        }
+      }
+
+      const filename = `${slug}-${slugify(title) || 'session'}-${session.id.slice(0, 8)}.md`
+      const target = path.join(opencodeOutDir, filename)
+      writeFileSync(target, `${lines.join('\n')}\n`)
+      exported.push({
+        source: 'OpenCode',
+        subagent: Boolean(session.parent_id),
+        title,
+        date,
+        file: path.relative(outRoot, target),
+      })
+    }
+  } finally {
+    db.close()
+  }
+
+  console.log(`OpenCode: экспортировано сессий — ${exported.length}`)
+  return exported
+}
+
+// ---------------------------------------------------------------------------
 // Index
 // ---------------------------------------------------------------------------
+
+function countEntries(entries, source, subagent) {
+  return entries.filter((entry) => entry.source === source && entry.subagent === subagent).length
+}
 
 function writeIndex(entries) {
   const sorted = [...entries].sort((a, b) => a.date - b.date)
@@ -448,13 +614,13 @@ function writeIndex(entries) {
     '',
     '- Cursor: начало разработки проекта (декабрь 2026).',
     '- ZCode: аудит карты города (декабрь 2026).',
-    '- OpenCode: сессии будут выгружены отдельно (см. ниже).',
+    '- OpenCode: сессии и суб-агенты по этому репозиторию (см. ниже).',
     '',
     'Тексты пользователя и ответы ассистента сохранены; вызовы инструментов сокращены,',
     'результаты инструментов и reasoning модели не включены. Секреты и домашние пути',
     'автоматически заменены при экспорте.',
     '',
-    `Всего сессий: **${sorted.length}** (Cursor: ${sorted.filter((e) => e.source === 'Cursor' && !e.subagent).length}, суб-агенты Cursor: ${sorted.filter((e) => e.subagent).length}, ZCode: ${sorted.filter((e) => e.source === 'ZCode').length}).`,
+    `Всего сессий: **${sorted.length}** (Cursor: ${countEntries(sorted, 'Cursor', false)}, суб-агенты Cursor: ${countEntries(sorted, 'Cursor', true)}, ZCode: ${countEntries(sorted, 'ZCode', false)}, OpenCode: ${countEntries(sorted, 'OpenCode', false)}, суб-агенты OpenCode: ${countEntries(sorted, 'OpenCode', true)}).`,
     '',
     '## Порядок сессий',
     '',
@@ -464,7 +630,7 @@ function writeIndex(entries) {
 
   sorted.forEach((entry, index) => {
     const { iso } = formatDate(entry.date)
-    const source = entry.subagent ? 'Cursor (суб-агент)' : entry.source
+    const source = `${entry.source}${entry.subagent ? ' (суб-агент)' : ''}`
     const title = redact(entry.title).replaceAll('|', '\\|').slice(0, 90)
     lines.push(
       `| ${index + 1} | ${iso} | ${source} | ${title} | [${path.basename(entry.file)}](${entry.file}) |`,
@@ -475,8 +641,9 @@ function writeIndex(entries) {
     '',
     '## OpenCode',
     '',
-    'Сессии OpenCode выгружаются отдельно и будут добавлены в `docs/ai-history/opencode/`.',
-    'Текущая сессия (аудит проекта, скриншоты, README/CI) в этот экспорт не входит.',
+    'Экспорт OpenCode читает `~/.local/share/opencode/opencode.db` и включает текущую сессию',
+    'и её суб-агентов. Текущая сессия может быть неполной: повторяйте `npm run ai-history`',
+    'после завершения работы.',
     '',
     '## Как обновить',
     '',
@@ -485,7 +652,7 @@ function writeIndex(entries) {
     '```',
     '',
     'Скрипт: `scripts/export-ai-history.mjs`. Источники можно переопределить через',
-    '`CURSOR_PROJECT_DIR` и `ZCODE_DB`.',
+    '`CURSOR_PROJECT_DIR`, `ZCODE_DB` и `OPENCODE_DB`.',
     '',
   )
 
@@ -494,8 +661,9 @@ function writeIndex(entries) {
 
 rmSync(cursorOutDir, { recursive: true, force: true })
 rmSync(zcodeOutDir, { recursive: true, force: true })
+rmSync(opencodeOutDir, { recursive: true, force: true })
 mkdirSync(outRoot, { recursive: true })
 
-const entries = [...exportCursor(), ...exportZcode()]
+const entries = [...exportCursor(), ...exportZcode(), ...exportOpencode()]
 writeIndex(entries)
 console.log(`Индекс: ${path.relative(rootDir, path.join(outRoot, 'README.md'))}`)

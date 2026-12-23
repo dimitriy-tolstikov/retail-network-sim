@@ -4,13 +4,13 @@
 
 - Cursor: начало разработки проекта (декабрь 2026).
 - ZCode: аудит карты города (декабрь 2026).
-- OpenCode: сессии будут выгружены отдельно (см. ниже).
+- OpenCode: сессии и суб-агенты по этому репозиторию (см. ниже).
 
 Тексты пользователя и ответы ассистента сохранены; вызовы инструментов сокращены,
 результаты инструментов и reasoning модели не включены. Секреты и домашние пути
 автоматически заменены при экспорте.
 
-Всего сессий: **89** (Cursor: 75, суб-агенты Cursor: 13, ZCode: 1).
+Всего сессий: **96** (Cursor: 75, суб-агенты Cursor: 13, ZCode: 1, OpenCode: 2, суб-агенты OpenCode: 5).
 
 ## Порядок сессий
 
@@ -105,11 +105,19 @@
 | 87 | 2026-12-22 13:30 | Cursor | Давай доработаем отрисовку зданий, я хочу чтобы робм здания был вписан в ромб тайла так, ч | [2026-12-22-1330-davay-dorabotaem-otrisovku-zdaniy-ya-hochu-chtob-f5919e6f.md](cursor/2026-12-22-1330-davay-dorabotaem-otrisovku-zdaniy-ya-hochu-chtob-f5919e6f.md) |
 | 88 | 2026-12-22 13:33 | Cursor | Давай на карте напдпись следующую за курсором, подпись что это за объект поднимем выше, чт | [2026-12-22-1333-davay-na-karte-napdpis-sleduyuschuyu-za-kursorom-9699b8e8.md](cursor/2026-12-22-1333-davay-na-karte-napdpis-sleduyuschuyu-za-kursorom-9699b8e8.md) |
 | 89 | 2026-12-23 09:03 | ZCode | Посмотри как работает карта в этом проекте, сделай аудит,... | [2026-12-23-0903-posmotri-kak-rabotaet-karta-v-etom-proekte-sdela-sess_aa3.md](zcode/2026-12-23-0903-posmotri-kak-rabotaet-karta-v-etom-proekte-sdela-sess_aa3.md) |
+| 90 | 2026-12-23 10:34 | OpenCode | Скролл и масштабирование карты | [2026-12-23-1034-skroll-i-masshtabirovanie-karty-ses_d5e2.md](opencode/2026-12-23-1034-skroll-i-masshtabirovanie-karty-ses_d5e2.md) |
+| 91 | 2026-12-23 17:21 | OpenCode | Анализ проекта и улучшения | [2026-12-23-1721-analiz-proekta-i-uluchsheniya-ses_d5cb.md](opencode/2026-12-23-1721-analiz-proekta-i-uluchsheniya-ses_d5cb.md) |
+| 92 | 2026-12-23 18:08 | OpenCode (суб-агент) | Учёт: сверка, налоги, итоги | [2026-12-23-1808-uchet-sverka-nalogi-itogi-ses_d5c8.md](opencode/2026-12-23-1808-uchet-sverka-nalogi-itogi-ses_d5c8.md) |
+| 93 | 2026-12-23 18:08 | OpenCode (суб-агент) | UX экрана операций | [2026-12-23-1808-ux-ekrana-operaciy-ses_d5c8.md](opencode/2026-12-23-1808-ux-ekrana-operaciy-ses_d5c8.md) |
+| 94 | 2026-12-23 18:08 | OpenCode (суб-агент) | Симуляция и адаптация спроса | [2026-12-23-1808-simulyaciya-i-adaptaciya-sprosa-ses_d5c8.md](opencode/2026-12-23-1808-simulyaciya-i-adaptaciya-sprosa-ses_d5c8.md) |
+| 95 | 2026-12-23 18:08 | OpenCode (суб-агент) | Код-сплиттинг аналитики | [2026-12-23-1808-kod-splitting-analitiki-ses_d5c8.md](opencode/2026-12-23-1808-kod-splitting-analitiki-ses_d5c8.md) |
+| 96 | 2026-12-23 18:08 | OpenCode (суб-агент) | UI-полировка, a11y, мобильная карта | [2026-12-23-1808-ui-polirovka-a11y-mobilnaya-karta-ses_d5c8.md](opencode/2026-12-23-1808-ui-polirovka-a11y-mobilnaya-karta-ses_d5c8.md) |
 
 ## OpenCode
 
-Сессии OpenCode выгружаются отдельно и будут добавлены в `docs/ai-history/opencode/`.
-Текущая сессия (аудит проекта, скриншоты, README/CI) в этот экспорт не входит.
+Экспорт OpenCode читает `~/.local/share/opencode/opencode.db` и включает текущую сессию
+и её суб-агентов. Текущая сессия может быть неполной: повторяйте `npm run ai-history`
+после завершения работы.
 
 ## Как обновить
 
@@ -118,4 +126,4 @@ npm run ai-history
 ```
 
 Скрипт: `scripts/export-ai-history.mjs`. Источники можно переопределить через
-`CURSOR_PROJECT_DIR` и `ZCODE_DB`.
+`CURSOR_PROJECT_DIR`, `ZCODE_DB` и `OPENCODE_DB`.
