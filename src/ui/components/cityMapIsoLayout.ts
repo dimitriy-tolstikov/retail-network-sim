@@ -283,6 +283,28 @@ export function isoBuildingTopPolygon(
   return `${bx},${yTop} ${bx + bw},${yTop + bd} ${bx},${yTop + 2 * bd} ${bx - bw},${yTop + bd}`
 }
 
+/**
+ * Projected silhouette of the building prism (roof plus the two visible
+ * walls) in perimeter order: used as the pointer hit area so tall buildings
+ * win over the tiles they visually cover.
+ */
+export function isoBuildingHitPoints(
+  cx: number,
+  cy: number,
+  layout: IsoLayout,
+  building: IsoBuildingStyle,
+): string {
+  const { w, d } = isoTileMetrics(layout)
+  const { cx: bx, cy: by } = isoBuildingPlatformCenter(cx, cy, layout, building.inset)
+  const bw = w * building.inset
+  const bd = d * building.inset
+  const yTop = by - building.bh
+  return (
+    `${bx},${yTop} ${bx + bw},${yTop + bd} ${bx + bw},${by + bd} ` +
+    `${bx},${by + 2 * bd} ${bx - bw},${by + bd} ${bx - bw},${yTop + bd}`
+  )
+}
+
 /** Painter order: back → front (smaller x+y first, then smaller x). */
 export function isoCellsByDepth(width: number, height: number): MapPosition[] {
   const cells: MapPosition[] = []

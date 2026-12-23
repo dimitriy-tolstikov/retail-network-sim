@@ -30,6 +30,7 @@ import {
   COMPETITOR_TAG_STROKE_COLOR,
   competitorLabelTagWidth,
   isoBuildingLeaderTarget,
+  isoBuildingHitPoints,
   isoCenterXY,
   isoFootprintPoints,
   isoStackHeight,
@@ -56,7 +57,6 @@ export interface CityMapWorldProps {
   scene: CityMapScene
   occupantGrid: CellOccupant[][]
   playerStoreByCell: Map<string, StoreState>
-  depthCells: MapPosition[]
   districtLabels: CityDistrictLabel[]
   competitorMarkers: CompetitorMarker[]
   competitorLabelById: Map<string, CompetitorLabelPlacement>
@@ -99,7 +99,6 @@ export const CityMapWorld = memo(function CityMapWorld({
   scene,
   occupantGrid,
   playerStoreByCell,
-  depthCells,
   districtLabels,
   competitorMarkers,
   competitorLabelById,
@@ -276,16 +275,20 @@ export const CityMapWorld = memo(function CityMapWorld({
         )
       })}
 
-      {depthCells.map(({ x, y }) => {
+      {scene.cells.map((cell) => {
+        const { x, y, kind, block } = cell
         const pos = { x, y }
-        const kind = getCityCellKind(cityMap, pos)
-        if (kind === 'void') return null
         const occ = occupantGrid[y]?.[x]
         const { cx, cy } = isoCenterXY(x, y, layout)
         const pickable = canPickCell(pos)
         const ownStore = mode === 'view' && occ?.kind === 'player' ? occ : null
         const interactive = pickable || ownStore != null
-        const points = isoFootprintPoints(cx, cy, layout)
+        // Hit the building prism when it is drawn (tall buildings win over the
+        // tiles they cover); otherwise the flat tile diamond is the target.
+        const shownBuilding = showBuildingHeights ? block.building : null
+        const points = shownBuilding
+          ? isoBuildingHitPoints(cx, cy, layout, shownBuilding)
+          : isoFootprintPoints(cx, cy, layout)
 
         return (
           <polygon

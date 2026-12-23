@@ -34,6 +34,18 @@ function stubHostRect(svg: SVGSVGElement): HTMLElement {
   return host
 }
 
+function findCellOfKind(
+  cityMap: ReturnType<typeof getCityMap>,
+  match: (kind: CityCellKind) => boolean,
+): { x: number; y: number } {
+  for (let y = 0; y < cityMap.height; y += 1) {
+    for (let x = 0; x < cityMap.width; x += 1) {
+      if (match(getCityCellKind(cityMap, { x, y }))) return { x, y }
+    }
+  }
+  throw new Error('no matching cell')
+}
+
 describe('CityMapDiagram', () => {
   it('renders city map with legend and hint area', () => {
     renderUi(<CityMapDiagram state={createTestSimulation()} />)
@@ -76,16 +88,8 @@ describe('CityMapDiagram', () => {
       }) as unknown as SVGSVGElement
       stubHostRect(svg)
 
-      const findCell = (kind: CityCellKind) => {
-        for (let y = 0; y < cityMap.height; y += 1) {
-          for (let x = 0; x < cityMap.width; x += 1) {
-            if (getCityCellKind(cityMap, { x, y }) === kind) return { x, y }
-          }
-        }
-        throw new Error(`no ${kind} cell`)
-      }
       const hoverTop = (kind: CityCellKind): string => {
-        const pos = findCell(kind)
+        const pos = findCellOfKind(cityMap, (k) => k === kind)
         const hit = svg.querySelector(
           `[data-cell-x="${pos.x}"][data-cell-y="${pos.y}"]`,
         ) as SVGPolygonElement
@@ -99,6 +103,28 @@ describe('CityMapDiagram', () => {
     } finally {
       window.matchMedia = originalMatchMedia
     }
+  })
+
+  it('hit-tests the building prism when heights are shown and the tile otherwise', async () => {
+    const state = createTestSimulation()
+    const cityMap = getCityMap(state)
+    const { user } = renderUi(<CityMapDiagram state={state} />)
+    const svg = screen.getByRole('img', { name: /изометрическая карта/i })
+    // Any cell with a drawn building: residential or commercial.
+    const pos = findCellOfKind(
+      cityMap,
+      (kind) => kind !== 'void' && kind !== 'street' && kind !== 'park',
+    )
+    const hitPoints = (): number =>
+      (
+        svg
+          .querySelector(`polygon[data-cell-x="${pos.x}"][data-cell-y="${pos.y}"]`)!
+          .getAttribute('points') ?? ''
+      ).split(' ').length
+
+    expect(hitPoints()).toBe(6) // roof + both walls silhouette
+    await user.click(screen.getByRole('checkbox', { name: /высота зданий/i }))
+    expect(hitPoints()).toBe(4) // flat tile footprint
   })
 
   it('pans at the initial zoom level', () => {

@@ -11,6 +11,7 @@ import {
   isoCenterXY,
   isoBuildingLeaderTarget,
   isoBuildingPlatformCenter,
+  isoBuildingHitPoints,
   isoBuildingTopPolygon,
   isoFootprintPoints,
   isoLayout,
@@ -199,6 +200,23 @@ describe('cityMapIsoLayout', () => {
     const footprint = isoFootprintPoints(cx, cy, layout)
     const roof = isoBuildingTopPolygon(cx, cy, layout, building)
     expect(footprint).not.toEqual(roof)
+  })
+
+  it('builds the full prism silhouette for building hit testing', () => {
+    const layout = isoLayout()
+    const { cx, cy } = isoCenterXY(3, 2, layout)
+    const building = isoBlockStyle('residential_high').building!
+    const vertices = isoBuildingHitPoints(cx, cy, layout, building)
+      .split(' ')
+      .map((pair) => pair.split(',').map(Number))
+    // Roof top, two roof sides, two wall bottoms and the back wall corner.
+    expect(vertices).toHaveLength(6)
+    const { cy: by } = isoBuildingPlatformCenter(cx, cy, layout, building.inset)
+    const roofTopY = by - building.bh
+    expect(vertices[0]).toEqual([cx, roofTopY])
+    const maxY = Math.max(...vertices.map(([, y]) => y!))
+    // The silhouette reaches the base of the walls, below the roof.
+    expect(maxY).toBeGreaterThan(by)
   })
 
   it('widens competitor tags for long store titles', () => {

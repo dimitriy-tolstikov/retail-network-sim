@@ -653,7 +653,6 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
               scene={scene}
               occupantGrid={occupantGrid}
               playerStoreByCell={playerStoreByCell}
-              depthCells={depthCells}
               districtLabels={districtLabels}
               competitorMarkers={competitorMarkerOverlays}
               competitorLabelById={competitorLabelById}
