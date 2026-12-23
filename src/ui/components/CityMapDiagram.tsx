@@ -369,6 +369,13 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       setViewBox(() => initialViewBox)
     }, [initialViewBox, setViewBox])
 
+    const zoomBy = useCallback(
+      (factor: number): void => {
+        setViewBox((vb) => zoomViewBoxAtPoint(vb, initialViewBox, factor, 0.5, 0.5))
+      },
+      [initialViewBox, setViewBox],
+    )
+
     const onHostPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
       if (e.button !== 0) return
       activePointers.current.add(e.pointerId)
@@ -460,6 +467,9 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       const host = hostRef.current
       if (!host) return
       const onWheel = (e: WheelEvent): void => {
+        // Plain wheel keeps scrolling the page; Ctrl/⌘ + wheel zooms the map
+        // (trackpad pinch is reported by browsers as ctrl+wheel too).
+        if (!e.ctrlKey && !e.metaKey) return
         e.preventDefault()
         e.stopPropagation()
         const factor = zoomFactorFromWheelDelta(normalizeWheelDelta(e.deltaY, e.deltaMode))
@@ -581,7 +591,15 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
                 layoutVariantLabel={variantLabel}
               />
             ) : null}
-            <span className="city-map-iso-toolbar-hint">Перетащите · колёсико или щипок — зум</span>
+            <span className="city-map-iso-toolbar-hint">
+              Перетащите · Ctrl+колёсико или щипок — зум
+            </span>
+            <button type="button" aria-label="Отдалить карту" onClick={() => zoomBy(1.25)}>
+              −
+            </button>
+            <button type="button" aria-label="Приблизить карту" onClick={() => zoomBy(0.8)}>
+              +
+            </button>
             <button type="button" onClick={resetView} onPointerDown={(e) => e.stopPropagation()}>
               Сбросить вид
             </button>
@@ -726,7 +744,8 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
             </>
           ) : (
             <span className="city-map-hint-muted">
-              Изометрия: перетащите карту, зум — щипок. Клик по клетке покажет подсказку.
+              Изометрия: перетащите карту, зум — Ctrl+колёсико, кнопки или щипок. Клик по клетке
+              покажет подсказку.
             </span>
           )}
         </div>

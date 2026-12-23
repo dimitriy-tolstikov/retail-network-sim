@@ -386,11 +386,11 @@ body {
 
 .city-map-svg {
   display: block;
-  max-height: min(520px, 72vh);
+  max-height: min(760px, 82vh);
 }
 
 .city-map-svg--compact {
-  max-height: min(360px, 55vh);
+  max-height: min(420px, 60vh);
 }
 
 .city-map-iso-host {
@@ -399,7 +399,7 @@ body {
   touch-action: none;
   cursor: grab;
   user-select: none;
-  min-height: min(360px, 55vh);
+  min-height: min(420px, 60vh);
   position: relative;
   background: linear-gradient(180deg, #7ec8e3 0%, #87ceeb 38%, #b8e2f4 100%);
   overscroll-behavior: contain;

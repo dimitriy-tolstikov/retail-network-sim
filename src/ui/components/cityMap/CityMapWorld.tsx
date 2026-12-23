@@ -297,13 +297,17 @@ export const CityMapWorld = memo(function CityMapWorld({
         const { cx, cy } = isoCenterXY(district.position.x, district.position.y, layout)
         return (
           <text
-            key={district.label}
+            key={`${district.label}-${district.position.x}-${district.position.y}`}
             x={cx}
             y={cy - 6}
             textAnchor="middle"
-            fontSize={6}
-            fill="rgba(15,23,42,0.55)"
-            fontWeight={600}
+            fontSize={6.5}
+            fill="#0f172a"
+            stroke="rgba(255,255,255,0.92)"
+            strokeWidth={2.2}
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            fontWeight={700}
             pointerEvents="none"
             fontFamily="ui-sans-serif, system-ui"
           >
