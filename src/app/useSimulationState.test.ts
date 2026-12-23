@@ -1,13 +1,32 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { placeOrder } from '@/domain'
-import { STORAGE_KEY, clearState, loadState } from '@/storage'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_OPERATIONS, placeOrder, type Operation } from '@/domain'
+import { STORAGE_KEY, clearState, exportStateJson, loadState } from '@/storage'
 import { createTestSimulation } from '@/test/fixtures'
 import { useSimulationState } from './useSimulationState'
+
+function dispatchStorageEvent(newValue: string | null, key: string = STORAGE_KEY) {
+  window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+}
+
+function createRentOperations(count: number): Operation[] {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `op-${index}`,
+    type: 'rent' as const,
+    storeId: 'store-1',
+    createdAt: '2024-01-01T00:00:00.000Z',
+    amountCents: 100,
+    description: 'Аренда',
+  }))
+}
 
 describe('useSimulationState', () => {
   beforeEach(() => {
     localStorage.clear()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('loads initial state when storage is empty', () => {
@@ -96,5 +115,100 @@ describe('useSimulationState', () => {
     expect(result.current.state.companyCashCents).toBe(10_000)
     expect(loadState()).toBeNull()
     clearState()
+  })
+
+  it('applies state saved by another tab without writing it back', async () => {
+    const initial = createTestSimulation({ companyCashCents: 10_000 })
+    const external = createTestSimulation({ companyCashCents: 777_777 })
+    const externalJson = exportStateJson(external)
+
+    const { result } = renderHook(() => useSimulationState(initial))
+    localStorage.setItem(STORAGE_KEY, externalJson)
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+
+    act(() => {
+      dispatchStorageEvent(externalJson)
+    })
+
+    await waitFor(() => {
+      expect(result.current.state.companyCashCents).toBe(777_777)
+    })
+    expect(setItemSpy).not.toHaveBeenCalled()
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(externalJson)
+    expect(result.current.error).toBeNull()
+  })
+
+  it('ignores a storage event when another tab clears the save', async () => {
+    const initial = createTestSimulation({ companyCashCents: 10_000 })
+    const { result } = renderHook(() => useSimulationState(initial))
+
+    act(() => {
+      dispatchStorageEvent(null)
+    })
+
+    expect(result.current.state.companyCashCents).toBe(10_000)
+    expect(result.current.error).toBeNull()
+  })
+
+  it('keeps the current state and reports an error for a corrupted external save', async () => {
+    const initial = createTestSimulation({ companyCashCents: 10_000 })
+    const { result } = renderHook(() => useSimulationState(initial))
+    const stateBefore = result.current.state
+
+    act(() => {
+      dispatchStorageEvent('{"version":5,"state":')
+    })
+
+    await waitFor(() => {
+      expect(result.current.error).toMatch(/повреждены/i)
+    })
+    expect(result.current.state).toBe(stateBefore)
+  })
+
+  it('ignores storage events for other keys', () => {
+    const initial = createTestSimulation({ companyCashCents: 10_000 })
+    const externalJson = exportStateJson(createTestSimulation({ companyCashCents: 777_777 }))
+    const { result } = renderHook(() => useSimulationState(initial))
+
+    act(() => {
+      dispatchStorageEvent(externalJson, 'some-other-key')
+    })
+
+    expect(result.current.state.companyCashCents).toBe(10_000)
+  })
+
+  it('adopts the trimmed state that was actually persisted, without a save loop', async () => {
+    const initial = createTestSimulation()
+    const { result } = renderHook(() => useSimulationState(initial))
+    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
+    const hugeState = createTestSimulation({
+      operations: createRentOperations(MAX_OPERATIONS + 10),
+    })
+
+    act(() => {
+      result.current.setStateDirect(hugeState)
+    })
+
+    await waitFor(() => {
+      expect(result.current.state.operations).toHaveLength(MAX_OPERATIONS)
+    })
+    expect(loadState()?.operations).toHaveLength(MAX_OPERATIONS)
+    expect(setItemSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a clear error when localStorage quota is exceeded', async () => {
+    const initial = createTestSimulation()
+    const { result } = renderHook(() => useSimulationState(initial))
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+    })
+
+    act(() => {
+      result.current.setStateDirect({ ...initial, companyCashCents: 5_000 })
+    })
+
+    await waitFor(() => {
+      expect(result.current.error).toContain('localStorage переполнен')
+    })
   })
 })

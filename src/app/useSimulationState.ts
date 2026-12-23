@@ -5,7 +5,14 @@ import {
   createRandomMapGenerationSeed,
   type SimulationState,
 } from '@/domain'
-import { clearState, exportStateJson, importStateJson, loadState, saveState } from '@/storage'
+import {
+  STORAGE_KEY,
+  clearState,
+  exportStateJson,
+  importStateJson,
+  loadState,
+  saveState,
+} from '@/storage'
 
 export interface UseSimulationStateResult {
   state: SimulationState
@@ -18,6 +25,12 @@ export interface UseSimulationStateResult {
   resetState: () => void
 }
 
+const SAVE_ERROR_MESSAGE =
+  'Не удалось сохранить состояние: localStorage переполнен. Экспортируйте JSON и сбросьте симуляцию.'
+
+const EXTERNAL_STATE_ERROR_MESSAGE =
+  'Не удалось применить состояние из другой вкладки: сохранённые данные повреждены.'
+
 function resolveInitialState(fallback?: SimulationState): SimulationState {
   return loadState() ?? fallback ?? createInitialState()
 }
@@ -25,30 +38,52 @@ function resolveInitialState(fallback?: SimulationState): SimulationState {
 export function useSimulationState(initialState?: SimulationState): UseSimulationStateResult {
   const [state, setState] = useState<SimulationState>(() => resolveInitialState(initialState))
   const [error, setError] = useState<string | null>(null)
-  const skipPersistRef = useRef(false)
-  const hydratedRef = useRef(false)
+  // The state object currently known to be persisted. The save effect skips it,
+  // so syncing memory with storage (another tab, trimmed save) cannot loop.
+  const persistedStateRef = useRef(state)
 
   useEffect(() => {
-    if (!hydratedRef.current) {
-      hydratedRef.current = true
-      return
-    }
-
-    if (skipPersistRef.current) {
-      skipPersistRef.current = false
+    if (state === persistedStateRef.current) {
       return
     }
 
     try {
-      saveState(state)
+      const persisted = saveState(state)
+      persistedStateRef.current = persisted
+      if (persisted !== state) {
+        // saveState may trim history to fit the quota: mirror what was actually
+        // saved so a reload does not silently lose it.
+        queueMicrotask(() => setState(persisted))
+      }
     } catch {
-      queueMicrotask(() =>
-        setError(
-          'Не удалось сохранить состояние: localStorage переполнен. Экспортируйте JSON и сбросьте симуляцию.',
-        ),
-      )
+      queueMicrotask(() => setError(SAVE_ERROR_MESSAGE))
     }
   }, [state])
+
+  useEffect(() => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== STORAGE_KEY) {
+        return
+      }
+      if (event.newValue === null) {
+        // Another tab cleared the save. Keep the in-memory state: the user may
+        // still be working here, and the next change will persist it again.
+        return
+      }
+
+      try {
+        const next = importStateJson(event.newValue)
+        persistedStateRef.current = next
+        setError(null)
+        setState(next)
+      } catch {
+        setError(EXTERNAL_STATE_ERROR_MESSAGE)
+      }
+    }
+
+    window.addEventListener('storage', handleStorage)
+    return () => window.removeEventListener('storage', handleStorage)
+  }, [])
 
   const clearError = useCallback(() => {
     setError(null)
@@ -89,12 +124,14 @@ export function useSimulationState(initialState?: SimulationState): UseSimulatio
   }, [])
 
   const resetState = useCallback(() => {
-    skipPersistRef.current = true
     clearState()
+    const next =
+      initialState ?? createInitialState({ mapGenerationSeed: createRandomMapGenerationSeed() })
+    // Storage was just cleared on purpose; remember the reset state so the save
+    // effect does not immediately write it back.
+    persistedStateRef.current = next
     setError(null)
-    setState(
-      initialState ?? createInitialState({ mapGenerationSeed: createRandomMapGenerationSeed() }),
-    )
+    setState(next)
   }, [initialState])
 
   return {
