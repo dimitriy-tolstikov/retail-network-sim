@@ -63,6 +63,7 @@ import {
   isoCenterXY,
   isoFootprintPoints,
   isoLayout,
+  ISO_PLATE_COLORS,
   isoHoverCardLiftCssPx,
   isoStackHeight,
   layoutCompetitorLabels,
@@ -99,16 +100,6 @@ type CellOccupant =
   | { kind: 'empty' }
   | { kind: 'player'; storeId: string; name: string }
   | { kind: 'competitor'; rival: CompetitorStore }
-
-const CELL_FILL: Record<CityCellKind, string> = {
-  void: '#9dd4eb',
-  street: '#374151',
-  park: '#86efac',
-  residential_low: '#e8edf2',
-  residential_mid: '#dce4ec',
-  residential_high: '#c8d4e0',
-  commercial: '#fefce8',
-}
 
 function occupantFromGrid(
   grid: CellOccupantKind[][],
@@ -195,11 +186,23 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       [cityMap, width, height],
     )
 
-    const [viewBox, setViewBox] = useState<ViewBox>(() => ({ ...initialViewBox }))
-    // Re-frame when the city map changes (regeneration / layout migration).
-    useEffect(() => {
-      setViewBox({ ...initialViewBox })
-    }, [initialViewBox])
+    // User's view plus the initialViewBox snapshot it is anchored to. When the
+    // city map changes (regeneration / layout migration), a stale anchor falls
+    // back to the new framing — derived during render, no effect needed.
+    const [viewBoxState, setViewBoxState] = useState<{ base: ViewBox; view: ViewBox }>(() => ({
+      base: initialViewBox,
+      view: initialViewBox,
+    }))
+    const viewBox = viewBoxState.base === initialViewBox ? viewBoxState.view : initialViewBox
+    const setViewBox = useCallback(
+      (update: (vb: ViewBox) => ViewBox): void => {
+        setViewBoxState((s) => ({
+          base: initialViewBox,
+          view: update(s.base === initialViewBox ? s.view : initialViewBox),
+        }))
+      },
+      [initialViewBox],
+    )
     const [isDragging, setIsDragging] = useState(false)
     const hostRef = useRef<HTMLDivElement>(null)
     const pinchSession = useRef<{ distance: number } | null>(null)
@@ -250,7 +253,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
           clampPannedViewBox(viewBoxFocusedOnCell(position, layout, vb), initialViewBox),
         )
       },
-      [layout, initialViewBox],
+      [layout, initialViewBox, setViewBox],
     )
 
     useImperativeHandle(
@@ -390,6 +393,11 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
           onActiveStoreSelect(occ.storeId)
           return
         }
+        if (mode === 'view') {
+          // Touch tap (no hover events): reveal cell info in the bottom hint.
+          setHovered(pos)
+          return
+        }
         if (mode !== 'pick' || !onSelect) return
         if (greenfieldOnly) {
           if (occ?.kind !== 'empty' || !canPlaceGreenfieldStore(state, pos)) return
@@ -412,8 +420,8 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
     )
 
     const resetView = useCallback(() => {
-      setViewBox({ ...initialViewBox })
-    }, [initialViewBox])
+      setViewBox(() => initialViewBox)
+    }, [initialViewBox, setViewBox])
 
     const onHostPointerDown = (e: ReactPointerEvent<HTMLDivElement>): void => {
       if (e.button !== 0) return
@@ -454,7 +462,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       if (!rect) return
       const scaleX = session.startVb.w / rect.width
       const scaleY = session.startVb.h / rect.height
-      setViewBox(
+      setViewBox(() =>
         clampPannedViewBox(
           {
             ...session.startVb,
@@ -490,7 +498,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
         const my = (clientY - rect.top) / rect.height
         setViewBox((vb) => zoomViewBoxAtPoint(vb, initialViewBox, factor, mx, my))
       },
-      [initialViewBox],
+      [initialViewBox, setViewBox],
     )
 
     useEffect(() => {
@@ -639,6 +647,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
               pointerX={hoverPointer.x}
               pointerY={hoverPointer.y}
               hostWidth={hostWidth}
+              hostHeight={hostHeight}
               liftOffsetY={hoverCardLiftPx}
             />
           ) : null}
@@ -708,12 +717,10 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
                       cy={cy}
                       layout={layout}
                       plateFill={cell.block.plate}
-                      building={null}
                       kind={cell.kind}
                       touchesWater={cell.touchesWater}
                       isMainAvenue={cell.isMainAvenue}
                       streetVariant={cell.streetVariant}
-                      streetNeighbors={cell.streetNeighbors}
                       overlayFill={cell.overlayFill}
                     />
                     {building ? (
@@ -769,10 +776,13 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
                           ВЫ
                         </text>
                         <title>
-                          {playerStore.name}
-                          {getProximityDemandFactor(state, playerStore) < 1
-                            ? ` · спрос ×${getProximityDemandFactor(state, playerStore).toFixed(2)}`
-                            : ''}
+                          {(() => {
+                            const proximity = getProximityDemandFactor(state, playerStore)
+                            return (
+                              playerStore.name +
+                              (proximity < 1 ? ` · спрос ×${proximity.toFixed(2)}` : '')
+                            )
+                          })()}
                         </title>
                       </g>
                     ) : null}
@@ -813,8 +823,11 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
                 const pos = { x, y }
                 const kind = getCityCellKind(cityMap, pos)
                 if (kind === 'void') return null
+                const occ = occupantGrid[y]?.[x]
                 const { cx, cy } = isoCenterXY(x, y, layout)
                 const pickable = canPickCell(pos)
+                const ownStore = mode === 'view' && occ?.kind === 'player' ? occ : null
+                const interactive = pickable || ownStore != null
                 const points = isoFootprintPoints(cx, cy, layout)
 
                 return (
@@ -826,10 +839,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
                     fill="transparent"
                     stroke="none"
                     style={{
-                      cursor:
-                        pickable || (mode === 'view' && occupantGrid[y]?.[x]?.kind === 'player')
-                          ? 'pointer'
-                          : 'default',
+                      cursor: interactive ? 'pointer' : 'default',
                     }}
                     onMouseEnter={() => setHovered(pos)}
                     onMouseMove={(e) => {
@@ -845,11 +855,20 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
                     onMouseLeave={() => {
                       setHoverPointer(null)
                     }}
-                    role={pickable ? 'button' : undefined}
+                    role={interactive ? 'button' : undefined}
+                    tabIndex={interactive ? 0 : undefined}
+                    onKeyDown={(e) => {
+                      if (!interactive) return
+                      if (e.key !== 'Enter' && e.key !== ' ') return
+                      e.preventDefault()
+                      handleCellAction(pos)
+                    }}
                     aria-label={
-                      pickable
-                        ? `${CITY_CELL_LABELS[kind]}${occupantGrid[y]?.[x]?.kind === 'competitor' ? ', выкуп' : ', аренда помещения'}`
-                        : undefined
+                      ownStore
+                        ? `${ownStore.name} — ваша точка`
+                        : pickable
+                          ? `${CITY_CELL_LABELS[kind]}${occ?.kind === 'competitor' ? ', выкуп' : ', аренда помещения'}`
+                          : undefined
                     }
                   />
                 )
@@ -955,11 +974,11 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
             Конкуренты
           </span>
           <span style={legendItemStyle}>
-            <span style={{ ...swatchStyle, background: CELL_FILL.residential_high }} />
+            <span style={{ ...swatchStyle, background: ISO_PLATE_COLORS.residential_high }} />
             Плотная застройка
           </span>
           <span style={legendItemStyle}>
-            <span style={{ ...swatchStyle, background: CELL_FILL.street }} />
+            <span style={{ ...swatchStyle, background: ISO_PLATE_COLORS.street }} />
             Улицы
           </span>
         </div>
@@ -993,8 +1012,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
             </>
           ) : (
             <span className="city-map-hint-muted">
-              Изометрия: перетащите карту, зум — колёсико или щипок. Наведите на клетку для
-              подсказки.
+              Изометрия: перетащите карту, зум — щипок. Клик по клетке покажет подсказку.
             </span>
           )}
         </div>

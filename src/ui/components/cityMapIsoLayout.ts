@@ -47,8 +47,19 @@ export interface IsoBlockStyle {
 /** Retail building face on a commercial cell: gold = free slot, orange = rival. */
 export type CommercialSlotVariant = 'vacant' | 'competitor'
 
+/** Terrain plate colors — single source for the iso renderer and the map legend. */
+export const ISO_PLATE_COLORS: Record<CityCellKind, string> = {
+  void: '#a8d4ea',
+  street: '#374151',
+  park: '#86efac',
+  residential_low: '#e8edf2',
+  residential_mid: '#dce4ec',
+  residential_high: '#cbd5e1',
+  commercial: '#fefce8',
+}
+
 const COMMERCIAL_VACANT: IsoBlockStyle = {
-  plate: '#fefce8',
+  plate: ISO_PLATE_COLORS.commercial,
   building: {
     inset: 0.76,
     bh: 8,
@@ -59,7 +70,7 @@ const COMMERCIAL_VACANT: IsoBlockStyle = {
 }
 
 const COMMERCIAL_COMPETITOR: IsoBlockStyle = {
-  plate: '#fdebd3',
+  plate: ISO_PLATE_COLORS.commercial,
   building: {
     inset: 0.76,
     bh: 8,
@@ -132,24 +143,24 @@ export function isoBlockStyleForCell(
   y: number,
   commercialVariant: CommercialSlotVariant = 'vacant',
 ): IsoBlockStyle {
-  let plate = '#dce4ec'
+  let plate = ISO_PLATE_COLORS.residential_mid
   let building: IsoBuildingStyle | null = null
   switch (kind) {
     case 'void':
-      plate = '#a8d4ea'
+      plate = ISO_PLATE_COLORS.void
       break
     case 'street':
-      plate = '#374151'
+      plate = ISO_PLATE_COLORS.street
       break
     case 'park':
-      plate = '#86efac'
+      plate = ISO_PLATE_COLORS.park
       break
     case 'commercial':
       return commercialVariant === 'competitor'
         ? { ...COMMERCIAL_COMPETITOR }
         : { ...COMMERCIAL_VACANT }
     case 'residential_high':
-      plate = '#cbd5e1'
+      plate = ISO_PLATE_COLORS.residential_high
       building = withResidentialVariance(
         {
           inset: 0.78,
@@ -163,7 +174,7 @@ export function isoBlockStyleForCell(
       )
       break
     case 'residential_mid':
-      plate = '#dce4ec'
+      plate = ISO_PLATE_COLORS.residential_mid
       building = withResidentialVariance(
         {
           inset: 0.78,
@@ -177,7 +188,7 @@ export function isoBlockStyleForCell(
       )
       break
     case 'residential_low':
-      plate = '#e8edf2'
+      plate = ISO_PLATE_COLORS.residential_low
       building = withResidentialVariance(
         {
           inset: 0.8,

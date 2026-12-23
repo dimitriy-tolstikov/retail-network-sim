@@ -1,6 +1,7 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CITY_CELL_LABELS, type CityCellKind, type MapPosition } from '@/domain'
 import { formatMoney } from '@/domain/money'
+import { placeHoverCard } from './hoverCardPosition'
 
 export interface CityMapHoverCardModel {
   position: MapPosition
@@ -14,34 +15,57 @@ export interface CityMapHoverCardModel {
   intelLines?: string[]
 }
 
+const CARD_WIDTH = 248
+
 export function CityMapHoverCard({
   model,
   pointerX,
   pointerY,
   hostWidth,
+  hostHeight,
   liftOffsetY = 0,
 }: {
   model: CityMapHoverCardModel
   pointerX: number
   pointerY: number
   hostWidth: number
+  hostHeight: number
   /** Extra upward offset in CSS px (scales with map zoom). */
   liftOffsetY?: number
 }) {
-  const cardW = 248
-  const margin = 10
-  let left = pointerX - cardW / 2
-  const top = pointerY - margin - liftOffsetY
-  left = Math.max(margin, Math.min(hostWidth - cardW - margin, left))
+  const cardRef = useRef<HTMLDivElement>(null)
+  const [cardHeight, setCardHeight] = useState(120)
+
+  // Track real card size so clamping follows content changes (same observer
+  // pattern as the map host sizing in CityMapDiagram).
+  useEffect(() => {
+    const el = cardRef.current
+    if (!el) return
+    const syncHeight = (): void => setCardHeight(el.offsetHeight)
+    syncHeight()
+    const ro = new ResizeObserver(syncHeight)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const { left, top } = placeHoverCard({
+    pointerX,
+    pointerY,
+    hostWidth,
+    hostHeight,
+    cardWidth: CARD_WIDTH,
+    cardHeight,
+    liftOffsetY,
+  })
   const style: CSSProperties = {
     left,
     top,
     transform: 'translateY(-100%)',
-    width: cardW,
+    width: CARD_WIDTH,
   }
 
   return (
-    <div className="city-map-hover-card" style={style} role="status">
+    <div ref={cardRef} className="city-map-hover-card" style={style} role="status">
       <div className="city-map-hover-card-title">
         {CITY_CELL_LABELS[model.kind]} · ({model.position.x}, {model.position.y})
       </div>

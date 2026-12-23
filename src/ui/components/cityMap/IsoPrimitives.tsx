@@ -1,7 +1,6 @@
 import type { CityCellKind } from '@/domain'
 import {
   isoBuildingPlatformCenter,
-  isoBuildingTopPolygon,
   isoFootprintPoints,
   isoPlateTopPoints,
   isoTileMetrics,
@@ -11,7 +10,7 @@ import {
 } from '../cityMapIsoLayout'
 import { isoStreetLanePoints, isoStreetLaneSegments, offsetIsoStreetLane } from './isoStreetMarking'
 import { buildStallKioskMesh, stallKioskPalette } from './isoStallKiosk'
-import type { StreetNeighborMask, StreetTileVariant } from './streetTileVariant'
+import type { StreetTileVariant } from './streetTileVariant'
 
 export type IsoCellEmphasisVariant = 'vacant' | 'competitor' | 'player' | 'selected' | 'neutral'
 
@@ -170,24 +169,20 @@ export function IsoCellTerrain({
   cy,
   layout,
   plateFill,
-  building,
   kind,
   touchesWater,
   isMainAvenue,
   streetVariant,
-  streetNeighbors,
   overlayFill,
 }: {
   cx: number
   cy: number
   layout: IsoLayout
   plateFill: string
-  building: IsoBuildingStyle | null
   kind: CityCellKind
   touchesWater: boolean
   isMainAvenue: boolean
   streetVariant?: StreetTileVariant | null
-  streetNeighbors?: StreetNeighborMask | null
   overlayFill: string
 }) {
   const { w, d } = isoTileMetrics(layout)
@@ -206,7 +201,6 @@ export function IsoCellTerrain({
           d={d}
           isMainAvenue={isMainAvenue}
           variant={streetVariant}
-          neighbors={streetNeighbors ?? { west: false, east: false, north: false, south: false }}
         />
       ) : null}
       {kind === 'park' ? (
@@ -236,7 +230,6 @@ export function IsoCellTerrain({
           pointerEvents="none"
         />
       ) : null}
-      {building ? <IsoBuildingPrism cx={cx} cy={cy} layout={layout} building={building} /> : null}
     </g>
   )
 }
@@ -248,7 +241,6 @@ function IsoStreetSurface({
   d,
   isMainAvenue,
   variant,
-  neighbors: _neighbors,
 }: {
   cx: number
   cy: number
@@ -256,9 +248,7 @@ function IsoStreetSurface({
   d: number
   isMainAvenue: boolean
   variant: StreetTileVariant
-  neighbors: StreetNeighborMask
 }) {
-  void _neighbors
   const laneStroke = isMainAvenue ? 'rgba(253, 224, 71, 0.9)' : 'rgba(241, 245, 249, 0.62)'
   const laneWidth = isMainAvenue ? 0.5 : 0.32
   const laneDash = isMainAvenue ? '0' : '1.4 1.5'
@@ -389,13 +379,4 @@ export function IsoStallKiosk({
       ) : null}
     </g>
   )
-}
-
-export function isoBuildingTopPoints(
-  cx: number,
-  cy: number,
-  layout: IsoLayout,
-  building: IsoBuildingStyle,
-): string {
-  return isoBuildingTopPolygon(cx, cy, layout, building)
 }

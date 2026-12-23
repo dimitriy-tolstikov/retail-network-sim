@@ -13,12 +13,7 @@ import {
   type IsoBlockStyle,
 } from '../cityMapIsoLayout'
 import { layerOverlayFill } from './layerColors'
-import {
-  classifyStreetTile,
-  streetNeighborMask,
-  type StreetNeighborMask,
-  type StreetTileVariant,
-} from './streetTileVariant'
+import { classifyStreetTile, streetNeighborMask, type StreetTileVariant } from './streetTileVariant'
 import type { CityMapLayerMode } from './types'
 
 export type CellOccupantKind = 'empty' | 'player' | 'competitor'
@@ -33,7 +28,6 @@ export interface CityMapSceneCell {
   touchesWater: boolean
   isMainAvenue: boolean
   streetVariant: StreetTileVariant | null
-  streetNeighbors: StreetNeighborMask | null
 }
 
 export interface CityMapScene {
@@ -112,7 +106,6 @@ export function buildCityMapScene(
       touchesWater: touchesVoid(cityMap, x, y),
       isMainAvenue: isMainAvenueCell(kind, kindAt, x, y),
       streetVariant: streetMask ? classifyStreetTile(streetMask) : null,
-      streetNeighbors: streetMask,
     })
   }
   return { cells, width: cityMap.width, height: cityMap.height }
