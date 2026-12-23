@@ -467,9 +467,6 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       const host = hostRef.current
       if (!host) return
       const onWheel = (e: WheelEvent): void => {
-        // Plain wheel keeps scrolling the page; Ctrl/⌘ + wheel zooms the map
-        // (trackpad pinch is reported by browsers as ctrl+wheel too).
-        if (!e.ctrlKey && !e.metaKey) return
         e.preventDefault()
         e.stopPropagation()
         const factor = zoomFactorFromWheelDelta(normalizeWheelDelta(e.deltaY, e.deltaMode))
@@ -591,9 +588,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
                 layoutVariantLabel={variantLabel}
               />
             ) : null}
-            <span className="city-map-iso-toolbar-hint">
-              Перетащите · Ctrl+колёсико или щипок — зум
-            </span>
+            <span className="city-map-iso-toolbar-hint">Перетащите · колёсико или щипок — зум</span>
             <button type="button" aria-label="Отдалить карту" onClick={() => zoomBy(1.25)}>
               −
             </button>
@@ -744,8 +739,8 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
             </>
           ) : (
             <span className="city-map-hint-muted">
-              Изометрия: перетащите карту, зум — Ctrl+колёсико, кнопки или щипок. Клик по клетке
-              покажет подсказку.
+              Изометрия: перетащите карту, зум — колёсико, кнопки или щипок. Клик по клетке покажет
+              подсказку.
             </span>
           )}
         </div>

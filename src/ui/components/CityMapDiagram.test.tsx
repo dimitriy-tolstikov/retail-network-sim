@@ -158,7 +158,7 @@ describe('CityMapDiagram', () => {
     expect(hitPoints()).toBe(4) // flat tile footprint
   })
 
-  it('leaves plain wheel to page scroll and zooms with ctrl+wheel', () => {
+  it('zooms the map with the wheel', () => {
     renderUi(<CityMapDiagram state={createTestSimulation()} />)
     const svg = screen.getByRole('img', {
       name: /изометрическая карта/i,
@@ -167,10 +167,9 @@ describe('CityMapDiagram', () => {
     const before = parseViewBox(svg)
 
     fireEvent.wheel(host, { deltaY: -300, clientX: 400, clientY: 200 })
-    expect(parseViewBox(svg)).toEqual(before)
-
-    fireEvent.wheel(host, { deltaY: -300, ctrlKey: true, clientX: 400, clientY: 200 })
     expect(parseViewBox(svg).w).toBeLessThan(before.w)
+    fireEvent.wheel(host, { deltaY: 300, clientX: 400, clientY: 200 })
+    expect(parseViewBox(svg).w).toBeCloseTo(before.w, 5)
   })
 
   it('zooms with the toolbar buttons', async () => {
