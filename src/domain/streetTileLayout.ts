@@ -82,6 +82,26 @@ export function isStreetIntersectionAt(
   return streetTileVariantAt(cells, width, height, x, y) === 'intersection'
 }
 
+/**
+ * Main avenue = street tile on a generation trunk (x % 5 column or y % 4 row)
+ * forming a straight along that axis. Mirrors the road rules of cityLayout.
+ */
+export function isMainAvenueCell(
+  kind: CityCellKind,
+  kindAt: (x: number, y: number) => CityCellKind,
+  x: number,
+  y: number,
+): boolean {
+  if (kind !== 'street') {
+    return false
+  }
+  const street = (ax: number, ay: number): boolean => kindAt(ax, ay) === 'street'
+  if (x % 5 === 0 && street(x - 1, y) && street(x + 1, y)) {
+    return true
+  }
+  return y % 4 === 2 && street(x, y - 1) && street(x, y + 1)
+}
+
 const ORTHO_DELTAS = [
   { dx: 1, dy: 0 },
   { dx: -1, dy: 0 },

@@ -1,5 +1,10 @@
 import type { CityCellKind, CityMapState, SimulationState } from '@/domain'
-import { getCellCompetitionFactor, getCellDemandFactor, getCityCellKind } from '@/domain'
+import {
+  getCellCompetitionFactor,
+  getCellDemandFactor,
+  getCityCellKind,
+  isMainAvenueCell,
+} from '@/domain'
 import type { MapPosition } from '@/domain/types'
 import {
   isoBlockStyleForCell,
@@ -105,7 +110,7 @@ export function buildCityMapScene(
       stackHeight: isoStackHeight(block),
       overlayFill: layerOverlayFill(layerMode, kind, demandFactor, competitionFactor),
       touchesWater: touchesVoid(cityMap, x, y),
-      isMainAvenue: kind === 'street' && x % 4 === 0,
+      isMainAvenue: isMainAvenueCell(kind, kindAt, x, y),
       streetVariant: streetMask ? classifyStreetTile(streetMask) : null,
       streetNeighbors: streetMask,
     })
