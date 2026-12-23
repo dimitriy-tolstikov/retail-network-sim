@@ -3,6 +3,9 @@ export interface HoverCardPlacement {
   top: number
 }
 
+/** Constant gap between the pointer and the card's bottom edge. */
+export const HOVER_CARD_MARGIN = 24
+
 export interface PlaceHoverCardOptions {
   pointerX: number
   pointerY: number
@@ -19,7 +22,7 @@ export interface PlaceHoverCardOptions {
  * clamped so it stays fully inside the map host on both axes.
  */
 export function placeHoverCard(opts: PlaceHoverCardOptions): HoverCardPlacement {
-  const margin = opts.margin ?? 10
+  const margin = opts.margin ?? HOVER_CARD_MARGIN
 
   let left = opts.pointerX - opts.cardWidth / 2
   const maxLeft = opts.hostWidth - opts.cardWidth - margin
