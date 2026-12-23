@@ -35,16 +35,41 @@ export const OPERATION_LABELS = {
   register: 'Касса',
   automation_unlock: 'Модуль автозаказа',
   store_open: 'Открытие точки',
+  debug_grant: 'Начисление (отладка)',
 } as const
 
 export const LOW_STOCK_THRESHOLD = 15
 
 export const MONTH_DAYS = 30
 
+/**
+ * RFC 4122 v4 id. `crypto.randomUUID` exists only in secure contexts, so keep a
+ * fallback for LAN testing over plain HTTP.
+ */
+function randomUuid(): string {
+  const source = globalThis.crypto
+  if (source && typeof source.randomUUID === 'function') {
+    return source.randomUUID()
+  }
+
+  const bytes = new Uint8Array(16)
+  if (source && typeof source.getRandomValues === 'function') {
+    source.getRandomValues(bytes)
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Math.floor(Math.random() * 256)
+    }
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export function createOperationId(): string {
-  return `op-${crypto.randomUUID()}`
+  return `op-${randomUuid()}`
 }
 
 export function createAutomationRuleId(): string {
-  return `rule-${crypto.randomUUID()}`
+  return `rule-${randomUuid()}`
 }

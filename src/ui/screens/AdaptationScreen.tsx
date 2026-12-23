@@ -204,35 +204,37 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
         </Typography.Paragraph>
       </Card>
 
-      <Card title="Отладка: чит-коды" size="small">
-        <Space wrap align="end">
-          <label>
-            <Typography.Text type="secondary">Начислить на кассу компании, ₽</Typography.Text>
-            <InputNumber
-              aria-label="Чит-код: сумма на кассу"
-              min={0.01}
-              step={1000}
-              style={{ width: 200, display: 'block', marginTop: 4 }}
-              value={debugGrantRubles}
-              onChange={(value) => setDebugGrantRubles(typeof value === 'number' ? value : null)}
-            />
-          </label>
-          <Button
-            type="primary"
-            onClick={() => {
-              const cents = rublesToCents(debugGrantRubles)
-              if (cents === undefined) return
-              runDomainAction((current) => grantDebugCompanyCash(current, cents))
-            }}
-          >
-            Начислить
-          </Button>
-        </Space>
-        <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-          Только для отладки: текущая касса компании — {formatMoney(state.companyCashCents)}.
-          Начисление не попадает в историю операций.
-        </Typography.Paragraph>
-      </Card>
+      {import.meta.env.DEV ? (
+        <Card title="Отладка: чит-коды" size="small">
+          <Space wrap align="end">
+            <label>
+              <Typography.Text type="secondary">Начислить на кассу компании, ₽</Typography.Text>
+              <InputNumber
+                aria-label="Чит-код: сумма на кассу"
+                min={0.01}
+                step={1000}
+                style={{ width: 200, display: 'block', marginTop: 4 }}
+                value={debugGrantRubles}
+                onChange={(value) => setDebugGrantRubles(typeof value === 'number' ? value : null)}
+              />
+            </label>
+            <Button
+              type="primary"
+              onClick={() => {
+                const cents = rublesToCents(debugGrantRubles)
+                if (cents === undefined) return
+                runDomainAction((current) => grantDebugCompanyCash(current, cents))
+              }}
+            >
+              Начислить
+            </Button>
+          </Space>
+          <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+            Только для отладки: текущая касса компании — {formatMoney(state.companyCashCents)}.
+            Начисление не попадает в историю операций.
+          </Typography.Paragraph>
+        </Card>
+      ) : null}
 
       <Card
         title="Параметры спроса и цен"
@@ -280,6 +282,7 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
                   min={0.5}
                   max={2}
                   step={0.05}
+                  precision={2}
                   size="small"
                   value={value}
                   onChange={(next) =>
@@ -326,6 +329,7 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
                   aria-label={`Рыночная цена ${row.name}`}
                   min={0.01}
                   step={0.01}
+                  precision={2}
                   size="small"
                   value={value}
                   onChange={(next) => {
@@ -347,6 +351,7 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
                   aria-label={`Наш ценник ${row.name}`}
                   min={0.01}
                   step={0.01}
+                  precision={2}
                   size="small"
                   value={value}
                   onChange={(next) => {

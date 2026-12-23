@@ -13,6 +13,63 @@ import {
 } from '@/domain'
 import type { ScreenProps } from './types'
 
+function ChartDataTable({
+  caption,
+  columns,
+  rows,
+}: {
+  caption: string
+  columns: string[]
+  rows: (string | number)[][]
+}) {
+  return (
+    <details style={{ marginTop: 12 }}>
+      <summary style={{ cursor: 'pointer' }}>Таблица данных</summary>
+      <table
+        style={{
+          width: '100%',
+          marginTop: 8,
+          borderCollapse: 'collapse',
+          fontSize: 12,
+        }}
+      >
+        <caption style={{ textAlign: 'left', paddingBottom: 4 }}>{caption}</caption>
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th
+                key={column}
+                scope="col"
+                style={{
+                  textAlign: 'left',
+                  padding: '4px 8px',
+                  borderBottom: '1px solid #d9d9d9',
+                }}
+              >
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {row.map((cell, cellIndex) => (
+                <td
+                  key={cellIndex}
+                  style={{ padding: '4px 8px', borderBottom: '1px solid #f0f0f0' }}
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </details>
+  )
+}
+
 export function AnalyticsScreen({ state }: ScreenProps) {
   const revenueSeries = useMemo(() => buildRevenueChartSeries(state), [state])
   const productSeries = useMemo(() => buildProductSalesChartSeries(state), [state])
@@ -50,20 +107,27 @@ export function AnalyticsScreen({ state }: ScreenProps) {
 
       <Card size="small" title="Выручка по дням">
         {revenueSeries.length > 0 ? (
-          <Line
-            data={revenueSeries}
-            xField="day"
-            yField="revenueRub"
-            height={260}
-            axis={{ y: { title: '₽' } }}
-            tooltip={{
-              title: (d: { day: number }) => `День ${d.day}`,
-              items: [
-                { field: 'revenueRub', name: 'Выручка', valueFormatter: (v: number) => `${v} ₽` },
-                { field: 'unitsSold', name: 'Продано, шт.' },
-              ],
-            }}
-          />
+          <>
+            <Line
+              data={revenueSeries}
+              xField="day"
+              yField="revenueRub"
+              height={260}
+              axis={{ y: { title: '₽' } }}
+              tooltip={{
+                title: (d: { day: number }) => `День ${d.day}`,
+                items: [
+                  { field: 'revenueRub', name: 'Выручка', valueFormatter: (v: number) => `${v} ₽` },
+                  { field: 'unitsSold', name: 'Продано, шт.' },
+                ],
+              }}
+            />
+            <ChartDataTable
+              caption="Выручка по дням"
+              columns={['День', 'Выручка, ₽', 'Продано, шт.']}
+              rows={revenueSeries.map((row) => [row.day, row.revenueRub, row.unitsSold])}
+            />
+          </>
         ) : (
           <Empty description="Пока нет дневной истории — прогоните несколько дней симуляции." />
         )}
@@ -71,14 +135,21 @@ export function AnalyticsScreen({ state }: ScreenProps) {
 
       <Card size="small" title="Продажи по товарам (среднее в день)">
         {productSeries.length > 0 ? (
-          <Column
-            data={productSeries}
-            xField="productName"
-            yField="averageDailyUnits"
-            height={280}
-            label={{ position: 'top' }}
-            axis={{ x: { title: false }, y: { title: 'шт./день' } }}
-          />
+          <>
+            <Column
+              data={productSeries}
+              xField="productName"
+              yField="averageDailyUnits"
+              height={280}
+              label={{ position: 'top' }}
+              axis={{ x: { title: false }, y: { title: 'шт./день' } }}
+            />
+            <ChartDataTable
+              caption="Продажи по товарам"
+              columns={['Товар', 'Среднее в день, шт.']}
+              rows={productSeries.map((row) => [row.productName, row.averageDailyUnits])}
+            />
+          </>
         ) : (
           <Empty description="Нет накопленных продаж для графика." />
         )}

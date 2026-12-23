@@ -1,11 +1,15 @@
 import { screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
 import { createScreenProps } from '@/test/fixtures'
 import { AdaptationScreen } from './AdaptationScreen'
 
 describe('AdaptationScreen', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
   it('renders global economy controls and editable demand fields', async () => {
     const state = createTestSimulation()
     const runDomainAction = vi.fn((recipe: (current: typeof state) => typeof state) => {
@@ -25,5 +29,34 @@ describe('AdaptationScreen', () => {
     await user.keyboard('{Control>}a{/Control}{Backspace}25')
 
     expect(runDomainAction).toHaveBeenCalled()
+  })
+
+  it('rounds displayed demand multipliers and prices to two decimals', () => {
+    const base = createTestSimulation()
+    const state = createTestSimulation({
+      catalog: [{ ...base.catalog[0]!, priceCents: 10_020 }],
+      adaptation: {
+        ...base.adaptation,
+        demandMultipliers: { 'prod-milk': 1.55292171 },
+        marketPriceCents: { 'prod-milk': 12_345.678 },
+      },
+    })
+
+    renderUi(<AdaptationScreen {...createScreenProps({ state })} />)
+
+    expect(screen.getByLabelText('Множитель спроса Молоко')).toHaveValue('1.55')
+    expect(screen.getByLabelText('Рыночная цена Молоко')).toHaveValue('123.46')
+    expect(screen.getByLabelText('Наш ценник Молоко')).toHaveValue('100.20')
+  })
+
+  it('shows the debug cheat codes card only in development', () => {
+    const state = createTestSimulation()
+    const { unmount } = renderUi(<AdaptationScreen {...createScreenProps({ state })} />)
+    expect(screen.getByText('Отладка: чит-коды')).toBeInTheDocument()
+    unmount()
+
+    vi.stubEnv('DEV', false)
+    renderUi(<AdaptationScreen {...createScreenProps({ state })} />)
+    expect(screen.queryByText('Отладка: чит-коды')).not.toBeInTheDocument()
   })
 })

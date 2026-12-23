@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { CITY_CELL_LABELS, type CityCellKind, type MapPosition } from '@/domain'
-import { formatMoney } from '@/domain/money'
 import { placeHoverCard } from './hoverCardPosition'
 
 export interface CityMapHoverCardModel {
@@ -90,8 +89,4 @@ export function CityMapHoverCard({
       ))}
     </div>
   )
-}
-
-export function formatPlacementCostHint(costCents: number): string {
-  return `Стоимость размещения: ${formatMoney(costCents)}`
 }

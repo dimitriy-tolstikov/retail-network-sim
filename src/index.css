@@ -549,7 +549,53 @@ body {
   color: #94a3b8;
 }
 
+/*
+  Narrow map: the iso city is wide (24×16 cells), so a tall min-height on the
+  host used to leave the town pinned to the top with a big empty sky below,
+  while the wrapping toolbar covered the labels and its own hint. Size the
+  host to the SVG and keep the toolbar in normal flow on small screens.
+*/
+@container city-map (max-width: 640px) {
+  .city-map-iso-host {
+    min-height: 0;
+  }
+
+  .city-map-iso-toolbar {
+    position: static;
+    justify-content: flex-start;
+    padding: 8px 8px 0;
+  }
+
+  .city-map-iso-toolbar-hint {
+    display: none;
+  }
+
+  /*
+    The initial framing keeps ~18% of the map width as sky below the town.
+    Trim a safe part of it so the host height follows the content. The SVG
+    keeps its own size and coordinate space (it is only clipped by the
+    host's overflow), so pan/zoom and cell hit-testing stay exact.
+  */
+  .city-map-svg {
+    margin-bottom: -6%;
+  }
+}
+
 @container city-map (max-width: 480px) {
+  .city-map-iso-toolbar {
+    gap: 4px;
+    padding: 6px 6px 0;
+  }
+
+  .city-map-iso-toolbar-variant {
+    display: none;
+  }
+
+  .city-map-iso-toolbar button {
+    font-size: 11px;
+    padding: 4px 8px;
+  }
+
   .city-map-legend {
     flex-direction: column;
     align-items: flex-start;
