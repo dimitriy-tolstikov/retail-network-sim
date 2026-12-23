@@ -1,91 +1,273 @@
-import { Alert, Card, Col, Row, Space, Statistic, Typography } from 'antd'
-import { useMemo } from 'react'
 import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Flex,
+  Row,
+  Select,
+  Space,
+  Statistic,
+  Typography,
+} from 'antd'
+import type { Dayjs } from 'dayjs'
+import { useMemo, useState } from 'react'
+import {
+  MAX_OPERATIONS,
   computePeriodTotals,
+  computeProductPeriodTotals,
   formatMoney,
   reconcileCompanyCash,
   reconcileOwnerCash,
+  type CashReconciliation,
+  type ProductPeriodTotals,
 } from '@/domain'
+import { DataTable, type DataTableProps } from '@/ui/components/DataTable'
 import type { ScreenProps } from './types'
 
+/** Signed percent change for equal-length period comparison. */
+function percentChangeLabel(currentCents: number, previousCents: number): string {
+  if (previousCents === 0) {
+    return currentCents === 0 ? '0%' : 'нет базы для сравнения'
+  }
+  const percent = Math.round(((currentCents - previousCents) / previousCents) * 100)
+  return `${percent > 0 ? '+' : ''}${percent}%`
+}
+
+function ReconciliationCard({ title, result }: { title: string; result: CashReconciliation }) {
+  return (
+    <Card size="small" title={title}>
+      <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+        {result.verifiable ? (
+          <>
+            <Typography.Text>
+              Опорный остаток: {formatMoney(result.openingCashCents)}
+            </Typography.Text>
+            {result.archivedEffectsCents !== 0 && (
+              <Typography.Text>
+                Свёрнутая история: {formatMoney(result.archivedEffectsCents)}
+              </Typography.Text>
+            )}
+            {result.manualAdjustmentsCents !== 0 && (
+              <Typography.Text type="warning">
+                Ручная корректировка: {formatMoney(result.manualAdjustmentsCents)}
+              </Typography.Text>
+            )}
+            <Typography.Text>Ожидаемо: {formatMoney(result.expectedCashCents)}</Typography.Text>
+            <Typography.Text>Факт: {formatMoney(result.actualCashCents)}</Typography.Text>
+            {!result.ok && (
+              <Typography.Text type="danger">
+                Расхождение: {formatMoney(result.differenceCents)}
+              </Typography.Text>
+            )}
+            <Alert
+              type={result.ok ? 'success' : 'error'}
+              showIcon
+              title={result.ok ? 'Сверка: ок' : 'Сверка: расхождение'}
+            />
+          </>
+        ) : (
+          <>
+            <Typography.Text>Факт: {formatMoney(result.actualCashCents)}</Typography.Text>
+            <Alert
+              type="warning"
+              showIcon
+              title="Сверка: нельзя проверить"
+              description="Нет опорного остатка кассы: состояние загружено из старого сейва без журнала кассы. Сверка станет доступна после сброса или новой симуляции."
+            />
+          </>
+        )}
+      </Space>
+    </Card>
+  )
+}
+
 export function TotalsScreen({ state }: ScreenProps) {
-  const totals = useMemo(() => computePeriodTotals(state), [state])
+  const [period, setPeriod] = useState<[Dayjs, Dayjs] | null>(null)
+  const [storeId, setStoreId] = useState<string | undefined>(undefined)
+
+  const fromIso = period?.[0].startOf('day').toISOString()
+  const toIso = period?.[1].endOf('day').toISOString()
+
+  const totals = useMemo(
+    () => computePeriodTotals(state, fromIso, toIso, storeId),
+    [state, fromIso, toIso, storeId],
+  )
+  const productTotals = useMemo(
+    () => computeProductPeriodTotals(state, fromIso, toIso, storeId),
+    [state, fromIso, toIso, storeId],
+  )
   const companyReconcile = useMemo(() => reconcileCompanyCash(state), [state])
   const ownerReconcile = useMemo(() => reconcileOwnerCash(state), [state])
+
+  const comparison = useMemo(() => {
+    if (!period) return null
+    const days = period[1].startOf('day').diff(period[0].startOf('day'), 'day') + 1
+    const previousFromIso = period[0].subtract(days, 'day').startOf('day').toISOString()
+    const previousToIso = period[0].subtract(1, 'millisecond').toISOString()
+    const previousRevenueCents = computePeriodTotals(
+      state,
+      previousFromIso,
+      previousToIso,
+      storeId,
+    ).revenueCents
+    return { previousRevenueCents, currentRevenueCents: totals.revenueCents }
+  }, [state, period, storeId, totals.revenueCents])
+
+  const productNameById = useMemo(
+    () => new Map(state.catalog.map((product) => [product.id, product.name] as const)),
+    [state.catalog],
+  )
+
+  const productColumns: NonNullable<DataTableProps<ProductPeriodTotals>['columns']> = [
+    {
+      title: 'Товар',
+      dataIndex: 'productId',
+      key: 'productId',
+      render: (productId: string) => productNameById.get(productId) ?? productId,
+    },
+    {
+      title: 'Продано, шт.',
+      dataIndex: 'unitsSold',
+      key: 'unitsSold',
+      align: 'right',
+      width: 110,
+    },
+    {
+      title: 'Выручка до налога',
+      dataIndex: 'grossRevenueCents',
+      key: 'grossRevenueCents',
+      align: 'right',
+      width: 150,
+      render: (value: number) => formatMoney(value),
+    },
+    {
+      title: 'Выручка после налога',
+      dataIndex: 'netRevenueCents',
+      key: 'netRevenueCents',
+      align: 'right',
+      width: 160,
+      render: (value: number) => formatMoney(value),
+    },
+    {
+      title: 'Налог',
+      dataIndex: 'taxCents',
+      key: 'taxCents',
+      align: 'right',
+      width: 120,
+      render: (value: number) => formatMoney(value),
+    },
+    {
+      title: 'Закупка',
+      dataIndex: 'orderCostCents',
+      key: 'orderCostCents',
+      align: 'right',
+      width: 130,
+      render: (value: number) => formatMoney(value),
+    },
+    {
+      title: 'Пошлина',
+      dataIndex: 'dutyCents',
+      key: 'dutyCents',
+      align: 'right',
+      width: 120,
+      render: (value: number) => formatMoney(value),
+    },
+  ]
+
+  const filtered = period !== null || storeId !== undefined
+  const cards = [
+    { title: 'Выручка (после налога)', value: totals.revenueCents },
+    { title: 'Выручка до налога', value: totals.grossRevenueCents },
+    { title: 'Налог', value: totals.taxCents },
+    { title: 'Затраты на заказы', value: totals.supplyCostCents },
+    { title: 'Пошлина (в заказах)', value: totals.dutyCents },
+    { title: 'Аренда', value: totals.rentCents },
+    { title: 'Хранение склада', value: totals.storageCents },
+    { title: 'Выведено владельцу', value: totals.withdrawnCents },
+  ]
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <Typography.Paragraph style={{ marginBottom: 0 }}>
-        Итоги за весь период. Закупки учитываются в момент заказа (деньги уходят сразу). Поставка —
-        только прибытие товара. Аренда и продажи появляются при симуляции дней.
+        {filtered ? 'Итоги за выбранный период и точку.' : 'Итоги за весь период.'} Закупки
+        учитываются в момент заказа (деньги уходят сразу). Поставка — только прибытие товара. Аренда
+        и продажи появляются при симуляции дней. История хранит последние {MAX_OPERATIONS} операций:
+        более старые свёрнуты в опорный остаток и не попадают в фильтр периода.
       </Typography.Paragraph>
 
+      <Card size="small">
+        <Flex gap={12} wrap="wrap" align="center">
+          <DatePicker.RangePicker
+            value={period}
+            onChange={(dates) => {
+              const start = dates?.[0]
+              const end = dates?.[1]
+              setPeriod(start && end ? [start, end] : null)
+            }}
+            allowClear
+            placeholder={['Начало периода', 'Конец периода']}
+            style={{ flex: '1 1 260px', minWidth: 220 }}
+          />
+          <Select
+            allowClear
+            placeholder="Все точки"
+            value={storeId}
+            onChange={(value) => setStoreId(value)}
+            options={state.stores.map((store) => ({ value: store.id, label: store.name }))}
+            style={{ flex: '1 1 200px', minWidth: 180 }}
+          />
+          <Button
+            onClick={() => {
+              setPeriod(null)
+              setStoreId(undefined)
+            }}
+            disabled={!filtered}
+          >
+            Сбросить
+          </Button>
+        </Flex>
+      </Card>
+
       <Row gutter={[16, 16]}>
-        <Col xs={24} sm={8} md={6}>
-          <Card size="small">
-            <Statistic title="Выручка" valueRender={() => formatMoney(totals.revenueCents)} />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8} md={6}>
-          <Card size="small">
-            <Statistic
-              title="Затраты на заказы"
-              valueRender={() => formatMoney(totals.supplyCostCents)}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8} md={6}>
-          <Card size="small">
-            <Statistic title="Аренда" valueRender={() => formatMoney(totals.rentCents)} />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8} md={6}>
-          <Card size="small">
-            <Statistic
-              title="Хранение склада"
-              valueRender={() => formatMoney(totals.storageCents)}
-            />
-          </Card>
-        </Col>
-        <Col xs={24} sm={8} md={6}>
-          <Card size="small">
-            <Statistic
-              title="Выведено владельцу"
-              valueRender={() => formatMoney(totals.withdrawnCents)}
-            />
-          </Card>
-        </Col>
+        {cards.map((card) => (
+          <Col key={card.title} xs={12} sm={8} md={6}>
+            <Card size="small" style={{ height: '100%' }}>
+              <Statistic title={card.title} valueRender={() => formatMoney(card.value)} />
+            </Card>
+          </Col>
+        ))}
       </Row>
 
-      <Card title="Сверка счёта компании" size="small">
-        <Typography.Paragraph>
-          Ожидаемо: {formatMoney(companyReconcile.expectedCashCents)}, факт:{' '}
-          {formatMoney(companyReconcile.actualCashCents)}.
-        </Typography.Paragraph>
-        <Alert
-          type={companyReconcile.ok ? 'success' : 'error'}
-          showIcon
-          title={
-            companyReconcile.ok ? 'Сверка счёта компании: ок' : 'Сверка счёта компании: расхождение'
-          }
+      {comparison && (
+        <Typography.Text type="secondary">
+          Выручка после налога к прошлому периоду:{' '}
+          {percentChangeLabel(comparison.currentRevenueCents, comparison.previousRevenueCents)}
+        </Typography.Text>
+      )}
+
+      <Card size="small" title="По товарам за период">
+        <DataTable<ProductPeriodTotals>
+          tableAriaLabel="По товарам за период"
+          minScrollWidth={760}
+          dataSource={productTotals}
+          columns={productColumns}
+          rowKey="productId"
+          pagination={false}
+          size="small"
+          locale={{ emptyText: 'Нет операций по товарам за период' }}
         />
       </Card>
 
-      <Card title="Сверка средств владельца" size="small">
-        <Typography.Paragraph>
-          Ожидаемо: {formatMoney(ownerReconcile.expectedCashCents)}, факт:{' '}
-          {formatMoney(ownerReconcile.actualCashCents)}.
-        </Typography.Paragraph>
-        <Alert
-          type={ownerReconcile.ok ? 'success' : 'error'}
-          showIcon
-          title={
-            ownerReconcile.ok
-              ? 'Сверка средств владельца: ок'
-              : 'Сверка средств владельца: расхождение'
-          }
-        />
-      </Card>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={12}>
+          <ReconciliationCard title="Сверка счёта компании" result={companyReconcile} />
+        </Col>
+        <Col xs={24} lg={12}>
+          <ReconciliationCard title="Сверка средств владельца" result={ownerReconcile} />
+        </Col>
+      </Row>
     </Space>
   )
 }

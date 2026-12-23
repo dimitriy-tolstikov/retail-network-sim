@@ -53,6 +53,10 @@ export function createInitialState(options?: CreateInitialStateOptions): Simulat
     day: 1,
     ownerCashCents: 0,
     companyCashCents: STALL_STARTING_CASH_CENTS,
+    cashLedger: {
+      company: { openingCents: STALL_STARTING_CASH_CENTS, archivedEffectCents: 0 },
+      owner: { openingCents: 0, archivedEffectCents: 0 },
+    },
     catalog: STALL_CATALOG.map((product) => ({ ...product })),
     operations: [],
     pendingOrders: [],

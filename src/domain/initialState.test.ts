@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { STALL_STARTING_CASH_CENTS } from './economy'
 import { createInitialState } from './initialState'
+import { reconcileCompanyCash, reconcileOwnerCash } from './totals'
 
 describe('createInitialState', () => {
   it('starts at day 1 with empty operations and stall stage', () => {
@@ -53,6 +55,17 @@ describe('createInitialState', () => {
     expect(state.companyCashCents).toBe(10_000_000)
     expect(state.pendingOrders).toEqual([])
     expect(state.cashRegisters).toBe(1)
+  })
+
+  it('starts with a cash ledger anchor that reconciles', () => {
+    const state = createInitialState()
+
+    expect(state.cashLedger).toEqual({
+      company: { openingCents: STALL_STARTING_CASH_CENTS, archivedEffectCents: 0 },
+      owner: { openingCents: 0, archivedEffectCents: 0 },
+    })
+    expect(reconcileCompanyCash(state)).toMatchObject({ verifiable: true, ok: true })
+    expect(reconcileOwnerCash(state)).toMatchObject({ verifiable: true, ok: true })
   })
 
   it('changes city layout when mapGenerationSeed changes', () => {

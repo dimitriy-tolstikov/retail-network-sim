@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
 import { pruneOperations } from './operationHistory'
-import type { Operation, SaleOperation } from './types'
+import { reconcileCompanyCash, reconcileOwnerCash } from './totals'
+import type { Operation, SaleOperation, WithdrawOperation } from './types'
 
 function saleOp(id: string, at: string): SaleOperation {
   return {
@@ -13,7 +14,12 @@ function saleOp(id: string, at: string): SaleOperation {
     quantity: 1,
     unitPriceCents: 100,
     totalRevenueCents: 100,
+    taxCents: 0,
   }
+}
+
+function withdrawOp(id: string, at: string, amountCents: number): WithdrawOperation {
+  return { id, type: 'withdraw', storeId: 'store-1', createdAt: at, amountCents }
 }
 
 function buildOps(count: number): Operation[] {
@@ -71,5 +77,36 @@ describe('pruneOperations', () => {
     expect(next.operations.some((op) => op.id === 'order-old')).toBe(true)
     expect(next.operations.at(-1)?.id).toBe('op-5')
     expect(next.operations).toHaveLength(4)
+  })
+
+  it('archives cash effects of dropped operations in the ledger', () => {
+    const state = createTestSimulation({
+      companyCashCents: 10_700,
+      ownerCashCents: 100,
+      operations: [withdrawOp('op-w', '2026-01-01T00:00:00.000Z', 100), ...buildOps(8)],
+      cashLedger: {
+        company: { openingCents: 10_000, archivedEffectCents: 0 },
+        owner: { openingCents: 0, archivedEffectCents: 0 },
+      },
+    })
+
+    const next = pruneOperations(state, 5)
+
+    // Dropped: withdraw (-100 company, +100 owner) and 3 sales (+300 company).
+    expect(next.cashLedger).toEqual({
+      company: { openingCents: 10_000, archivedEffectCents: 200 },
+      owner: { openingCents: 0, archivedEffectCents: 100 },
+    })
+    expect(reconcileCompanyCash(next).ok).toBe(true)
+    expect(reconcileOwnerCash(next).ok).toBe(true)
+  })
+
+  it('does not invent a ledger for legacy state without an anchor', () => {
+    const state = createTestSimulation({ operations: buildOps(8) })
+
+    const next = pruneOperations(state, 5)
+
+    expect(next.operations).toHaveLength(5)
+    expect(next.cashLedger).toBeUndefined()
   })
 })

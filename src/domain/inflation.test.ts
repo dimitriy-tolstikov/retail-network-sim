@@ -9,6 +9,7 @@ import {
   syncMarketPricesFromTargetMargin,
 } from './inflation'
 import { simulateDays } from './simulate'
+import { reconcileCompanyCash } from './totals'
 import type { Product } from './types'
 
 const milk: Product = {
@@ -89,6 +90,37 @@ describe('grantDebugCompanyCash', () => {
     const state = createTestSimulation({ companyCashCents: 1_000 })
     const next = grantDebugCompanyCash(state, 50_050)
     expect(next.companyCashCents).toBe(51_050)
+  })
+
+  it('records the grant as an explicit manual adjustment in the ledger', () => {
+    const state = createTestSimulation({
+      companyCashCents: 1_000,
+      cashLedger: {
+        company: { openingCents: 1_000, archivedEffectCents: 0 },
+        owner: { openingCents: 0, archivedEffectCents: 0 },
+      },
+    })
+
+    const next = grantDebugCompanyCash(state, 50_050)
+    const result = reconcileCompanyCash(next)
+
+    expect(next.cashLedger?.company.manualAdjustmentCents).toBe(50_050)
+    expect(result).toMatchObject({
+      verifiable: true,
+      manualAdjustmentsCents: 50_050,
+      expectedCashCents: 51_050,
+      actualCashCents: 51_050,
+      ok: true,
+    })
+  })
+
+  it('leaves legacy state without a ledger unverifiable after a grant', () => {
+    const state = createTestSimulation({ companyCashCents: 1_000 })
+
+    const next = grantDebugCompanyCash(state, 50_050)
+
+    expect(next.cashLedger).toBeUndefined()
+    expect(reconcileCompanyCash(next).verifiable).toBe(false)
   })
 })
 

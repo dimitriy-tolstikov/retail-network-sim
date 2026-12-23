@@ -73,7 +73,12 @@ export function repriceCatalogToTargetMargin(state: SimulationState): Simulation
   return syncMarketPricesFromTargetMargin(state)
 }
 
-/** Debug helper: credit company cash without affecting owner withdrawals. */
+/**
+ * Debug helper: credit company cash without affecting owner withdrawals.
+ * The grant is recorded in the cash ledger as an explicit manual adjustment so
+ * reconciliation stays honest instead of silently breaking. Legacy states
+ * without a ledger stay unverifiable.
+ */
 export function grantDebugCompanyCash(
   state: SimulationState,
   amountCents: number,
@@ -84,5 +89,18 @@ export function grantDebugCompanyCash(
       'Сумма чит-кода должна быть целым положительным числом копеек',
     )
   }
-  return adjustCompanyCash(state, amountCents)
+  const credited = adjustCompanyCash(state, amountCents)
+  const ledger = credited.cashLedger
+  if (!ledger) return credited
+
+  return {
+    ...credited,
+    cashLedger: {
+      ...ledger,
+      company: {
+        ...ledger.company,
+        manualAdjustmentCents: (ledger.company.manualAdjustmentCents ?? 0) + amountCents,
+      },
+    },
+  }
 }

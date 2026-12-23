@@ -1,4 +1,5 @@
-import type { Operation, SimulationState } from './types'
+import { companyCashEffect, ownerCashEffect } from './totals'
+import type { CashLedger, Operation, SimulationState } from './types'
 
 /**
  * Upper bound on persisted operations. Each simulated sale day creates one op per
@@ -18,8 +19,36 @@ function protectedOrderOperationIds(state: SimulationState): Set<string> {
 }
 
 /**
+ * Folds cash effects of dropped operations into the ledger anchor so
+ * reconciliation keeps covering the whole history. A state without a ledger
+ * (legacy save) stays without one: inventing an anchor from actual cash would
+ * only ever confirm itself.
+ */
+function archiveDroppedEffects(ledger: CashLedger, dropped: Operation[]): CashLedger {
+  if (dropped.length === 0) return ledger
+
+  let companyEffectCents = 0
+  let ownerEffectCents = 0
+  for (const op of dropped) {
+    companyEffectCents += companyCashEffect(op)
+    ownerEffectCents += ownerCashEffect(op)
+  }
+
+  return {
+    company: {
+      ...ledger.company,
+      archivedEffectCents: ledger.company.archivedEffectCents + companyEffectCents,
+    },
+    owner: {
+      ...ledger.owner,
+      archivedEffectCents: ledger.owner.archivedEffectCents + ownerEffectCents,
+    },
+  }
+}
+
+/**
  * Keeps the newest operations up to `maxOperations`, always retaining order ops
- * linked to pending deliveries.
+ * linked to pending deliveries. Effects of dropped operations move to cashLedger.
  */
 export function pruneOperations(
   state: SimulationState,
@@ -42,7 +71,19 @@ export function pruneOperations(
 
   const operations = state.operations.filter((op) => protectedIds.has(op.id) || tailIds.has(op.id))
 
-  return operations.length === state.operations.length ? state : { ...state, operations }
+  if (operations.length === state.operations.length) {
+    return state
+  }
+
+  const keptIds = new Set(operations.map((op) => op.id))
+  const dropped = state.operations.filter((op) => !keptIds.has(op.id))
+  const cashLedger = state.cashLedger ? archiveDroppedEffects(state.cashLedger, dropped) : undefined
+
+  return {
+    ...state,
+    operations,
+    ...(cashLedger ? { cashLedger } : {}),
+  }
 }
 
 export function countOperationsByType(operations: Operation[], type: Operation['type']): number {

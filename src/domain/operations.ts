@@ -95,6 +95,7 @@ export function applySale(state: SimulationState, input: SaleInput): SimulationS
     quantity: input.quantity,
     unitPriceCents: product.priceCents,
     totalRevenueCents,
+    taxCents: grossRevenueCents - totalRevenueCents,
   }
 
   const withStock = withUpdatedStore(state, nextStore)

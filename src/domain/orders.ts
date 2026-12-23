@@ -121,15 +121,42 @@ function removeOrderOperationsForPending(
   return operations.filter((op) => !(op.type === 'order' && op.pendingOrderId === pendingOrderId))
 }
 
+/** Shares a recorded duty proportionally to a target cost (keeps duty ≤ cost). */
+function dutyShareCents(dutyCents: number, costCents: number, targetCostCents: number): number {
+  if (costCents <= 0) return 0
+  return Math.round((dutyCents * targetCostCents) / costCents)
+}
+
+/** Duty and cost recorded by the order operations of one pending delivery. */
+function pendingOrderDuty(
+  state: SimulationState,
+  pending: PendingOrder,
+): { dutyCents: number; costCents: number } {
+  let dutyCents = 0
+  let costCents = 0
+  for (const op of state.operations) {
+    if (op.type === 'order' && op.pendingOrderId === pending.id) {
+      dutyCents += op.dutyCents ?? 0
+      costCents += op.totalCostCents
+    }
+  }
+  return { dutyCents, costCents }
+}
+
 function rewriteOrderOperationsToQuantity(
   state: SimulationState,
   pending: PendingOrder,
   quantity: number,
+  totalCostCents: number,
   at: string,
   operationId: string,
 ): SimulationState['operations'] {
+  const removed = state.operations.filter(
+    (op): op is OrderOperation => op.type === 'order' && op.pendingOrderId === pending.id,
+  )
+  const removedCostCents = removed.reduce((sum, op) => sum + op.totalCostCents, 0)
+  const removedDutyCents = removed.reduce((sum, op) => sum + (op.dutyCents ?? 0), 0)
   const without = removeOrderOperationsForPending(state.operations, pending.id)
-  const totalCostCents = pending.unitCostCents * quantity
   const operation: OrderOperation = {
     id: operationId,
     type: 'order',
@@ -139,6 +166,7 @@ function rewriteOrderOperationsToQuantity(
     quantity,
     unitCostCents: pending.unitCostCents,
     totalCostCents,
+    dutyCents: dutyShareCents(removedDutyCents, removedCostCents, totalCostCents),
     pendingOrderId: pending.id,
   }
   return [...without, operation]
@@ -177,6 +205,7 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
     quantity: input.quantity,
     unitCostCents,
     totalCostCents,
+    dutyCents: (unitCostCents - product.costCents) * input.quantity,
     pendingOrderId: existing?.id ?? input.orderId,
   }
 
@@ -236,6 +265,7 @@ export function updatePendingOrderQuantity(
 
   let next = state
   let operations = state.operations
+  let nextTotalCostCents: number
 
   if (delta > 0) {
     next = adjustCompanyCash(
@@ -243,6 +273,7 @@ export function updatePendingOrderQuantity(
       -deltaCost,
       `Недостаточно средств компании для заказа ${formatInteger(delta)} шт. «${product.name}»`,
     )
+    const { dutyCents, costCents } = pendingOrderDuty(state, pending)
     const operation: OrderOperation = {
       id: input.operationId,
       type: 'order',
@@ -252,15 +283,19 @@ export function updatePendingOrderQuantity(
       quantity: delta,
       unitCostCents: pending.unitCostCents,
       totalCostCents: deltaCost,
+      dutyCents: dutyShareCents(dutyCents, costCents, deltaCost),
       pendingOrderId: pending.id,
     }
     operations = [...next.operations, operation]
+    nextTotalCostCents = pending.totalCostCents + deltaCost
   } else {
     next = adjustCompanyCash(state, deltaCost)
+    nextTotalCostCents = pending.totalCostCents - deltaCost
     operations = rewriteOrderOperationsToQuantity(
       next,
       pending,
       input.quantity,
+      nextTotalCostCents,
       input.at,
       input.operationId,
     )
@@ -269,7 +304,7 @@ export function updatePendingOrderQuantity(
   const updated: PendingOrder = {
     ...pending,
     quantity: input.quantity,
-    totalCostCents: pending.unitCostCents * input.quantity,
+    totalCostCents: nextTotalCostCents,
   }
 
   return {

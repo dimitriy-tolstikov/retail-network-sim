@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
+import { setAdaptationEconomy } from './adaptationConfig'
 import { applySale, applyWithdraw } from './operations'
 import { DomainError, type Product, type SimulationState, type StoreState } from './types'
 
@@ -56,6 +57,29 @@ describe('applySale', () => {
       id: 'op-2',
       type: 'sale',
       totalRevenueCents: 20_000,
+    })
+  })
+
+  it('records gross tag price and withheld tax separately', () => {
+    const base = createState({
+      companyCashCents: 5_000_000,
+      store: { stockLots: [{ productId: milk.id, quantity: 5 }] },
+    })
+    const state = setAdaptationEconomy(base, { salesTaxRate: 0.25 })
+
+    const next = applySale(state, {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 2,
+      at: '2026-01-01T11:00:00.000Z',
+      operationId: 'op-2',
+    })
+
+    expect(next.companyCashCents).toBe(5_000_000 + 15_000)
+    expect(next.operations[0]).toMatchObject({
+      unitPriceCents: 10_000,
+      totalRevenueCents: 15_000,
+      taxCents: 5_000,
     })
   })
 

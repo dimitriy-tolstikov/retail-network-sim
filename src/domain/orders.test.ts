@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
+import { setAdaptationEconomy } from './adaptationConfig'
 import {
   cancelPendingOrder,
   deliverPendingOrders,
@@ -72,6 +73,25 @@ describe('placeOrder', () => {
       type: 'order',
       quantity: 10,
       totalCostCents: 70_000,
+    })
+  })
+
+  it('records duty paid on top of base catalog cost', () => {
+    const state = setAdaptationEconomy(makeState(), { supplyDutyRate: 0.1 })
+
+    const next = placeOrder(state, {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 10,
+      at: '2026-01-01T10:00:00.000Z',
+      operationId: 'op-order-1',
+      orderId: 'pending-1',
+    })
+
+    expect(next.operations[0]).toMatchObject({
+      unitCostCents: 7_700,
+      totalCostCents: 77_000,
+      dutyCents: 7_000,
     })
   })
 
@@ -239,6 +259,32 @@ describe('updatePendingOrderQuantity', () => {
     expect(next.companyCashCents).toBe(500_000 - 28_000)
     expect(next.operations.filter((op) => op.type === 'order')).toHaveLength(1)
     expect(next.operations[0]).toMatchObject({ quantity: 4, totalCostCents: 28_000 })
+  })
+
+  it('keeps duty proportional when reducing a pending order', () => {
+    const state = setAdaptationEconomy(makeState(), { supplyDutyRate: 0.1 })
+    const ordered = placeOrder(state, {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 10,
+      at: '2026-01-01T10:00:00.000Z',
+      operationId: 'op-order-1',
+      orderId: 'pending-1',
+    })
+
+    const next = updatePendingOrderQuantity(ordered, {
+      pendingOrderId: 'pending-1',
+      quantity: 4,
+      at: '2026-01-01T12:00:00.000Z',
+      operationId: 'op-order-2',
+    })
+
+    expect(next.operations.filter((op) => op.type === 'order')).toHaveLength(1)
+    expect(next.operations[0]).toMatchObject({
+      quantity: 4,
+      totalCostCents: 30_800,
+      dutyCents: 2_800,
+    })
   })
 
   it('rejects edits after the simulation day has advanced past placement day', () => {

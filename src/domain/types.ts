@@ -164,6 +164,43 @@ export interface PendingOrder {
   arriveOnDay: number
 }
 
+/**
+ * Per-account anchor for cash reconciliation: the balance at ledger start plus
+ * cash effects of operations that were dropped from history by pruning.
+ */
+export interface CashLedgerAccount {
+  /** Balance when the ledger was created (cents). */
+  openingCents: MoneyCents
+  /** Sum of cash effects of operations no longer present in `operations`. */
+  archivedEffectCents: MoneyCents
+  /** Cash moved outside operations (debug grants), recorded explicitly. */
+  manualAdjustmentCents?: MoneyCents
+}
+
+/**
+ * Anchor that lets reconcileCompanyCash/reconcileOwnerCash verify balances
+ * against operation history. Optional: legacy saves have no anchor and are
+ * reported as unverifiable instead of pretending to reconcile.
+ */
+export interface CashLedger {
+  company: CashLedgerAccount
+  owner: CashLedgerAccount
+}
+
+/**
+ * Outcome of the last multi-day simulation run that stopped early
+ * (for example, when rent could not be paid). Transient: cleared by the next
+ * successful run or explicitly by clearSimulationNotice, and not restored
+ * from storage.
+ */
+export interface SimulationRunNotice {
+  /** Simulation day that could not be completed. */
+  day: number
+  code: DomainErrorCode
+  /** Human-readable reason shown to the user. */
+  message: string
+}
+
 export interface SimulationState {
   stage: BusinessStage
   /** Simulation day counter; starts at 1 */
@@ -188,6 +225,13 @@ export interface SimulationState {
   cityMap?: CityMapState
   /** Last N days of gross sale revenue (newest last) */
   dailyRevenueHistory?: DailyRevenueSnapshot[]
+  /**
+   * Cash reconciliation anchor. Created with a fresh simulation; absent on
+   * legacy saves (reconciliation then reports "unverifiable").
+   */
+  cashLedger?: CashLedger
+  /** Why the last simulation run stopped early; null after a successful run. */
+  lastRunNotice?: SimulationRunNotice | null
 }
 
 export interface DailyRevenueSnapshot {
@@ -222,8 +266,14 @@ export interface OrderOperation extends OperationBase {
   type: 'order'
   productId: ProductId
   quantity: number
+  /** Landed cost per unit (base cost + supply duty). */
   unitCostCents: MoneyCents
   totalCostCents: MoneyCents
+  /**
+   * Supply duty included in totalCostCents above the base catalog cost.
+   * Optional: operations saved before schema v5 have no breakdown (treated as 0).
+   */
+  dutyCents?: MoneyCents
   pendingOrderId: string
 }
 
@@ -241,8 +291,15 @@ export interface SaleOperation extends OperationBase {
   type: 'sale'
   productId: ProductId
   quantity: number
+  /** Tag price per unit before tax. */
   unitPriceCents: MoneyCents
+  /** Net revenue actually received (gross − tax). */
   totalRevenueCents: MoneyCents
+  /**
+   * Tax withheld: gross (unitPriceCents × quantity) − totalRevenueCents.
+   * Optional: operations saved before schema v5 have no breakdown (derived on import).
+   */
+  taxCents?: MoneyCents
 }
 
 export interface WithdrawOperation extends OperationBase {
