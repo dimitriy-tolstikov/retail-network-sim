@@ -31,12 +31,22 @@ const SAVE_ERROR_MESSAGE =
 const EXTERNAL_STATE_ERROR_MESSAGE =
   'Не удалось применить состояние из другой вкладки: сохранённые данные повреждены.'
 
-function resolveInitialState(fallback?: SimulationState): SimulationState {
-  return loadState() ?? fallback ?? createInitialState()
+function resolveInitialState(
+  fallback?: SimulationState,
+  preloaded?: SimulationState,
+): SimulationState {
+  // The boot gate already read storage and generated the city map: reuse its
+  // result instead of parsing and generating everything a second time.
+  return preloaded ?? loadState() ?? fallback ?? createInitialState()
 }
 
-export function useSimulationState(initialState?: SimulationState): UseSimulationStateResult {
-  const [state, setState] = useState<SimulationState>(() => resolveInitialState(initialState))
+export function useSimulationState(
+  initialState?: SimulationState,
+  preloadedState?: SimulationState,
+): UseSimulationStateResult {
+  const [state, setState] = useState<SimulationState>(() =>
+    resolveInitialState(initialState, preloadedState),
+  )
   const [error, setError] = useState<string | null>(null)
   // The state object currently known to be persisted. The save effect skips it,
   // so syncing memory with storage (another tab, trimmed save) cannot loop.

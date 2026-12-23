@@ -8,10 +8,13 @@ describe('App', () => {
     localStorage.clear()
   })
 
-  it('mounts the simulator shell with main nav and settings gear', async () => {
+  it('shows the boot loader, then mounts the simulator shell with main nav and settings gear', async () => {
     const { user } = renderUi(<App />)
 
-    expect(screen.getByRole('heading', { name: 'Симулятор розничной сети' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Загрузка симулятора' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { name: 'Симулятор розничной сети' }),
+    ).toBeInTheDocument()
     expect(document.querySelector('.ant-layout-header')).toBeNull()
     expect(screen.getByLabelText('Деньги компании')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Главная' })).toBeInTheDocument()
@@ -27,7 +30,7 @@ describe('App', () => {
   it('navigates to operations for orders (no manual sale)', async () => {
     const { user } = renderUi(<App />)
 
-    await user.click(screen.getByRole('tab', { name: 'Операции' }))
+    await user.click(await screen.findByRole('tab', { name: 'Операции' }))
 
     expect(screen.getByRole('button', { name: 'Заказать товар' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Продать' })).not.toBeInTheDocument()

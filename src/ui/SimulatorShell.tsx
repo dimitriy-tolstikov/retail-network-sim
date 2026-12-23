@@ -37,6 +37,8 @@ function AnalyticsScreenFallback() {
 
 export interface SimulatorShellProps {
   initialState?: SimulationState
+  /** State prepared by the boot gate; takes precedence over storage on first render. */
+  preloadedState?: SimulationState
 }
 
 function formatAdaptationSummary(state: SimulationState): string {
@@ -48,9 +50,9 @@ function formatAdaptationSummary(state: SimulationState): string {
   return min === max ? fmt(min) : `${fmt(min)}–${fmt(max)}`
 }
 
-export function SimulatorShell({ initialState }: SimulatorShellProps) {
+export function SimulatorShell({ initialState, preloadedState }: SimulatorShellProps) {
   const { state, error, clearError, runDomainAction, exportJson, importJson, resetState } =
-    useSimulationState(initialState)
+    useSimulationState(initialState, preloadedState)
   const [screen, setScreen] = useState<ScreenKey>('overview')
   const [adaptationOpen, setAdaptationOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)

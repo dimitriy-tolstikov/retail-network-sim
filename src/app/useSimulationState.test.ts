@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_OPERATIONS, placeOrder, type Operation } from '@/domain'
-import { STORAGE_KEY, clearState, exportStateJson, loadState } from '@/storage'
+import { STORAGE_KEY, clearState, exportStateJson, loadState, saveState } from '@/storage'
 import { createTestSimulation } from '@/test/fixtures'
 import { useSimulationState } from './useSimulationState'
 
@@ -39,6 +39,16 @@ describe('useSimulationState', () => {
     expect(result.current.state.stage).toBe('stall')
     expect(result.current.state.companyCashCents).toBe(10_000)
     expect(result.current.error).toBeNull()
+  })
+
+  it('uses the preloaded state from the boot gate without writing it back', () => {
+    saveState(createTestSimulation({ companyCashCents: 111 }))
+    const preloaded = createTestSimulation({ companyCashCents: 222 })
+
+    const { result } = renderHook(() => useSimulationState(undefined, preloaded))
+
+    expect(result.current.state.companyCashCents).toBe(222)
+    expect(loadState()?.companyCashCents).toBe(111)
   })
 
   it('saves state after a successful domain action', async () => {

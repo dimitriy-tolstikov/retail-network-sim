@@ -1,6 +1,7 @@
 import { ConfigProvider, Layout, theme } from 'antd'
 import ruRU from 'antd/locale/ru_RU'
 import { SimulatorShell } from '@/ui/SimulatorShell'
+import { BootGate } from './BootGate'
 import { ErrorBoundary } from './ErrorBoundary'
 
 const { Content } = Layout
@@ -19,13 +20,22 @@ export function App() {
       }}
     >
       <ErrorBoundary>
-        <Layout style={{ minHeight: '100vh' }}>
-          <Content
-            style={{ padding: '12px 20px 24px', maxWidth: 1120, width: '100%', margin: '0 auto' }}
-          >
-            <SimulatorShell />
-          </Content>
-        </Layout>
+        <BootGate>
+          {(bootedState) => (
+            <Layout style={{ minHeight: '100vh' }}>
+              <Content
+                style={{
+                  padding: '12px 20px 24px',
+                  maxWidth: 1120,
+                  width: '100%',
+                  margin: '0 auto',
+                }}
+              >
+                <SimulatorShell preloadedState={bootedState} />
+              </Content>
+            </Layout>
+          )}
+        </BootGate>
       </ErrorBoundary>
     </ConfigProvider>
   )
