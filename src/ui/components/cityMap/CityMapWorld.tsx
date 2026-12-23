@@ -220,6 +220,16 @@ export const CityMapWorld = memo(function CityMapWorld({
                 ) : null}
               </>
             ) : null}
+            {emphasis ? (
+              <IsoCellHoverEmphasis
+                cx={cx}
+                cy={cy}
+                layout={layout}
+                block={cell.block}
+                variant={emphasis}
+                showBuildingHeights={showBuildingHeights}
+              />
+            ) : null}
             {playerStore ? (
               <g
                 data-cell-x={pos.x}
@@ -262,16 +272,6 @@ export const CityMapWorld = memo(function CityMapWorld({
                   })()}
                 </title>
               </g>
-            ) : null}
-            {emphasis ? (
-              <IsoCellHoverEmphasis
-                cx={cx}
-                cy={cy}
-                layout={layout}
-                block={cell.block}
-                variant={emphasis}
-                showBuildingHeights={showBuildingHeights}
-              />
             ) : null}
           </g>
         )
@@ -447,13 +447,14 @@ export const CityMapWorld = memo(function CityMapWorld({
             x={cx}
             y={markerY + 3}
             textAnchor="middle"
-            fontSize={7}
+            fontSize={8.5}
             fill="#fff"
-            stroke="rgba(15, 23, 42, 0.45)"
-            strokeWidth={0.8}
+            stroke="#0f766e"
+            strokeWidth={1.15}
             strokeLinejoin="round"
             paintOrder="stroke"
-            fontWeight={700}
+            fontWeight={900}
+            letterSpacing={0.2}
             fontFamily="ui-sans-serif, system-ui"
             pointerEvents="none"
           >

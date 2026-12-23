@@ -203,6 +203,32 @@ describe('CityMapDiagram', () => {
     expect(youIndex).toBeGreaterThan(rivalIndex)
   })
 
+  it('renders the player marker bold with a contrast halo', () => {
+    renderUi(<CityMapDiagram state={createTestSimulation()} />)
+    const svg = screen.getByRole('img', { name: /изометрическая карта/i })
+    const you = Array.from(svg.querySelectorAll('text')).find((el) => el.textContent === 'ВЫ')
+
+    expect(you).toBeDefined()
+    expect(Number(you!.getAttribute('font-weight'))).toBeGreaterThanOrEqual(800)
+    expect(Number(you!.getAttribute('font-size'))).toBeGreaterThanOrEqual(8)
+    expect(you!.getAttribute('paint-order')).toBe('stroke')
+    expect(you!.getAttribute('stroke')).not.toBe('none')
+  })
+
+  it('draws the active-store highlight under the stall kiosk', () => {
+    const state = createTestSimulation()
+    renderUi(<CityMapDiagram state={state} activeStoreId={state.stores[0]!.id} />)
+    const svg = screen.getByRole('img', { name: /изометрическая карта/i })
+    const emphasis = svg.querySelector('.iso-cell-emphasis')
+    const kiosk = svg.querySelector('.iso-stall-kiosk')
+
+    expect(emphasis).not.toBeNull()
+    expect(kiosk).not.toBeNull()
+    expect(
+      emphasis!.compareDocumentPosition(kiosk!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
   it('draws district labels with a contrast halo', () => {
     renderUi(<CityMapDiagram state={createTestSimulation()} />)
     const svg = screen.getByRole('img', { name: /изометрическая карта/i })
