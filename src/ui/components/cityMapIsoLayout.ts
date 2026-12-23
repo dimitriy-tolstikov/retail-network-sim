@@ -498,6 +498,21 @@ export function clampZoomedViewBox(vb: ViewBox, init: ViewBox, factor: number): 
   return { ...vb, w: nw, h: nh }
 }
 
+/** Keeps at least 30% of the initial city framing visible when panning. */
+export function clampPannedViewBox(vb: ViewBox, init: ViewBox): ViewBox {
+  const overlapW = Math.min(vb.w, init.w) * 0.3
+  const overlapH = Math.min(vb.h, init.h) * 0.3
+  const minX = init.x + init.w - overlapW - vb.w
+  const maxX = init.x + overlapW
+  const minY = init.y + init.h - overlapH - vb.h
+  const maxY = init.y + overlapH
+  return {
+    ...vb,
+    x: Math.min(Math.max(vb.x, minX), maxX),
+    y: Math.min(Math.max(vb.y, minY), maxY),
+  }
+}
+
 export function zoomViewBoxAtPoint(
   vb: ViewBox,
   init: ViewBox,

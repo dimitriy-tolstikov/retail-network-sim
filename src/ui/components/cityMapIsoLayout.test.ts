@@ -21,9 +21,23 @@ import {
   competitorLabelLeaderStart,
   competitorLabelTagWidth,
   layoutCompetitorLabels,
+  clampPannedViewBox,
+  type ViewBox,
 } from './cityMapIsoLayout'
 
 describe('cityMapIsoLayout', () => {
+  it('clamps pan so part of the city stays visible', () => {
+    const init: ViewBox = { x: 0, y: 0, w: 400, h: 300 }
+    // Pan far right: view must keep at least the required overlap with init.
+    const far = clampPannedViewBox({ x: 5000, y: -3000, w: 400, h: 300 }, init)
+    expect(far.w).toBeCloseTo(400)
+    expect(far.x).toBeLessThanOrEqual(init.x + init.w - 0.3 * init.w + 1e-9)
+    expect(far.y).toBeGreaterThanOrEqual(init.y + 0.3 * init.h - 300 + -1e-9)
+    // Within bounds: unchanged.
+    const near = clampPannedViewBox({ x: 50, y: 20, w: 400, h: 300 }, init)
+    expect(near).toEqual({ x: 50, y: 20, w: 400, h: 300 })
+  })
+
   it('orders cells back-to-front by x+y depth', () => {
     const cells = isoCellsByDepth(3, 3)
     expect(cells[0]).toEqual({ x: 0, y: 0 })

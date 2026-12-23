@@ -54,6 +54,7 @@ import {
   COMPETITOR_TAG_H,
   COMPETITOR_TAG_STROKE,
   COMPETITOR_TAG_STROKE_COLOR,
+  clampPannedViewBox,
   competitorLabelTagWidth,
   computeIsoInitialViewBox,
   isoBlockStyleForCell,
@@ -195,6 +196,10 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
     )
 
     const [viewBox, setViewBox] = useState<ViewBox>(() => ({ ...initialViewBox }))
+    // Re-frame when the city map changes (regeneration / layout migration).
+    useEffect(() => {
+      setViewBox({ ...initialViewBox })
+    }, [initialViewBox])
     const [isDragging, setIsDragging] = useState(false)
     const hostRef = useRef<HTMLDivElement>(null)
     const pinchSession = useRef<{ distance: number } | null>(null)
@@ -241,9 +246,11 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
 
     const focusOnPosition = useCallback(
       (position: MapPosition) => {
-        setViewBox((vb) => viewBoxFocusedOnCell(position, layout, vb))
+        setViewBox((vb) =>
+          clampPannedViewBox(viewBoxFocusedOnCell(position, layout, vb), initialViewBox),
+        )
       },
-      [layout],
+      [layout, initialViewBox],
     )
 
     useImperativeHandle(
@@ -447,11 +454,16 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       if (!rect) return
       const scaleX = session.startVb.w / rect.width
       const scaleY = session.startVb.h / rect.height
-      setViewBox({
-        ...session.startVb,
-        x: session.startVb.x - dx * scaleX,
-        y: session.startVb.y - dy * scaleY,
-      })
+      setViewBox(
+        clampPannedViewBox(
+          {
+            ...session.startVb,
+            x: session.startVb.x - dx * scaleX,
+            y: session.startVb.y - dy * scaleY,
+          },
+          initialViewBox,
+        ),
+      )
     }
 
     const endHostPointer = (e: ReactPointerEvent<HTMLDivElement>): void => {
