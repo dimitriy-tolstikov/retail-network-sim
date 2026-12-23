@@ -201,6 +201,24 @@ describe('updateAdaptationAfterSales', () => {
     expect(next.adaptation.demandMultipliers[milkId]).toBe(1)
     expect(next.adaptation.demandMultipliers[breadId]).toBe(1.2)
   })
+
+  it('normalizes sales summed across stores by the store count', () => {
+    const state = stateWithAdaptation({
+      baselineDemand: { [milkId]: 5 },
+      demandMultipliers: { [milkId]: 1 },
+      marketPriceCents: {},
+    })
+
+    const oneStore = updateAdaptationAfterSales(state, [{ productId: milkId, quantity: 10 }])
+    const twoStores = updateAdaptationAfterSales(state, [{ productId: milkId, quantity: 20 }], {
+      storeCount: 2,
+    })
+
+    // 20 units from 2 stores = 10 per store, same ratio as 10 units from 1 store.
+    expect(twoStores.adaptation.demandMultipliers[milkId]).toBeCloseTo(
+      oneStore.adaptation.demandMultipliers[milkId]!,
+    )
+  })
 })
 
 describe('resetAdaptation', () => {

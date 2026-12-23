@@ -262,7 +262,7 @@ describe('runAutomation', () => {
     expect(next.pendingOrders).toHaveLength(0)
   })
 
-  it('skips silently when store cannot afford the order (no ops)', () => {
+  it('logs a visible automation entry when the order cannot be afforded', () => {
     const rule: AutomationRule = {
       id: 'rule-1',
       productId: milk.id,
@@ -288,9 +288,20 @@ describe('runAutomation', () => {
       { at: '2026-01-02T12:00:00.000Z', idFactory: () => 'id-1' },
     )
 
-    expect(next.operations).toHaveLength(0)
     expect(next.pendingOrders).toHaveLength(0)
+    expect(next.operations.filter((op) => op.type === 'order')).toHaveLength(0)
     expect(next.companyCashCents).toBe(100)
+
+    const automation = next.operations.find((op) => op.type === 'automation')
+    expect(automation).toBeDefined()
+    expect(automation?.description).toMatch(/Автозаказ не выполнен/i)
+    expect(automation?.description).toMatch(/недостаточно средств/i)
+    expect(automation?.description).toContain('Молоко')
+    expect(automation).toMatchObject({
+      type: 'automation',
+      ruleId: 'rule-1',
+      storeId: 'store-1',
+    })
   })
 
   it('runs enabled rules for each store independently', () => {

@@ -5,8 +5,8 @@ import { getStoreStockQuantity } from './automation'
 import { getDailyDemandForStore } from './demand'
 import { DAILY_RENT_CENTS, DAILY_WAREHOUSE_STORAGE_CENTS } from './economy'
 import { MAX_OPERATIONS } from './operationHistory'
-import { simulateDays } from './simulate'
-import type { AutomationRule, SimulationState } from './types'
+import { clearSimulationNotice, simulateDays } from './simulate'
+import { type AutomationRule, type SimulationState } from './types'
 
 const milk = {
   id: 'prod-milk',
@@ -36,7 +36,7 @@ function makeState(overrides: Partial<SimulationState> = {}): SimulationState {
 }
 
 describe('simulateDays', () => {
-  it('sells daily demand, charges rent, increments day, adapts once at end', () => {
+  it('sells daily demand, charges rent, increments day, adapts after each day', () => {
     let n = 0
     const start = makeState({ day: 1 })
     const next = simulateDays(start, {
@@ -45,28 +45,60 @@ describe('simulateDays', () => {
       nowIso: '2026-01-01T00:00:00.000Z',
     })
 
-    const demandPerDay = getDailyDemandForStore(start, 'store-1', milk.id)
-    const sold = demandPerDay * 2
+    const sales = next.operations.filter((op) => op.type === 'sale')
+    const sold = sales.reduce((sum, op) => sum + op.quantity, 0)
+    const revenue = sales.reduce((sum, op) => sum + op.totalRevenueCents, 0)
+
     expect(getStoreStockQuantity(next.stores[0]!, milk.id)).toBe(20 - sold)
     expect(next.companyCashCents).toBe(
-      10_000_000 +
-        sold * 10_000 -
-        DAILY_RENT_CENTS.stall * 2 -
-        DAILY_WAREHOUSE_STORAGE_CENTS.stall * 2,
+      10_000_000 + revenue - DAILY_RENT_CENTS.stall * 2 - DAILY_WAREHOUSE_STORAGE_CENTS.stall * 2,
     )
     expect(next.day).toBe(3)
-    expect(next.operations.filter((op) => op.type === 'sale')).toHaveLength(2)
+    expect(sales).toHaveLength(2)
     expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(2)
     expect(next.operations.filter((op) => op.type === 'storage')).toHaveLength(2)
 
+    // Adaptation runs after every day with that day's sales (one store here).
     const baseline = start.adaptation.baselineDemand[milk.id]!
     const sensitivity = start.adaptation.economy!.demandSensitivity
     const newWeight = Math.min(0.95, Math.max(0.05, 0.3 * sensitivity))
-    const expectedMultiplier = Math.min(
-      2,
-      Math.max(0.5, (1 - newWeight) * 1 + newWeight * (sold / baseline)),
-    )
+    let expectedMultiplier = 1
+    for (const sale of sales) {
+      expectedMultiplier = Math.min(
+        2,
+        Math.max(
+          0.5,
+          (1 - newWeight) * expectedMultiplier + newWeight * (sale.quantity / baseline),
+        ),
+      )
+    }
     expect(next.adaptation.demandMultipliers[milk.id]).toBeCloseTo(expectedMultiplier)
+  })
+
+  it('adapts per day so 1-day and 30-day runs at the same daily demand give the same multiplier', () => {
+    // Shop stage without a map position (no location factor), no competitors
+    // (market price stays equal to our tag), no inflation: demand === baseline.
+    const base = makeState()
+    const start = makeState({
+      stage: 'shop',
+      companyCashCents: 100_000_000,
+      cityMap: { ...base.cityMap!, competitors: [] },
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Магазин №1',
+          stockLots: [{ productId: milk.id, quantity: 10_000 }],
+        },
+      ],
+    })
+    let n = 0
+    const oneDay = simulateDays(start, { days: 1, idFactory: () => `id-${++n}` })
+    const thirtyDays = simulateDays(start, { days: 30, idFactory: () => `id-${++n}` })
+
+    expect(oneDay.adaptation.demandMultipliers[milk.id]).toBe(1)
+    expect(thirtyDays.adaptation.demandMultipliers[milk.id]).toBeCloseTo(
+      oneDay.adaptation.demandMultipliers[milk.id]!,
+    )
   })
 
   it('sells partial quantity when stock < demand; next day starts at zero', () => {
@@ -179,6 +211,64 @@ describe('simulateDays', () => {
 
   it('rejects non-positive day counts', () => {
     expect(() => simulateDays(makeState(), { days: 0, idFactory: () => 'id' })).toThrow(/дней/i)
+  })
+
+  it('stops on the day rent cannot be paid, keeps completed days and records a notice', () => {
+    const dailyExpense = DAILY_RENT_CENTS.stall + DAILY_WAREHOUSE_STORAGE_CENTS.stall
+    let n = 0
+    const start = makeState({
+      day: 1,
+      companyCashCents: dailyExpense,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
+    })
+
+    const next = simulateDays(start, {
+      days: 5,
+      idFactory: () => `id-${++n}`,
+      nowIso: '2026-01-01T00:00:00.000Z',
+    })
+
+    // Day 1 was fully paid and kept; the run stopped at the start of day 2.
+    expect(next.day).toBe(2)
+    expect(next.companyCashCents).toBe(0)
+    expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(1)
+    expect(next.operations.filter((op) => op.type === 'storage')).toHaveLength(1)
+    // Day 2 was rolled back completely: its revenue snapshot is not kept.
+    expect(next.dailyRevenueHistory).toHaveLength(1)
+    expect(next.dailyRevenueHistory?.[0]?.day).toBe(1)
+    expect(next.lastRunNotice).toMatchObject({ day: 2, code: 'INSUFFICIENT_CASH' })
+    expect(next.lastRunNotice?.message).toMatch(/аренд/i)
+  })
+
+  it('clears the previous run notice on the next successful run', () => {
+    let n = 0
+    const start = makeState({
+      lastRunNotice: {
+        day: 7,
+        code: 'INSUFFICIENT_CASH',
+        message: 'Аренда не оплачена',
+      },
+    })
+
+    const next = simulateDays(start, { days: 1, idFactory: () => `id-${++n}` })
+
+    expect(next.lastRunNotice).toBeNull()
+  })
+
+  it('clearSimulationNotice drops the notice without touching the rest of the state', () => {
+    const state = makeState({
+      lastRunNotice: {
+        day: 3,
+        code: 'INSUFFICIENT_CASH',
+        message: 'Аренда не оплачена',
+      },
+    })
+
+    const cleared = clearSimulationNotice(state)
+
+    expect(cleared.lastRunNotice).toBeNull()
+    expect(cleared.day).toBe(state.day)
+    expect(cleared.companyCashCents).toBe(state.companyCashCents)
   })
 
   it('caps operations history after many simulated days', () => {

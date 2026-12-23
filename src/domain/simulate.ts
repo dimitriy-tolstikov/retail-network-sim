@@ -26,11 +26,12 @@ export interface SimulateDaysOptions {
  * 2. Write off expired perishable lots.
  * 3. For each store × catalog product: sell min(demand, stock) via applySale (FIFO).
  * 4. Charge daily rent and warehouse storage per store.
- * 5. runAutomation: place delayed orders for the next day when stock is low.
- * 5. day += 1
+ * 5. Adapt demand multipliers from that day's sales (baseline is per store).
+ * 6. runAutomation: place delayed orders for the next day when stock is low.
+ * 7. day += 1
  *
- * After the full batch: updateAdaptationAfterSales once so adaptation affects
- * only future simulations.
+ * Adaptation is applied after every day, so the result does not depend on how
+ * many days are simulated in one batch and it only affects later days.
  */
 export function simulateDays(
   state: SimulationState,
@@ -41,68 +42,94 @@ export function simulateDays(
   }
 
   const baseIso = options.nowIso ?? new Date().toISOString()
-  let next = ensureCityMap(state)
-  const aggregatedSales: ProductSales[] = []
+  let next: SimulationState = { ...ensureCityMap(state), lastRunNotice: null }
 
   for (let dayOffset = 0; dayOffset < options.days; dayOffset += 1) {
     const at = dayTimestamp(baseIso, dayOffset)
-    const daySales: ProductSales[] = []
+    // Snapshot before the day: if a daily expense cannot be paid, only this
+    // day is rolled back and all completed days are kept.
+    const dayStart = next
 
-    next = deliverPendingOrders(next, { at, idFactory: options.idFactory })
-    next = expirePerishableStock(next, { at, idFactory: options.idFactory })
-    next = simulateCompetitorEconomyDay(next)
+    try {
+      const daySales: ProductSales[] = []
 
-    let dayRevenueCents = 0
-    let dayUnitsSold = 0
+      next = deliverPendingOrders(next, { at, idFactory: options.idFactory })
+      next = expirePerishableStock(next, { at, idFactory: options.idFactory })
+      next = simulateCompetitorEconomyDay(next)
 
-    for (const store of next.stores) {
-      for (const product of next.catalog) {
-        const demand = getDailyDemandForStore(next, store.id, product.id)
-        if (demand <= 0) continue
+      let dayRevenueCents = 0
+      let dayUnitsSold = 0
 
-        const currentStore = next.stores.find((item) => item.id === store.id)!
-        const available = getStoreStockQuantity(currentStore, product.id)
-        const quantity = Math.min(demand, available)
-        if (quantity <= 0) continue
+      for (const store of next.stores) {
+        for (const product of next.catalog) {
+          const demand = getDailyDemandForStore(next, store.id, product.id)
+          if (demand <= 0) continue
 
-        const beforeOps = next.operations.length
-        next = applySale(next, {
-          storeId: store.id,
-          productId: product.id,
-          quantity,
-          at,
-          operationId: options.idFactory(),
-        })
-        const newSale = next.operations.slice(beforeOps).find((op) => op.type === 'sale')
-        if (newSale && newSale.type === 'sale') {
-          dayRevenueCents += newSale.totalRevenueCents
-          dayUnitsSold += quantity
+          const currentStore = next.stores.find((item) => item.id === store.id)!
+          const available = getStoreStockQuantity(currentStore, product.id)
+          const quantity = Math.min(demand, available)
+          if (quantity <= 0) continue
+
+          const beforeOps = next.operations.length
+          next = applySale(next, {
+            storeId: store.id,
+            productId: product.id,
+            quantity,
+            at,
+            operationId: options.idFactory(),
+          })
+          const newSale = next.operations.slice(beforeOps).find((op) => op.type === 'sale')
+          if (newSale && newSale.type === 'sale') {
+            dayRevenueCents += newSale.totalRevenueCents
+            dayUnitsSold += quantity
+          }
+          daySales.push({ productId: product.id, quantity })
         }
-        const sale = { productId: product.id, quantity }
-        aggregatedSales.push(sale)
-        daySales.push(sale)
       }
-    }
 
-    const history = [
-      ...(next.dailyRevenueHistory ?? []),
-      { day: next.day, revenueCents: dayRevenueCents, unitsSold: dayUnitsSold },
-    ]
-    next = {
-      ...next,
-      dailyRevenueHistory: history.length > 60 ? history.slice(-60) : history,
-    }
+      // Adapt after the day's sales, before the next day computes demand.
+      next = updateAdaptationAfterSales(next, daySales, { storeCount: next.stores.length })
 
-    next = recordDailySales(next, daySales)
-    next = chargeDailyRent(next, { at, idFactory: options.idFactory })
-    next = chargeDailyWarehouseStorage(next, { at, idFactory: options.idFactory })
-    next = runAutomation(next, { at, idFactory: options.idFactory })
-    next = applyDailyInflation(next)
-    next = { ...next, day: next.day + 1 }
+      const history = [
+        ...(next.dailyRevenueHistory ?? []),
+        { day: next.day, revenueCents: dayRevenueCents, unitsSold: dayUnitsSold },
+      ]
+      next = {
+        ...next,
+        dailyRevenueHistory: history.length > 60 ? history.slice(-60) : history,
+      }
+
+      next = recordDailySales(next, daySales)
+      next = chargeDailyRent(next, { at, idFactory: options.idFactory })
+      next = chargeDailyWarehouseStorage(next, { at, idFactory: options.idFactory })
+      next = runAutomation(next, { at, idFactory: options.idFactory })
+      next = applyDailyInflation(next)
+      next = { ...next, day: next.day + 1 }
+    } catch (caught) {
+      if (caught instanceof DomainError && caught.code === 'INSUFFICIENT_CASH') {
+        next = {
+          ...dayStart,
+          lastRunNotice: {
+            day: dayStart.day,
+            code: caught.code,
+            message: caught.message,
+          },
+        }
+        break
+      }
+      throw caught
+    }
   }
 
-  const adapted = updateAdaptationAfterSales(next, aggregatedSales)
-  return pruneOperations(adapted)
+  return pruneOperations(next)
+}
+
+/** Drops the notice left by an interrupted simulation run. */
+export function clearSimulationNotice(state: SimulationState): SimulationState {
+  if (state.lastRunNotice == null) {
+    return state
+  }
+  return { ...state, lastRunNotice: null }
 }
 
 function dayTimestamp(baseIso: string, dayOffset: number): string {

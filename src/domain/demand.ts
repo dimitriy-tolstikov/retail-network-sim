@@ -148,16 +148,30 @@ export interface ProductSales {
   quantity: number
 }
 
+export interface AdaptAfterSalesOptions {
+  /**
+   * Number of stores the sales were aggregated from. Baseline demand is per
+   * store, so sold units are averaged across stores before comparing.
+   * Defaults to 1.
+   */
+  storeCount?: number
+}
+
 /**
  * Nudges demand multipliers from recent sales volume vs baseline.
  * Affects only future demand; does not rewrite past operations.
  *
- * multiplier = clamp(0.5..2.0, 0.7×old + 0.3×(sold/baseline))
+ * Call it once per simulated day with that day's sales (not once per batch),
+ * otherwise the ratio grows with the run length and multipliers hit the cap.
+ *
+ * multiplier = clamp(0.5..2.0, 0.7×old + 0.3×(sold / (baseline × stores)))
  */
 export function updateAdaptationAfterSales(
   state: SimulationState,
   sales: ProductSales[],
+  options: AdaptAfterSalesOptions = {},
 ): SimulationState {
+  const storeCount = Math.max(1, options.storeCount ?? 1)
   const soldByProduct: Record<string, number> = {}
   for (const sale of sales) {
     if (sale.quantity <= 0) continue
@@ -175,7 +189,7 @@ export function updateAdaptationAfterSales(
     const oldWeight = 1 - newWeight
 
     const oldMultiplier = demandMultipliers[productId] ?? 1
-    const ratio = sold / baseline
+    const ratio = sold / (baseline * storeCount)
     const next = oldWeight * oldMultiplier + newWeight * ratio
     demandMultipliers[productId] = clamp(next, MULTIPLIER_MIN, MULTIPLIER_MAX)
   }

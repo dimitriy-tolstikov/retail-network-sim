@@ -207,7 +207,8 @@ export function previewAutomation(
 /**
  * For each enabled rule × store: if stock(product) < minStock, place a delayed order.
  * On success, append an automation operation linked to the order.
- * On insufficient cash (or other domain failure), skip that rule/store with no ops.
+ * On insufficient cash, skip the order but append an automation operation that
+ * explains why, so the failure stays visible in the history.
  */
 export function runAutomation(
   state: SimulationState,
@@ -234,6 +235,20 @@ export function runAutomation(
       })
     } catch (error) {
       if (error instanceof DomainError && error.code === 'INSUFFICIENT_CASH') {
+        const productName =
+          next.catalog.find((product) => product.id === item.productId)?.name ?? item.productId
+        const failedOp: AutomationOperation = {
+          id: options.idFactory(),
+          type: 'automation',
+          storeId: item.storeId,
+          createdAt: options.at,
+          ruleId: item.ruleId,
+          description: `Автозаказ не выполнен: недостаточно средств для заказа ${formatInteger(item.quantity)} шт. «${productName}»`,
+        }
+        next = {
+          ...next,
+          operations: [...next.operations, failedOp],
+        }
         continue
       }
       throw error
