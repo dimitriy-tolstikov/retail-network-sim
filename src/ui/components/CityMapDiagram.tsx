@@ -659,6 +659,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
               showCompetitorLabels={showCompetitorLabels}
               showBuildingHeights={showBuildingHeights}
               showTurnover={showTurnover}
+              heatLayer={layerMode !== 'districts'}
               hovered={hovered}
               selected={selected}
               activeStoreId={activeStoreId}

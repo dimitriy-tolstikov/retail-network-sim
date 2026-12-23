@@ -63,6 +63,8 @@ export interface CityMapWorldProps {
   showCompetitorLabels: boolean
   showBuildingHeights: boolean
   showTurnover: boolean
+  /** Demand/competition heat layers also tint the buildings, not only plates. */
+  heatLayer: boolean
   hovered: MapPosition | null
   selected?: StorePlacement | null
   activeStoreId?: string
@@ -105,6 +107,7 @@ export const CityMapWorld = memo(function CityMapWorld({
   showCompetitorLabels,
   showBuildingHeights,
   showTurnover,
+  heatLayer,
   hovered,
   selected,
   activeStoreId,
@@ -181,7 +184,24 @@ export const CityMapWorld = memo(function CityMapWorld({
               overlayFill={cell.overlayFill}
             />
             {building ? (
-              <IsoBuildingPrism cx={cx} cy={cy} layout={layout} building={building} />
+              <>
+                <IsoBuildingPrism cx={cx} cy={cy} layout={layout} building={building} />
+                {heatLayer && cell.overlayFill !== 'transparent' ? (
+                  <IsoBuildingPrism
+                    cx={cx}
+                    cy={cy}
+                    layout={layout}
+                    building={{
+                      ...building,
+                      top: cell.overlayFill,
+                      left: cell.overlayFill,
+                      right: cell.overlayFill,
+                    }}
+                    edgeStroke="none"
+                    edgeWidth={0}
+                  />
+                ) : null}
+              </>
             ) : null}
             {playerStore ? (
               <g

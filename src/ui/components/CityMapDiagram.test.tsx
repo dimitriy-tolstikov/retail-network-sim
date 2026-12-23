@@ -105,6 +105,21 @@ describe('CityMapDiagram', () => {
     }
   })
 
+  it('tints buildings in the demand and competition heat layers', async () => {
+    const { user } = renderUi(<CityMapDiagram state={createTestSimulation()} />)
+    const svg = screen.getByRole('img', { name: /изометрическая карта/i })
+    const rgbaPolygons = (): number =>
+      Array.from(svg.querySelectorAll('polygon')).filter((p) =>
+        p.getAttribute('fill')?.startsWith('rgba'),
+      ).length
+
+    const districts = rgbaPolygons()
+    await user.click(screen.getByRole('tab', { name: /спрос/i }))
+    expect(rgbaPolygons()).toBeGreaterThan(districts)
+    await user.click(screen.getByRole('tab', { name: /конкуренция/i }))
+    expect(rgbaPolygons()).toBeGreaterThan(districts)
+  })
+
   it('hit-tests the building prism when heights are shown and the tile otherwise', async () => {
     const state = createTestSimulation()
     const cityMap = getCityMap(state)

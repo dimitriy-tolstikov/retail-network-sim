@@ -10,21 +10,26 @@ const DISTRICT_TINT: Partial<Record<CityCellKind, string>> = {
   street: 'rgba(51, 65, 85, 0.12)',
 }
 
-function demandColor(factor: number): string {
-  const t = Math.max(0, Math.min(1, (factor - 0.2) / 1.15))
-  const r = Math.round(220 - t * 120)
-  const g = Math.round(80 + t * 140)
-  const b = Math.round(90 + t * 20)
-  return `rgba(${r}, ${g}, ${b}, 0.42)`
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value))
 }
 
+/** Low demand is warm red, high demand is green; strong alpha for the heat map. */
+function demandColor(factor: number): string {
+  const t = clamp01((factor - 0.2) / 1.15)
+  const r = Math.round(239 - t * 205)
+  const g = Math.round(68 + t * 129)
+  const b = Math.round(68 + t * 26)
+  return `rgba(${r}, ${g}, ${b}, 0.62)`
+}
+
+/** Calm market is cool blue, crowded competition turns red; strong alpha. */
 function competitionColor(factor: number): string {
-  const pressure = 1 - factor
-  const t = Math.max(0, Math.min(1, pressure / 0.8))
-  const r = Math.round(80 + t * 170)
-  const g = Math.round(170 - t * 110)
-  const b = Math.round(200 - t * 140)
-  return `rgba(${r}, ${g}, ${b}, 0.4)`
+  const t = clamp01((1 - factor) / 0.8)
+  const r = Math.round(14 + t * 225)
+  const g = Math.round(165 - t * 97)
+  const b = Math.round(233 - t * 165)
+  return `rgba(${r}, ${g}, ${b}, 0.6)`
 }
 
 export function layerOverlayFill(
