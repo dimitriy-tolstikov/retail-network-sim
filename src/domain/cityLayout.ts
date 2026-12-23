@@ -209,10 +209,11 @@ function buildDistricts(
     (a, b) =>
       mapDistanceBetween(a, center) - mapDistanceBetween(b, center) || a.x - b.x || a.y - b.y,
   )
-  const last = Math.max(1, ranked.length - 1)
   return ranked.map((anchor, index) => {
-    const t = index / last
-    const zone: CityDistrictZone = t < 0.34 ? 'center' : t < 0.67 ? 'mid' : 'outskirts'
+    // Exactly one center (nearest to the map middle) and one outskirts core
+    // (farthest); everything between is the sleeping belt.
+    const zone: CityDistrictZone =
+      index === 0 ? 'center' : index === ranked.length - 1 ? 'outskirts' : 'mid'
     return { position: { ...anchor }, anchor, zone }
   })
 }
@@ -741,6 +742,8 @@ export function listCityDistrictLabels(cityMap: CityMapState): CityDistrictLabel
   }
   const out: CityDistrictLabel[] = []
   for (const candidate of candidates) {
+    // One label per kind: repeated "Центр" badges read as a bug.
+    if (out.some((label) => label.label === candidate.label)) continue
     const tooClose = out.some(
       (label) =>
         mapDistanceBetween(label.position, candidate.position) < DISTRICT_LABEL_MIN_DISTANCE,

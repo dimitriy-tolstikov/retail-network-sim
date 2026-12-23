@@ -149,6 +149,14 @@ describe('buildDefaultCityCells', () => {
     for (const variant of CITY_LAYOUT_VARIANTS) {
       const layout = buildCityLayout(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, 42)
       expect(layout.districts.length).toBeGreaterThanOrEqual(3)
+      // One city center only: it is the district nearest to the map middle.
+      const centers = layout.districts.filter((district) => district.zone === 'center')
+      expect(centers, variant).toHaveLength(1)
+      const middle = { x: CITY_MAP_WIDTH / 2, y: CITY_MAP_HEIGHT / 2 }
+      const nearest = [...layout.districts].sort(
+        (a, b) => mapDistance(a.position, middle) - mapDistance(b.position, middle),
+      )[0]
+      expect(centers[0]).toEqual(nearest)
       for (let i = 0; i < layout.districts.length; i += 1) {
         for (let j = i + 1; j < layout.districts.length; j += 1) {
           expect(
@@ -170,6 +178,14 @@ describe('buildDefaultCityCells', () => {
           ).toBeGreaterThanOrEqual(5)
         }
       }
+    }
+  })
+
+  it('shows at most one label per district kind on maps without stored districts', () => {
+    for (const variant of CITY_LAYOUT_VARIANTS) {
+      const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, 42)
+      const labels = listCityDistrictLabels(cityMapFrom(cells)).map((label) => label.label)
+      expect(labels, variant).toEqual([...new Set(labels)])
     }
   })
 
