@@ -81,6 +81,10 @@ function cellKey(pos: MapPosition): string {
   return `${pos.x},${pos.y}`
 }
 
+/** Neutral base under the heat tint so district palette does not mix in. */
+const HEAT_NEUTRAL_PLATE = '#ffffff'
+const HEAT_NEUTRAL_BUILDING = { top: '#ffffff', left: '#f1f5f9', right: '#e2e8f0' }
+
 function isStallMarker(
   state: SimulationState,
   cityMap: CityMapState,
@@ -169,20 +173,33 @@ export const CityMapWorld = memo(function CityMapWorld({
         const occ = occupantGrid[cell.y]?.[cell.x]
         const emphasis = cellEmphasisVariant(pos, cell.kind, occ)
         const playerStore = playerStoreByCell.get(cellKey(pos))
-        const building = showBuildingHeights && cell.block.building ? cell.block.building : null
+        const shownBuilding =
+          showBuildingHeights && cell.block.building ? cell.block.building : null
+        const building =
+          shownBuilding && heatLayer
+            ? { ...shownBuilding, ...HEAT_NEUTRAL_BUILDING }
+            : shownBuilding
         return (
           <g key={cellKey(pos)}>
             <IsoCellTerrain
               cx={cx}
               cy={cy}
               layout={layout}
-              plateFill={cell.block.plate}
+              plateFill={heatLayer ? HEAT_NEUTRAL_PLATE : cell.block.plate}
               kind={cell.kind}
               touchesWater={cell.touchesWater}
               isMainAvenue={cell.isMainAvenue}
               streetVariant={cell.streetVariant}
-              overlayFill={cell.overlayFill}
+              overlayFill={heatLayer ? 'transparent' : cell.overlayFill}
             />
+            {heatLayer && cell.overlayFill !== 'transparent' ? (
+              <polygon
+                points={isoFootprintPoints(cx, cy, layout)}
+                fill={cell.overlayFill}
+                stroke="none"
+                pointerEvents="none"
+              />
+            ) : null}
             {building ? (
               <>
                 <IsoBuildingPrism cx={cx} cy={cy} layout={layout} building={building} />

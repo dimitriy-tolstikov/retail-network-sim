@@ -20,7 +20,7 @@ function demandColor(factor: number): string {
   const r = Math.round(239 - t * 205)
   const g = Math.round(68 + t * 129)
   const b = Math.round(68 + t * 26)
-  return `rgba(${r}, ${g}, ${b}, 0.62)`
+  return `rgba(${r}, ${g}, ${b}, 0.72)`
 }
 
 /** Calm market is cool blue, crowded competition turns red; strong alpha. */
@@ -29,7 +29,7 @@ function competitionColor(factor: number): string {
   const r = Math.round(14 + t * 225)
   const g = Math.round(165 - t * 97)
   const b = Math.round(233 - t * 165)
-  return `rgba(${r}, ${g}, ${b}, 0.6)`
+  return `rgba(${r}, ${g}, ${b}, 0.7)`
 }
 
 export function layerOverlayFill(

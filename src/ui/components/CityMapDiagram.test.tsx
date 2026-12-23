@@ -4,7 +4,7 @@ import { getCityCellKind, getCityMap, type CityCellKind } from '@/domain'
 import { createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
 import { CityMapDiagram } from './CityMapDiagram'
-import { isoCenterXY } from './cityMapIsoLayout'
+import { ISO_PLATE_COLORS, isoCenterXY } from './cityMapIsoLayout'
 
 vi.mock('./cityMapIsoLayout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./cityMapIsoLayout')>()
@@ -118,6 +118,22 @@ describe('CityMapDiagram', () => {
     expect(rgbaPolygons()).toBeGreaterThan(districts)
     await user.click(screen.getByRole('tab', { name: /конкуренция/i }))
     expect(rgbaPolygons()).toBeGreaterThan(districts)
+  })
+
+  it('draws heat layers purely by heat color, without district plate colors', async () => {
+    const { user } = renderUi(<CityMapDiagram state={createTestSimulation()} />)
+    const svg = screen.getByRole('img', { name: /изометрическая карта/i })
+    const districtPlates = Object.entries(ISO_PLATE_COLORS)
+      .filter(([kind]) => kind !== 'void')
+      .map(([, color]) => color)
+    const hasDistrictPlate = (): boolean =>
+      districtPlates.some((color) => svg.querySelector(`polygon[fill="${color}"]`) != null)
+
+    expect(hasDistrictPlate()).toBe(true)
+    await user.click(screen.getByRole('tab', { name: /спрос/i }))
+    expect(hasDistrictPlate()).toBe(false)
+    await user.click(screen.getByRole('tab', { name: /конкуренция/i }))
+    expect(hasDistrictPlate()).toBe(false)
   })
 
   it('hit-tests the building prism when heights are shown and the tile otherwise', async () => {
