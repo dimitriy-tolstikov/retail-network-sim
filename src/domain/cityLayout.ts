@@ -68,6 +68,10 @@ function cellNoise(generationSeed: number, x: number, y: number): number {
 const MIN_DISTRICTS = 3
 const MAX_DISTRICTS = 6
 const LAND_CELLS_PER_DISTRICT = 40
+/** Shop-space budget: enough rivals and free slots on every preset. */
+const MIN_COMMERCIAL = 8
+const MAX_COMMERCIAL = 14
+const LAND_CELLS_PER_COMMERCIAL = 12
 /** Even lattice step of the road skeleton; keeps intersections from touching. */
 const STREET_STEP = 6
 /** Residential clusters smaller than this get no map label. */
@@ -464,18 +468,20 @@ function classifyDistrictCell(
   y: number,
   zone: CityDistrictZone,
   generationSeed: number,
-  streets: boolean[][],
-  width: number,
-  height: number,
 ): CityCellKind {
   const noise = cellNoise(generationSeed, x, y)
   if (noise % 11 === 0 || (zone === 'outskirts' && noise % 7 === 0)) {
     return 'park'
   }
-  if (hasStreetNeighbor(streets, width, height, x, y) && noise % 4 === 0) {
-    return 'commercial'
-  }
   return residentialKindForZone(zone)
+}
+
+/** Commercial slots per city: dense enough to shop, sparse enough to cover it. */
+function commercialSlotCount(landCells: number): number {
+  return Math.min(
+    MAX_COMMERCIAL,
+    Math.max(MIN_COMMERCIAL, Math.round(landCells / LAND_CELLS_PER_COMMERCIAL)),
+  )
 }
 
 export interface CityLayout {
@@ -509,6 +515,10 @@ export function buildCityLayout(
   const streets = buildStreetNetwork(width, height, districts, owner, generationSeed)
 
   const cells: CityCellKind[] = []
+  // Shop spaces are placed after the terrain pass: maximin over every
+  // street-facing residential cell spreads them across the whole city
+  // instead of letting noise cluster them in one district.
+  const commercialCandidates: MapPosition[] = []
   for (let y = 0; y < height; y += 1) {
     for (let x = 0; x < width; x += 1) {
       if (streets[y]![x]) {
@@ -520,18 +530,21 @@ export function buildCityLayout(
         cells.push('void')
         continue
       }
-      cells.push(
-        classifyDistrictCell(
-          x,
-          y,
-          districts[districtIndex]!.zone,
-          generationSeed,
-          streets,
-          width,
-          height,
-        ),
-      )
+      const kind = classifyDistrictCell(x, y, districts[districtIndex]!.zone, generationSeed)
+      cells.push(kind)
+      if (kind.startsWith('residential') && hasStreetNeighbor(streets, width, height, x, y)) {
+        commercialCandidates.push({ x, y })
+      }
     }
+  }
+  const builtLandCells = cells.reduce((count, kind) => (kind === 'void' ? count : count + 1), 0)
+  for (const spot of pickMaximinPositions(
+    commercialCandidates,
+    commercialSlotCount(builtLandCells),
+    width,
+    height,
+  )) {
+    cells[spot.y * width + spot.x] = 'commercial'
   }
   return {
     cells,

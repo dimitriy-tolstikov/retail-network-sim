@@ -189,6 +189,34 @@ describe('buildDefaultCityCells', () => {
     }
   })
 
+  it('spreads shop spaces evenly instead of clustering them', () => {
+    for (const variant of CITY_LAYOUT_VARIANTS) {
+      const layout = buildCityLayout(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, 42)
+      const cityMap = { ...cityMapFrom(layout.cells), districts: layout.districts }
+      const commercial = listCellsOfKind(cityMap, 'commercial')
+      expect(commercial.length, variant).toBeGreaterThanOrEqual(8)
+      for (let i = 0; i < commercial.length; i += 1) {
+        for (let j = i + 1; j < commercial.length; j += 1) {
+          expect(
+            mapDistance(commercial[i]!, commercial[j]!),
+            `${variant}: commercial ${i} vs ${j}`,
+          ).toBeGreaterThanOrEqual(2.8)
+        }
+      }
+      // Every district gets a purchasable shop space.
+      for (const district of layout.districts) {
+        expect(
+          commercial.some((spot) =>
+            layout.districts.every(
+              (other) => mapDistance(spot, district.position) <= mapDistance(spot, other.position),
+            ),
+          ),
+          `${variant}: district at ${district.position.x},${district.position.y}`,
+        ).toBe(true)
+      }
+    }
+  })
+
   it('fills the map grid with a non-rectangular city', () => {
     const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT)
     expect(cells).toHaveLength(CITY_MAP_WIDTH * CITY_MAP_HEIGHT)
