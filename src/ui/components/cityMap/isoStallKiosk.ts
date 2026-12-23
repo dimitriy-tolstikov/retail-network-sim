@@ -23,15 +23,25 @@ export function stallKioskPalette(active: boolean): StallKioskPalette {
   }
 }
 
+/** Booth footprint inside the tile (the counter plate is wider). */
+export const STALL_BOOTH_INSET = 0.54
+/** Visible booth wall height. */
+export const STALL_BOOTH_HEIGHT = 5
+/** Awning stays close to the booth: a huge overhang reads as a flat plate. */
+export const STALL_AWNING_INSET = 0.64
+export const STALL_AWNING_HEIGHT = 1.4
+/** Gap between the awning top and the «ВЫ» label baseline offset. */
+export const STALL_LABEL_GAP = 5
+
 /** Vertical offset for the «ВЫ» label above the stall marker. */
 export function isoStallMarkerLift(layout: IsoLayout, elevated: boolean): number {
   const { d } = isoTileMetrics(layout)
   if (!elevated) {
     return 8 + d * 0.15
   }
-  const boothBh = 5
-  const awningBh = 2.5
-  return boothBh + awningBh + d * 0.35 + 6
+  const { cy: by } = isoBuildingPlatformCenter(0, 0, layout, STALL_BOOTH_INSET)
+  const awningTopY = by - STALL_BOOTH_HEIGHT - STALL_AWNING_HEIGHT
+  return -awningTopY + STALL_LABEL_GAP
 }
 
 /** Bottom of the kiosk booth sits on the building platform (same anchor as IsoBuildingPrism). */
@@ -42,12 +52,11 @@ export function stallKioskPlatformY(
   elevated: boolean,
 ): number {
   const { d } = isoTileMetrics(layout)
-  const boothInset = 0.58
-  const { cy: by } = isoBuildingPlatformCenter(cx, cy, layout, boothInset)
+  const { cy: by } = isoBuildingPlatformCenter(cx, cy, layout, STALL_BOOTH_INSET)
   if (!elevated) {
     return isoBuildingPlatformCenter(cx, cy, layout, 0.74).cy
   }
-  return by + d * boothInset
+  return by + d * STALL_BOOTH_INSET
 }
 
 export interface StallKioskMesh {
@@ -67,7 +76,7 @@ export function buildStallKioskMesh(
   elevated: boolean,
 ): StallKioskMesh {
   const { w, d } = isoTileMetrics(layout)
-  const counterInset = elevated ? 0.7 : 0.74
+  const counterInset = elevated ? 0.72 : 0.74
   const { cx: counterX, cy: counterY } = isoBuildingPlatformCenter(cx, cy, layout, counterInset)
   const cw = w * counterInset
   const cd = d * counterInset
@@ -83,22 +92,18 @@ export function buildStallKioskMesh(
     }
   }
 
-  const inset = 0.58
-  const { cx: bx, cy: by } = isoBuildingPlatformCenter(cx, cy, layout, inset)
-  const bw = w * inset
-  const bd = d * inset
-  const boothBh = 4.5
-  const yBoothTop = by - boothBh
+  const { cx: bx, cy: by } = isoBuildingPlatformCenter(cx, cy, layout, STALL_BOOTH_INSET)
+  const bw = w * STALL_BOOTH_INSET
+  const bd = d * STALL_BOOTH_INSET
+  const yBoothTop = by - STALL_BOOTH_HEIGHT
 
   const boothLeft = `${bx - bw},${yBoothTop + bd} ${bx},${yBoothTop + 2 * bd} ${bx},${by + 2 * bd} ${bx - bw},${by + bd}`
   const boothRight = `${bx + bw},${yBoothTop + bd} ${bx + bw},${by + bd} ${bx},${by + 2 * bd} ${bx},${yBoothTop + 2 * bd}`
   const boothTop = `${bx},${yBoothTop} ${bx + bw},${yBoothTop + bd} ${bx},${yBoothTop + 2 * bd} ${bx - bw},${yBoothTop + bd}`
 
-  const awInset = 0.78
-  const awBh = 2.2
-  const abw = w * awInset
-  const abd = d * awInset
-  const yAwTop = yBoothTop - awBh
+  const abw = w * STALL_AWNING_INSET
+  const abd = d * STALL_AWNING_INSET
+  const yAwTop = yBoothTop - STALL_AWNING_HEIGHT
   const awningLeft = `${bx - abw},${yAwTop + abd} ${bx},${yAwTop + 2 * abd} ${bx},${yBoothTop + 2 * abd} ${bx - abw},${yBoothTop + abd}`
   const awningRight = `${bx + abw},${yAwTop + abd} ${bx + abw},${yBoothTop + abd} ${bx},${yBoothTop + 2 * abd} ${bx},${yAwTop + 2 * abd}`
   const awningTop = `${bx},${yAwTop} ${bx + abw},${yAwTop + abd} ${bx},${yAwTop + 2 * abd} ${bx - abw},${yAwTop + abd}`

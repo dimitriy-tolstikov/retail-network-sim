@@ -186,6 +186,23 @@ describe('CityMapDiagram', () => {
     expect(parseViewBox(svg).w).toBeCloseTo(before.w, 5)
   })
 
+  it('draws the player marker above district and competitor labels', () => {
+    const state = createTestSimulation()
+    const rivalName = getCityMap(state).competitors[0]!.name
+    renderUi(<CityMapDiagram state={state} />)
+    const svg = screen.getByRole('img', { name: /изометрическая карта/i })
+    const texts = Array.from(svg.querySelectorAll('text')).map((el) => el.textContent)
+
+    const youIndex = texts.lastIndexOf('ВЫ')
+    const districtIndex = texts.indexOf('Центр')
+    const rivalIndex = texts.indexOf(rivalName)
+
+    expect(districtIndex).toBeGreaterThanOrEqual(0)
+    expect(rivalIndex).toBeGreaterThanOrEqual(0)
+    expect(youIndex).toBeGreaterThan(districtIndex)
+    expect(youIndex).toBeGreaterThan(rivalIndex)
+  })
+
   it('draws district labels with a contrast halo', () => {
     renderUi(<CityMapDiagram state={createTestSimulation()} />)
     const svg = screen.getByRole('img', { name: /изометрическая карта/i })

@@ -253,22 +253,6 @@ export const CityMapWorld = memo(function CityMapWorld({
                     />
                   </>
                 )}
-                <text
-                  x={cx}
-                  y={
-                    (isStallMarker(state, cityMap, pos)
-                      ? cy - isoStallMarkerLift(layout, showBuildingHeights)
-                      : cy - (building ? isoStackHeight(cell.block) + 14 : 10)) + 3
-                  }
-                  textAnchor="middle"
-                  fontSize={7}
-                  fill="#fff"
-                  fontWeight={700}
-                  fontFamily="ui-sans-serif, system-ui"
-                  pointerEvents="none"
-                >
-                  ВЫ
-                </text>
                 <title>
                   {(() => {
                     const proximity = getProximityDemandFactor(state, playerStore)
@@ -442,6 +426,39 @@ export const CityMapWorld = memo(function CityMapWorld({
               {showTurnover ? ` · ~${formatMoney(rival.estimatedDailyRevenueCents)}/день` : ''}
             </title>
           </g>
+        )
+      })}
+
+      {/* «ВЫ» is a label, not a map object: draw it last so district and
+          competitor labels can never cover it. */}
+      {scene.cells.map((cell) => {
+        const playerStore = playerStoreByCell.get(cellKey(cell))
+        if (!playerStore) return null
+        const { cx, cy } = isoCenterXY(cell.x, cell.y, layout)
+        const stall = isStallMarker(state, cityMap, cell)
+        const hasBuilding = showBuildingHeights && cell.block.building
+        const markerY = stall
+          ? cy - isoStallMarkerLift(layout, showBuildingHeights)
+          : cy - (hasBuilding ? isoStackHeight(cell.block) + 14 : 10)
+        return (
+          <text
+            key={`you-${cell.x}-${cell.y}`}
+            data-you-marker={playerStore.id}
+            x={cx}
+            y={markerY + 3}
+            textAnchor="middle"
+            fontSize={7}
+            fill="#fff"
+            stroke="rgba(15, 23, 42, 0.45)"
+            strokeWidth={0.8}
+            strokeLinejoin="round"
+            paintOrder="stroke"
+            fontWeight={700}
+            fontFamily="ui-sans-serif, system-ui"
+            pointerEvents="none"
+          >
+            ВЫ
+          </text>
         )
       })}
     </g>
