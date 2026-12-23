@@ -1,10 +1,17 @@
-import { screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_KEY } from '@/storage'
 import { setQuantity } from '@/test/form'
 import { createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
 import { SimulatorShell } from './SimulatorShell'
+
+const analyticsChunk = vi.hoisted(() => ({ loaded: false }))
+
+vi.mock('@/ui/screens/AnalyticsScreen', () => {
+  analyticsChunk.loaded = true
+  return { AnalyticsScreen: () => <div>ленивая аналитика</div> }
+})
 
 const cheapMilkState = () =>
   createTestSimulation({
@@ -30,6 +37,7 @@ describe('SimulatorShell', () => {
     expect(screen.queryByLabelText('День недели')).not.toBeInTheDocument()
 
     expect(screen.getByRole('tab', { name: 'Главная' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel', { name: 'Главная' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Схема' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Настройки' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'Адаптация' })).not.toBeInTheDocument()
@@ -41,6 +49,7 @@ describe('SimulatorShell', () => {
     expect(screen.getByRole('button', { name: 'Вывести средства' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: 'Операции' }))
+    expect(screen.getByRole('tabpanel', { name: 'Операции' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Следующий день' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Заказать товар' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Продать' })).not.toBeInTheDocument()
@@ -48,6 +57,17 @@ describe('SimulatorShell', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Развитие' }))
     expect(screen.getByRole('region', { name: 'Магазин' })).toBeInTheDocument()
+  })
+
+  it('loads the analytics screen only when it is opened', async () => {
+    const { user } = renderUi(<SimulatorShell initialState={cheapMilkState()} />)
+
+    expect(analyticsChunk.loaded).toBe(false)
+
+    await user.click(screen.getByRole('tab', { name: 'Аналитика' }))
+
+    expect(await screen.findByText('ленивая аналитика')).toBeInTheDocument()
+    expect(analyticsChunk.loaded).toBe(true)
   })
 
   it('opens adaptation in a drawer from the top bar', async () => {
@@ -133,6 +153,28 @@ describe('SimulatorShell', () => {
     expect(
       within(screen.getByRole('table', { name: 'Операции' })).getByText('Вывод'),
     ).toBeInTheDocument()
+  })
+
+  it('shows a closable warning when the last simulation run stopped early', async () => {
+    const { user } = renderUi(
+      <SimulatorShell
+        initialState={createTestSimulation({
+          lastRunNotice: {
+            day: 3,
+            code: 'INSUFFICIENT_CASH',
+            message: 'Недостаточно средств компании для оплаты аренды точки «Ларёк №1»',
+          },
+        })}
+      />,
+    )
+
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent(/остановлена на дне 3/i)
+    expect(alert).toHaveTextContent('Недостаточно средств компании для оплаты аренды')
+
+    await user.click(within(alert).getByRole('button'))
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
   it('persists state to localStorage after a successful operation', async () => {

@@ -1,6 +1,6 @@
-import { Alert, Drawer, Modal, Space } from 'antd'
-import { useMemo, useState } from 'react'
-import type { SimulationState } from '@/domain'
+import { Alert, Drawer, Modal, Skeleton, Space } from 'antd'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { clearSimulationNotice, type SimulationState } from '@/domain'
 import { useSimulationState } from '@/app/useSimulationState'
 import { AppChrome } from '@/ui/components/AppChrome'
 import { SimulationToolbar } from '@/ui/components/SimulationToolbar'
@@ -12,10 +12,28 @@ import { OperationsScreen } from '@/ui/screens/OperationsScreen'
 import { OverviewScreen } from '@/ui/screens/OverviewScreen'
 import { HelpScreen } from '@/ui/screens/HelpScreen'
 import { SettingsScreen } from '@/ui/screens/SettingsScreen'
-import { AnalyticsScreen } from '@/ui/screens/AnalyticsScreen'
 import { StoresScreen } from '@/ui/screens/StoresScreen'
 import { StagesScreen } from '@/ui/screens/StagesScreen'
 import { TotalsScreen } from '@/ui/screens/TotalsScreen'
+
+// Analytics pulls in @ant-design/plots (~2 MB), so it is loaded on demand.
+const AnalyticsScreen = lazy(() =>
+  import('@/ui/screens/AnalyticsScreen').then((module) => ({
+    default: module.AnalyticsScreen,
+  })),
+)
+
+function AnalyticsScreenFallback() {
+  return (
+    <div role="status" aria-label="Загрузка аналитики" aria-busy="true">
+      <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+        <Skeleton active title={false} paragraph={{ rows: 2 }} />
+        <Skeleton active paragraph={{ rows: 6 }} />
+        <Skeleton active paragraph={{ rows: 6 }} />
+      </Space>
+    </div>
+  )
+}
 
 export interface SimulatorShellProps {
   initialState?: SimulationState
@@ -71,15 +89,37 @@ export function SimulatorShell({ initialState }: SimulatorShellProps) {
         <Alert type="error" showIcon closable onClose={clearError} title={error} role="alert" />
       ) : null}
 
-      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        {screen === 'overview' ? <OverviewScreen {...screenProps} /> : null}
-        {screen === 'operations' ? <OperationsScreen {...screenProps} /> : null}
-        {screen === 'totals' ? <TotalsScreen {...screenProps} /> : null}
-        {screen === 'automation' ? <AutomationScreen {...screenProps} /> : null}
-        {screen === 'stages' ? <StagesScreen {...screenProps} /> : null}
-        {screen === 'stores' ? <StoresScreen {...screenProps} /> : null}
-        {screen === 'analytics' ? <AnalyticsScreen {...screenProps} /> : null}
-      </Space>
+      {state.lastRunNotice ? (
+        <Alert
+          type="warning"
+          showIcon
+          closable
+          onClose={() => runDomainAction(clearSimulationNotice)}
+          title={`Симуляция остановлена на дне ${state.lastRunNotice.day}: ${state.lastRunNotice.message}`}
+          role="alert"
+        />
+      ) : null}
+
+      <div
+        role="tabpanel"
+        id={`screen-panel-${screen}`}
+        aria-labelledby={`screen-tab-${screen}`}
+        tabIndex={0}
+      >
+        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+          {screen === 'overview' ? <OverviewScreen {...screenProps} /> : null}
+          {screen === 'operations' ? <OperationsScreen {...screenProps} /> : null}
+          {screen === 'totals' ? <TotalsScreen {...screenProps} /> : null}
+          {screen === 'automation' ? <AutomationScreen {...screenProps} /> : null}
+          {screen === 'stages' ? <StagesScreen {...screenProps} /> : null}
+          {screen === 'stores' ? <StoresScreen {...screenProps} /> : null}
+          {screen === 'analytics' ? (
+            <Suspense fallback={<AnalyticsScreenFallback />}>
+              <AnalyticsScreen {...screenProps} />
+            </Suspense>
+          ) : null}
+        </Space>
+      </div>
 
       <Drawer
         title="Адаптация спроса"
