@@ -509,18 +509,29 @@ export function clampZoomedViewBox(vb: ViewBox, init: ViewBox, factor: number): 
   return { ...vb, w: nw, h: nh }
 }
 
-/** Keeps at least 30% of the initial city framing visible when panning. */
+/**
+ * One axis of the pan clamp. While zoomed in the view stays inside the initial
+ * framing (so every edge of the city is reachable); while zoomed out the
+ * initial framing stays inside the view (so the city cannot be lost).
+ */
+function clampAxisToFrame(
+  value: number,
+  size: number,
+  frameStart: number,
+  frameSize: number,
+): number {
+  const edge = frameStart + frameSize - size
+  const min = Math.min(frameStart, edge)
+  const max = Math.max(frameStart, edge)
+  return Math.min(Math.max(value, min), max)
+}
+
+/** Keeps the city in frame when panning at any zoom level. */
 export function clampPannedViewBox(vb: ViewBox, init: ViewBox): ViewBox {
-  const overlapW = Math.min(vb.w, init.w) * 0.3
-  const overlapH = Math.min(vb.h, init.h) * 0.3
-  const minX = init.x + init.w - overlapW - vb.w
-  const maxX = init.x + overlapW
-  const minY = init.y + init.h - overlapH - vb.h
-  const maxY = init.y + overlapH
   return {
     ...vb,
-    x: Math.min(Math.max(vb.x, minX), maxX),
-    y: Math.min(Math.max(vb.y, minY), maxY),
+    x: clampAxisToFrame(vb.x, vb.w, init.x, init.w),
+    y: clampAxisToFrame(vb.y, vb.h, init.y, init.h),
   }
 }
 
@@ -534,10 +545,13 @@ export function zoomViewBoxAtPoint(
   const scaled = clampZoomedViewBox(vb, init, factor)
   const fx = vb.x + mx * vb.w
   const fy = vb.y + my * vb.h
-  return {
-    x: fx - mx * scaled.w,
-    y: fy - my * scaled.h,
-    w: scaled.w,
-    h: scaled.h,
-  }
+  return clampPannedViewBox(
+    {
+      x: fx - mx * scaled.w,
+      y: fy - my * scaled.h,
+      w: scaled.w,
+      h: scaled.h,
+    },
+    init,
+  )
 }

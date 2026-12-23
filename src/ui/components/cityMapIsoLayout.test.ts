@@ -22,20 +22,46 @@ import {
   competitorLabelTagWidth,
   layoutCompetitorLabels,
   clampPannedViewBox,
+  zoomViewBoxAtPoint,
   type ViewBox,
 } from './cityMapIsoLayout'
 
 describe('cityMapIsoLayout', () => {
-  it('clamps pan so part of the city stays visible', () => {
+  it('keeps a zoomed-in view pannable across the whole city frame', () => {
     const init: ViewBox = { x: 0, y: 0, w: 400, h: 300 }
-    // Pan far right: view must keep at least the required overlap with init.
-    const far = clampPannedViewBox({ x: 5000, y: -3000, w: 400, h: 300 }, init)
-    expect(far.w).toBeCloseTo(400)
-    expect(far.x).toBeLessThanOrEqual(init.x + init.w - 0.3 * init.w + 1e-9)
-    expect(far.y).toBeGreaterThanOrEqual(init.y + 0.3 * init.h - 300 + -1e-9)
-    // Within bounds: unchanged.
-    const near = clampPannedViewBox({ x: 50, y: 20, w: 400, h: 300 }, init)
-    expect(near).toEqual({ x: 50, y: 20, w: 400, h: 300 })
+    // Max zoom-in (35% of the initial frame) used to pin the view to one corner.
+    const zoomed = { w: 140, h: 105 }
+    const left = clampPannedViewBox({ ...zoomed, x: -5000, y: -5000 }, init)
+    const right = clampPannedViewBox({ ...zoomed, x: 5000, y: 5000 }, init)
+    expect(left.x).toBeCloseTo(init.x)
+    expect(left.y).toBeCloseTo(init.y)
+    expect(right.x).toBeCloseTo(init.x + init.w - zoomed.w)
+    expect(right.y).toBeCloseTo(init.y + init.h - zoomed.h)
+    expect(right.x).toBeGreaterThan(left.x)
+    expect(right.y).toBeGreaterThan(left.y)
+    // In the middle of the allowed range the pan is untouched.
+    const mid = clampPannedViewBox({ ...zoomed, x: 50, y: 20 }, init)
+    expect(mid).toEqual({ x: 50, y: 20, ...zoomed })
+  })
+
+  it('keeps the initial framing inside the view when zoomed out', () => {
+    const init: ViewBox = { x: 0, y: 0, w: 400, h: 300 }
+    const out = { w: 1200, h: 900 }
+    const bottomRight = clampPannedViewBox({ ...out, x: 5000, y: 5000 }, init)
+    expect(bottomRight.x).toBeCloseTo(init.x)
+    expect(bottomRight.y).toBeCloseTo(init.y)
+    const topLeft = clampPannedViewBox({ ...out, x: -5000, y: -5000 }, init)
+    expect(topLeft.x).toBeCloseTo(init.x + init.w - out.w)
+    expect(topLeft.y).toBeCloseTo(init.y + init.h - out.h)
+  })
+
+  it('clamps zoom-out so a panned view cannot leave the city frame', () => {
+    const init: ViewBox = { x: 0, y: 0, w: 400, h: 300 }
+    const panned = { x: 260, y: 195, w: 140, h: 105 }
+    const out = zoomViewBoxAtPoint(panned, init, 4, 0, 0)
+    expect(out.w).toBeCloseTo(560)
+    expect(out.x).toBeCloseTo(0)
+    expect(out.y).toBeCloseTo(0)
   })
 
   it('orders cells back-to-front by x+y depth', () => {
