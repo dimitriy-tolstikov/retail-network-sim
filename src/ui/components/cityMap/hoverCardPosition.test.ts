@@ -34,13 +34,4 @@ describe('placeHoverCard', () => {
     const p = placeHoverCard({ ...base, hostWidth: 200 })
     expect(p.left).toBe(10)
   })
-
-  it('adds the lift offset before clamping', () => {
-    // Raw top = 200 - 10 - 150 = 40, clamped up to cardHeight + margin.
-    const lifted = placeHoverCard({ ...base, pointerY: 200, liftOffsetY: 150 })
-    expect(lifted.top).toBe(130)
-    // Lift applies fully when the raw top is still inside the host.
-    const free = placeHoverCard({ ...base, pointerY: 300, liftOffsetY: 50 })
-    expect(free.top).toBe(240)
-  })
 })

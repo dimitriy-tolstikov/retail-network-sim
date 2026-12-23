@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { getCityMap } from '@/domain'
+import { getCityCellKind, getCityMap, type CityCellKind } from '@/domain'
 import { createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
 import { CityMapDiagram } from './CityMapDiagram'
@@ -53,6 +53,52 @@ describe('CityMapDiagram', () => {
     expect(rivalLabelTexts().length).toBeGreaterThan(0)
     await user.click(screen.getByRole('checkbox', { name: /подписи конкурентов/i }))
     expect(rivalLabelTexts()).toHaveLength(0)
+  })
+
+  it('keeps the hover card at a constant offset above the cursor', () => {
+    const originalMatchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: query === '(pointer: fine)',
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia
+    try {
+      const state = createTestSimulation()
+      const cityMap = getCityMap(state)
+      renderUi(<CityMapDiagram state={state} />)
+      const svg = screen.getByRole('img', {
+        name: /изометрическая карта/i,
+      }) as unknown as SVGSVGElement
+      stubHostRect(svg)
+
+      const findCell = (kind: CityCellKind) => {
+        for (let y = 0; y < cityMap.height; y += 1) {
+          for (let x = 0; x < cityMap.width; x += 1) {
+            if (getCityCellKind(cityMap, { x, y }) === kind) return { x, y }
+          }
+        }
+        throw new Error(`no ${kind} cell`)
+      }
+      const hoverTop = (kind: CityCellKind): string => {
+        const pos = findCell(kind)
+        const hit = svg.querySelector(
+          `[data-cell-x="${pos.x}"][data-cell-y="${pos.y}"]`,
+        ) as SVGPolygonElement
+        fireEvent.mouseMove(hit, { clientX: 100, clientY: 200 })
+        return (document.querySelector('.city-map-hover-card') as HTMLElement).style.top
+      }
+
+      // A tall residential building and a flat park must place the card equally:
+      // the offset is constant, not derived from the hovered building height.
+      expect(hoverTop('residential_high')).toBe(hoverTop('park'))
+    } finally {
+      window.matchMedia = originalMatchMedia
+    }
   })
 
   it('pans at the initial zoom level', () => {

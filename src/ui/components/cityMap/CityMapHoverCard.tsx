@@ -23,15 +23,12 @@ export function CityMapHoverCard({
   pointerY,
   hostWidth,
   hostHeight,
-  liftOffsetY = 0,
 }: {
   model: CityMapHoverCardModel
   pointerX: number
   pointerY: number
   hostWidth: number
   hostHeight: number
-  /** Extra upward offset in CSS px (scales with map zoom). */
-  liftOffsetY?: number
 }) {
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardHeight, setCardHeight] = useState(120)
@@ -55,7 +52,6 @@ export function CityMapHoverCard({
     hostHeight,
     cardWidth: CARD_WIDTH,
     cardHeight,
-    liftOffsetY,
   })
   const style: CSSProperties = {
     left,

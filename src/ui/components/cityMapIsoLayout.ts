@@ -211,19 +211,6 @@ export function isoStackHeight(style: IsoBlockStyle): number {
   return style.building ? style.building.bh : 0
 }
 
-/** Extra hover-card lift in multiples of the hovered cell building height (iso user units). */
-export const ISO_HOVER_CARD_BUILDING_LIFT = 2
-
-/** Converts building-height lift into CSS px so it tracks map zoom (viewBox height vs host). */
-export function isoHoverCardLiftCssPx(
-  buildingHeightUser: number,
-  viewBoxHeight: number,
-  mapHostHeightCss: number,
-): number {
-  if (buildingHeightUser <= 0 || viewBoxHeight <= 0 || mapHostHeightCss <= 0) return 0
-  return (ISO_HOVER_CARD_BUILDING_LIFT * buildingHeightUser * mapHostHeightCss) / viewBoxHeight
-}
-
 /** Screen point on the building prism for competitor leader lines (top face center). */
 export function isoBuildingLeaderTarget(
   cx: number,

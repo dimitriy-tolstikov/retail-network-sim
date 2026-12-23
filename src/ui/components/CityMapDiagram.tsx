@@ -60,7 +60,6 @@ import {
   isoCenterXY,
   isoLayout,
   ISO_PLATE_COLORS,
-  isoHoverCardLiftCssPx,
   isoStackHeight,
   layoutCompetitorLabels,
   viewBoxToAttribute,
@@ -318,12 +317,6 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
         intelLines,
       }
     }, [cityMap, districtLabels, hintPosition, mode, occupantGrid, showPrices, showTurnover, state])
-
-    const hoverCardLiftPx = useMemo(() => {
-      if (!hovered) return 0
-      const bh = isoStackHeight(blockAt(cityMap, occupantKindGrid, hovered.x, hovered.y))
-      return isoHoverCardLiftCssPx(bh, viewBox.h, hostHeight)
-    }, [hovered, cityMap, occupantKindGrid, viewBox.h, hostHeight])
 
     const onHoverCell = useCallback((pos: MapPosition, e: ReactMouseEvent<SVGPolygonElement>) => {
       // While panning/pinching the hover probe would only add renders.
@@ -601,7 +594,6 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
               pointerY={hoverPointer.y}
               hostWidth={hostWidth}
               hostHeight={hostHeight}
-              liftOffsetY={hoverCardLiftPx}
             />
           ) : null}
 

@@ -13,10 +13,7 @@ import {
   isoBuildingPlatformCenter,
   isoBuildingTopPolygon,
   isoFootprintPoints,
-  ISO_HOVER_CARD_BUILDING_LIFT,
-  isoHoverCardLiftCssPx,
   isoLayout,
-  isoStackHeight,
   isoTileMetrics,
   competitorLabelLeaderStart,
   competitorLabelTagWidth,
@@ -101,15 +98,6 @@ describe('cityMapIsoLayout', () => {
     const rival = isoBlockStyle('commercial', 'competitor')
     expect(vacant.building?.left).toBe('#ca8a04')
     expect(rival.building?.left).toBe('#fb923c')
-  })
-
-  it('scales hover-card lift with viewBox zoom (2× building height in user units)', () => {
-    const bh = isoStackHeight(isoBlockStyle('commercial', 'vacant'))
-    const hostH = 400
-    const zoomedOut = isoHoverCardLiftCssPx(bh, 200, hostH)
-    const zoomedIn = isoHoverCardLiftCssPx(bh, 100, hostH)
-    expect(zoomedOut).toBeCloseTo((ISO_HOVER_CARD_BUILDING_LIFT * bh * hostH) / 200)
-    expect(zoomedIn).toBeCloseTo(zoomedOut * 2)
   })
 
   it('computes a positive viewBox for the default city map', () => {
