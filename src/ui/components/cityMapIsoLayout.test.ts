@@ -22,21 +22,32 @@ import {
   competitorLabelTagWidth,
   layoutCompetitorLabels,
   clampPannedViewBox,
+  PAN_OVERSCROLL_RATIO,
   zoomViewBoxAtPoint,
   type ViewBox,
 } from './cityMapIsoLayout'
 
 describe('cityMapIsoLayout', () => {
+  it('allows panning at the initial framing instead of pinning it', () => {
+    const init: ViewBox = { x: 0, y: 0, w: 400, h: 300 }
+    // Same size as the frame: strict containment would leave no room to move,
+    // so the map felt frozen until the user zoomed in.
+    const nudged = clampPannedViewBox({ x: 10, y: 5, w: 400, h: 300 }, init)
+    expect(nudged).toEqual({ x: 10, y: 5, w: 400, h: 300 })
+  })
+
   it('keeps a zoomed-in view pannable across the whole city frame', () => {
     const init: ViewBox = { x: 0, y: 0, w: 400, h: 300 }
     // Max zoom-in (35% of the initial frame) used to pin the view to one corner.
     const zoomed = { w: 140, h: 105 }
+    const slackX = zoomed.w * PAN_OVERSCROLL_RATIO
+    const slackY = zoomed.h * PAN_OVERSCROLL_RATIO
     const left = clampPannedViewBox({ ...zoomed, x: -5000, y: -5000 }, init)
     const right = clampPannedViewBox({ ...zoomed, x: 5000, y: 5000 }, init)
-    expect(left.x).toBeCloseTo(init.x)
-    expect(left.y).toBeCloseTo(init.y)
-    expect(right.x).toBeCloseTo(init.x + init.w - zoomed.w)
-    expect(right.y).toBeCloseTo(init.y + init.h - zoomed.h)
+    expect(left.x).toBeCloseTo(init.x - slackX)
+    expect(left.y).toBeCloseTo(init.y - slackY)
+    expect(right.x).toBeCloseTo(init.x + init.w - zoomed.w + slackX)
+    expect(right.y).toBeCloseTo(init.y + init.h - zoomed.h + slackY)
     expect(right.x).toBeGreaterThan(left.x)
     expect(right.y).toBeGreaterThan(left.y)
     // In the middle of the allowed range the pan is untouched.

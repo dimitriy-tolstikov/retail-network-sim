@@ -55,6 +55,24 @@ describe('CityMapDiagram', () => {
     expect(rivalLabelTexts()).toHaveLength(0)
   })
 
+  it('pans at the initial zoom level', () => {
+    renderUi(<CityMapDiagram state={createTestSimulation()} />)
+    const svg = screen.getByRole('img', {
+      name: /изометрическая карта/i,
+    }) as unknown as SVGSVGElement
+    const host = stubHostRect(svg)
+    const before = parseViewBox(svg)
+
+    fireEvent.pointerDown(host, { pointerId: 1, button: 0, clientX: 400, clientY: 200 })
+    fireEvent.pointerMove(host, { pointerId: 1, clientX: 440, clientY: 210 })
+    fireEvent.pointerUp(host, { pointerId: 1, clientX: 440, clientY: 210 })
+
+    const after = parseViewBox(svg)
+    // A real drag must move the view, not just float noise from the clamp.
+    expect(before.x - after.x).toBeGreaterThan(5)
+    expect(before.y - after.y).toBeGreaterThan(2)
+  })
+
   it('keeps panning the map after zooming in deeply', () => {
     renderUi(<CityMapDiagram state={createTestSimulation()} />)
     const svg = screen.getByRole('img', {

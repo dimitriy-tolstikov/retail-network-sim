@@ -509,10 +509,14 @@ export function clampZoomedViewBox(vb: ViewBox, init: ViewBox, factor: number): 
   return { ...vb, w: nw, h: nh }
 }
 
+/** Extra pan room beyond the city frame, as a fraction of the view size. */
+export const PAN_OVERSCROLL_RATIO = 0.2
+
 /**
  * One axis of the pan clamp. While zoomed in the view stays inside the initial
- * framing (so every edge of the city is reachable); while zoomed out the
- * initial framing stays inside the view (so the city cannot be lost).
+ * framing (plus a small overscroll so it can always be nudged, even at the
+ * default zoom); while zoomed out the initial framing stays inside the view
+ * (so the city cannot be lost).
  */
 function clampAxisToFrame(
   value: number,
@@ -520,9 +524,14 @@ function clampAxisToFrame(
   frameStart: number,
   frameSize: number,
 ): number {
-  const edge = frameStart + frameSize - size
-  const min = Math.min(frameStart, edge)
-  const max = Math.max(frameStart, edge)
+  if (size <= frameSize) {
+    const slack = size * PAN_OVERSCROLL_RATIO
+    const min = frameStart - slack
+    const max = frameStart + frameSize - size + slack
+    return Math.min(Math.max(value, min), max)
+  }
+  const min = frameStart + frameSize - size
+  const max = frameStart
   return Math.min(Math.max(value, min), max)
 }
 
