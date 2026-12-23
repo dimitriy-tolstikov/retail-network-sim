@@ -133,7 +133,8 @@ const STORE_ORDER_PLAN = [
 function buildNetworkState(domain) {
   const tools = createDemoTools(domain)
   let state = domain.createInitialState({ mapGenerationSeed: 23 })
-  state = domain.grantDebugCompanyCash(state, 30_000_000_000)
+  state = domain.setAdaptationEconomy(state, { salesTaxRate: 0.06, supplyDutyRate: 0.02 })
+  state = domain.grantDebugCompanyCash(state, 12_000_000_000)
 
   state = domain.upgradeStage(state, {
     at: tools.at(0),

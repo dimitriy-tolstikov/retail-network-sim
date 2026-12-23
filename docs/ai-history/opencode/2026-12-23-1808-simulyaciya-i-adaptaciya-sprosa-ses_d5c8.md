@@ -299,3 +299,199 @@ Now update the first simulate test, which asserted the old "adapt once at the en
 
 </details>
 
+## 32. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/inflation.ts [completed]
+
+</details>
+
+## 33. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/domain/simulate.test.ts [completed]
+
+</details>
+
+## 34. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/domain/simulate.test.ts -t "adapts per day" 2>&1 | grep -A3 DEBUG workdir=<repo> [completed]
+
+</details>
+
+## 35. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/domain/simulate.test.ts [completed]
+
+</details>
+
+## 36. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/domain/simulate.test.ts -t "adapts per day" 2>&1 | grep DEBUG | head -32 workdir=<repo> [completed]
+
+</details>
+
+## 37. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src/domain pattern=marketPriceCents [completed]
+
+</details>
+
+## 38. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/cityMap.ts offset=630 limit=35 [completed]
+
+</details>
+
+## 39. Ассистент
+
+The market price drifts daily from competitor simulation, so demand wasn't exactly baseline. Let me pin the test to a competitor-free map and remove the debug code:
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/domain/simulate.test.ts [completed]
+
+</details>
+
+## 40. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/domain/demand.test.ts src/domain/simulate.test.ts src/domain/automation.test.ts src/domain/rent.test.ts 2>&1 | tail -30 workdir=<repo> [completed]
+
+</details>
+
+## 41. Ассистент
+
+Targeted tests are green. Let me also verify the neighboring tests that exercise the changed APIs (they're read-only checks, no edits):
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/domain/adaptationConfig.test.ts src/domain/inflation.test.ts src/ui/components/SimulationToolbar.test.tsx 2>&1 | tail -20 workdir=<repo> [completed]
+
+</details>
+
+## 42. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/domain/inflation.test.ts 2>&1 | sed -n '/Failed Tests/,/Tests/p' | head -80 workdir=<repo> [completed]
+
+</details>
+
+## 43. Ассистент
+
+The two inflation failures are in the cash-ledger reconciliation area (`grantDebugCompanyCash` / `reconcileCompanyCash`) owned by the parallel wave — unrelated to my changes and outside my allowed files. Now formatting my files:
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --write src/domain/demand.ts src/domain/simulate.ts src/domain/automation.ts src/domain/demand.test.ts src/domain/simulate.tes… workdir=<repo> [completed]
+
+</details>
+
+## 44. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/domain/demand.test.ts src/domain/simulate.test.ts src/domain/automation.test.ts src/domain/rent.test.ts 2>&1 | tail -12 workdir=<repo> [completed]
+- `shell`: command=npx tsc --noEmit 2>&1 | grep -E "src/domain/(demand|simulate|automation|rent)" || echo "NO ERRORS IN MY FILES" workdir=<repo> [completed]
+
+</details>
+
+## 45. Ассистент
+
+Let me review the final state of the changed source files:
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/simulate.ts offset=20 limit=90 [completed]
+- `read`: path=<repo>/src/domain/automation.ts offset=205 limit=75 [completed]
+
+</details>
+
+## 46. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/simulate.test.ts offset=38 limit=100 [completed]
+
+</details>
+
+## 47. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src pattern=demandMultipliers [completed]
+
+</details>
+
+## 48. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src/domain/index.ts pattern=demand [completed]
+
+</details>
+
+## 49. Ассистент
+
+Готово. Отчёт:
+
+## Что изменено
+
+**1. Адаптация спроса не зависит от длины прогона**
+- `src/domain/demand.ts`: у `updateAdaptationAfterSales` появился необязательный третий аргумент `options.storeCount` (интерфейс `AdaptAfterSalesOptions`). Ratio теперь `sold / (baseline × storeCount)`, потому что baseline дневной и на магазин, а продажи суммируются по всем точкам. Дефолт `storeCount = 1` сохраняет прежнее поведение для остальных вызовов.
+- `src/domain/simulate.ts`: убран агрегатор продаж за весь батч. `updateAdaptationAfterSales(next, daySales, { storeCount: next.stores.length })` вызывается внутри цикла после продаж каждого дня и до расчёта спроса следующего дня. Внутри дня все продажи по-прежнему идут по множителю на начало дня, поэтому «адаптация влияет только на будущие дни» сохранено.
+- Тесты: `demand.test.ts` — нормализация на число магазинов (20 шт. с 2 точек = 10 шт. с 1 точки); `simulate.test.ts` — прогон 1 день и 30 дней при одинаковом дневном спросе даёт одинаковый множитель (до фикса 30-дневный упирался в 2.0, теперь оба `1`); первый тест `simulateDays` переписан на проверку адаптации после каждого дня (раньше ждал один пересчёт в конце).
+
+**2. Автоматизация при нехватке денег**
+- `src/domain/automation.ts`: при `INSUFFICIENT_CASH` заказ по-прежнему не создаётся, но в историю добавляется `AutomationOperation` с `ruleId`, `storeId` и понятным `description`: «Автозаказ не выполнен: недостаточно средств для заказа 10 шт. «Молоко»». `types.ts` не менялся — все поля уже были в типе.
+- Тест `automation.test.ts` заменён с «skips silently» на проверку видимой записи: нет `order`-операции и pending-заказа, касса не изменилась, есть `automation`-операция с нужным описанием.
+
+**3. Аренда при нехватке денег**
+- Оставил тест-документацию текущего поведения в `simulate.test.ts`: `simulateDays` бросает `DomainError` (сообщение про аренду), и весь прогон откатывается. Это осознанно: остановиться и сохранить частичный результат нельзя без места, куда записать причину остановки, а молча оборвать прогон или писать фиктивную rent-операцию с нулём — нечестно.
+
+## Проверка
+
+```
+npx vitest run src/domain/demand.test.ts src/domain/simulate.test.ts src/domain/automation.test.ts src/domain/rent.test.ts
+→ 4 files passed, 38 tests passed
+
+npx prettier --write (по своим файлам) → без изменений, кроме simulate.test.ts
+npx tsc --noEmit → ошибок в demand/simulate/automation/rent нет
+```
+
+Дополнительно прогнал соседние `adaptationConfig.test.ts` (зелёный) и `inflation.test.ts`: в нём 2 падения по `cashLedger`/`reconcileCompanyCash` (`grantDebugCompanyCash`) — это зона параллельной волны по сверке кассы (P1.1), к моим изменениям отношения не имеет, файлы вне моего списка я не трогал.
+
+## Что осталось и почему
+
+Пункт P1.5 (аренда) не исправлен по-настоящему: нужно, чтобы `simulateDays` мог вернуть частичный результат и причину остановки. Требуется изменение вне моего списка файлов, например:
+- вернуть из `simulateDays` `{ state, stoppedAt?: { day, code, message } }` или добавить в `SimulationState` поле `lastRunNotice?: { day, code, message }`;
+- в цикле ловить `INSUFFICIENT_CASH` от аренды/хранения, сохранять состояние на конец последнего успешного дня и заполнять notice;
+- в UI (`SimulationToolbar`/уведомления) показать причину и предложить экспорт состояния.
+
+Git-коммит не делал: в этой волне git запускать запрещено. Предложение сообщения:
+
+```
+fix(domain): adapt demand per day and log failed auto-orders
+
+- simulateDays recalculates demand multipliers after each day's sales,
+  normalized by store count, so long runs no longer hit the 2.0 cap
+- runAutomation appends a visible automation operation when an order is
+  skipped due to insufficient cash
+- cover per-day adaptation, multi-store normalization and the failure
+  log with tests; document the rent rollback limitation
+```
+

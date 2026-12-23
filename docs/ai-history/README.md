@@ -10,7 +10,7 @@
 результаты инструментов и reasoning модели не включены. Секреты и домашние пути
 автоматически заменены при экспорте.
 
-Всего сессий: **96** (Cursor: 75, суб-агенты Cursor: 13, ZCode: 1, OpenCode: 2, суб-агенты OpenCode: 5).
+Всего сессий: **105** (Cursor: 75, суб-агенты Cursor: 13, ZCode: 1, OpenCode: 2, суб-агенты OpenCode: 14).
 
 ## Порядок сессий
 
@@ -112,6 +112,15 @@
 | 94 | 2026-12-23 18:08 | OpenCode (суб-агент) | Симуляция и адаптация спроса | [2026-12-23-1808-simulyaciya-i-adaptaciya-sprosa-ses_d5c8.md](opencode/2026-12-23-1808-simulyaciya-i-adaptaciya-sprosa-ses_d5c8.md) |
 | 95 | 2026-12-23 18:08 | OpenCode (суб-агент) | Код-сплиттинг аналитики | [2026-12-23-1808-kod-splitting-analitiki-ses_d5c8.md](opencode/2026-12-23-1808-kod-splitting-analitiki-ses_d5c8.md) |
 | 96 | 2026-12-23 18:08 | OpenCode (суб-агент) | UI-полировка, a11y, мобильная карта | [2026-12-23-1808-ui-polirovka-a11y-mobilnaya-karta-ses_d5c8.md](opencode/2026-12-23-1808-ui-polirovka-a11y-mobilnaya-karta-ses_d5c8.md) |
+| 97 | 2026-12-23 18:18 | OpenCode (суб-агент) | Разбить automationUpgradeGraphLayout | [2026-12-23-1818-razbit-automationupgradegraphlayout-ses_d5c8.md](opencode/2026-12-23-1818-razbit-automationupgradegraphlayout-ses_d5c8.md) |
+| 98 | 2026-12-23 18:18 | OpenCode (суб-агент) | Разбить cityLayout | [2026-12-23-1818-razbit-citylayout-ses_d5c8.md](opencode/2026-12-23-1818-razbit-citylayout-ses_d5c8.md) |
+| 99 | 2026-12-23 18:20 | OpenCode (суб-агент) | App robustness: ErrorBoundary и вкладки | [2026-12-23-1820-app-robustness-errorboundary-i-vkladki-ses_d5c8.md](opencode/2026-12-23-1820-app-robustness-errorboundary-i-vkladki-ses_d5c8.md) |
+| 100 | 2026-12-23 18:23 | OpenCode (суб-агент) | Разбить AutomationScreen | [2026-12-23-1823-razbit-automationscreen-ses_d5c8.md](opencode/2026-12-23-1823-razbit-automationscreen-ses_d5c8.md) |
+| 101 | 2026-12-23 18:23 | OpenCode (суб-агент) | Разбить CityMapDiagram | [2026-12-23-1823-razbit-citymapdiagram-ses_d5c8.md](opencode/2026-12-23-1823-razbit-citymapdiagram-ses_d5c8.md) |
+| 102 | 2026-12-23 18:27 | OpenCode (суб-агент) | Остановка симуляции без отката | [2026-12-23-1827-ostanovka-simulyacii-bez-otkata-ses_d5c7.md](opencode/2026-12-23-1827-ostanovka-simulyacii-bez-otkata-ses_d5c7.md) |
+| 103 | 2026-12-23 19:09 | OpenCode (суб-агент) | Глубокая валидация импорта | [2026-12-23-1909-glubokaya-validaciya-importa-ses_d5c5.md](opencode/2026-12-23-1909-glubokaya-validaciya-importa-ses_d5c5.md) |
+| 104 | 2026-12-23 19:09 | OpenCode (суб-агент) | E2E-сценарий приёмки | [2026-12-23-1909-e2e-scenariy-priemki-ses_d5c5.md](opencode/2026-12-23-1909-e2e-scenariy-priemki-ses_d5c5.md) |
+| 105 | 2026-12-23 19:23 | OpenCode (суб-агент) | Тесты и порог покрытия | [2026-12-23-1923-testy-i-porog-pokrytiya-ses_d5c4.md](opencode/2026-12-23-1923-testy-i-porog-pokrytiya-ses_d5c4.md) |
 
 ## OpenCode
 

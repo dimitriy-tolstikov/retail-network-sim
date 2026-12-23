@@ -1144,7 +1144,658 @@ Readme CI/CD доработай. Остальное давай запишем в
 
 <details><summary>Инструменты</summary>
 
-- `shell`: command=npx prettier --write scripts/export-ai-history.mjs >/dev/null && node scripts/export-ai-history.mjs workdir=<repo> [running]
+- `shell`: command=npx prettier --write scripts/export-ai-history.mjs >/dev/null && node scripts/export-ai-history.mjs workdir=<repo> [completed]
+
+</details>
+
+## 122. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=du -sh docs/ai-history; ls docs/ai-history/opencode | head; echo '--- index counts ---'; grep 'Всего сессий' docs/ai-history/README.md; ech… workdir=<repo> [completed]
+
+</details>
+
+## 123. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add package.json README.md pnpm-lock.yaml && git commit -m "chore: закрепить npm и Node 24, убрать pnpm-lock" --quiet && git add script… workdir=<repo> [completed]
+
+</details>
+
+## 124. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `subagent`: description=Разбить automationUpgradeGraphLayout [completed]
+- `subagent`: description=Разбить cityLayout [completed]
+
+</details>
+
+## 125. Ассистент
+
+Запустил первую волну параллельно:
+
+- **Учёт**: честная сверка касс, налог/пошлина в операциях, период и фильтры в отчётах.
+- **Симуляция и адаптация**: пересчёт адаптации за день, видимый пропуск автозаказа.
+- **UX операций**: дата, фильтры по типу/точке/периоду, влияние на остаток, поиск и низкий остаток.
+- **UI-полировка**: клавиатурная навигация в tablist, скрытие чит-кодов в prod, округления, мобильная карта.
+- **Код-сплиттинг**: аналитика через `React.lazy`, vendor-чанки (уже готово: начальная загрузка 841 → 407 kB gzip).
+- **Рефакторинг**: разбиение `automationUpgradeGraphLayout.ts` и `cityLayout.ts` без изменения API.
+
+Пока они работают, независимо сделал и закоммитил:
+
+- Экспорт сессий OpenCode в `docs/ai-history/opencode/` (7 сессий: текущая, суб-агенты и прошлая сессия по карте) — теперь история из Cursor, ZCode и OpenCode в одном индексе.
+- Закрепил npm и Node 24 (`packageManager`, `engines`), удалил `pnpm-lock.yaml`.
+- Убрал дубль «Главной» в таблице экранов README.
+
+Когда агенты закончат, сведу результаты, прогоню полный `npm run check`, починю пересечения и закоммичу. После этого будет вторая волна: storage/app-robustness (ErrorBoundary, импорт, мультивкладки), тесты и порог покрытия, e2e и оставшиеся мелочи.
+
+## 126. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMap/CityMapHoverCard.tsx limit=15 [completed]
+- `read`: path=<repo>/src/ui/components/CityMapDiagram.tsx offset=36 limit=10 [completed]
+
+</details>
+
+## 127. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src/ui/components/cityMap/CityMapHoverCard.tsx pattern=formatMoney [completed]
+
+</details>
+
+## 128. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `write`: path=<repo>/src/ui/components/cityMap/placementHint.ts [completed]
+- `edit`: path=<repo>/src/ui/components/cityMap/CityMapHoverCard.tsx [completed]
+- `edit`: path=<repo>/src/ui/components/cityMap/CityMapHoverCard.tsx [completed]
+- `edit`: path=<repo>/src/ui/components/CityMapDiagram.tsx [completed]
+
+</details>
+
+## 129. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx oxlint src/ui/components/cityMap 2>&1 | tail -5; npx vitest run src/ui/components/CityMapDiagram.test.tsx 2>&1 | tail -8 workdir=<repo> [completed]
+
+</details>
+
+## 130. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `subagent`: description=App robustness: ErrorBoundary и вкладки [completed]
+
+</details>
+
+## 131. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git diff -- src/domain/simulate.ts src/domain/demand.ts | sed -n '1,220p' workdir=<repo> [completed]
+
+</details>
+
+## 132. Ассистент
+
+Пока первая волна работает, закрыл ещё два независимых пункта:
+
+- **OpenCode-история**: экспорт сессий из `opencode.db` добавлен в `scripts/export-ai-history.mjs`; в индексе теперь Cursor, ZCode и OpenCode (7 сессий OpenCode, включая суб-агентов).
+- **Метаданные проекта**: закреплены npm и Node 24, удалён `pnpm-lock.yaml`.
+- **Lint-warning**: `formatPlacementCostHint` вынесен из компонента в `cityMap/placementHint.ts`; тесты карты (14) зелёные.
+
+Сейчас параллельно работают 5 агентов: учёт/сверка, UX операций, разбиение `automationUpgradeGraphLayout`, разбиение `cityLayout`, app-robustness (ErrorBoundary и синхронизация вкладок). Как закончат — сведу изменения, прогоню полный `npm run check`, перегенерирую скриншоты и продолжу второй волной (импорт/persist, тесты и覆盖率, e2e).
+
+## 133. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `subagent`: description=Разбить CityMapDiagram [completed]
+- `subagent`: description=Разбить AutomationScreen [completed]
+
+</details>
+
+## 134. Ассистент
+
+`cityLayout` уже разбит на 13 модулей (barrel 32 строки, крупнейший модуль 189) без изменения поведения. Дополнительно запустил разбиение `CityMapDiagram` и `AutomationScreen`. Жду оставшихся агентов, затем интегрирую и прогоню полный check.
+
+## 135. Ассистент
+
+`automationUpgradeGraphLayout` разбит: barrel 20 строк, крупнейший модуль 243 вместо 1443, все 16 тестов проходят. Продолжаю ждать остальных агентов (учёт, UX операций, app-robustness, CityMapDiagram, AutomationScreen).
+
+## 136. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `subagent`: description=Остановка симуляции без отката [completed]
+- `edit`: path=<repo>/README.md [completed]
+
+</details>
+
+## 137. Ассистент
+
+Учёт готов: честная сверка с якорем, налог/пошлина в операциях, период и точка в отчётах, схема хранения v5. Заодно обновил README под v5.
+
+Запустил ещё одну вертикаль — корректную остановку симуляции при нехватке денег с сохранением завершённых дней и уведомлением в UI. Сейчас параллельно работают 5 агентов: UX операций, app-robustness, CityMapDiagram, AutomationScreen и остановка симуляции.
+
+## 138. Ассистент
+
+`AutomationScreen` разбит: 11 модулей, barrel на 1 строку, крупнейший модуль 238 строк, все тесты экрана проходят. В отчёте всплыли возможные TS-ошибки в `orders.ts` после правок учёта — проверю полным `tsc` на этапе интеграции.
+
+## 139. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/orders.ts offset=145 limit=30 [completed]
+
+</details>
+
+## 140. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/domain/orders.ts [completed]
+
+</details>
+
+## 141. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/orders.ts limit=15 [completed]
+
+</details>
+
+## 142. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/domain/orders.test.ts 2>&1 | tail -6; npx tsc -p tsconfig.app.json --noEmit 2>&1 | head -20 workdir=<repo> [completed]
+
+</details>
+
+## 143. Ассистент
+
+Поправил интеграционную TS-ошибку в `orders.ts` (type predicate для `OrderOperation`) — 17 тестов заказов зелёные. Остались два работающих агента: UX операций и остановка симуляции; текущие ошибки `tsc` относятся к их незавершённым правкам.
+
+## 144. Ассистент
+
+Все группы, кроме UX операций, завершены. Пока последний агент работает, прогоню точечные тесты по уже готовым областям, чтобы поймать интеграционные проблемы заранее.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/domain src/app/useSimulationState.test.ts src/app/ErrorBoundary.test.tsx src/ui/components/ScreenNav.test.tsx src/ui/scr… workdir=<repo> [completed]
+
+</details>
+
+## 145. Ассистент
+
+Точечная интеграция готовых областей зелёная: 34 файла, 248 тестов (домен, storage-учёт, app-robustness, a11y, адаптация, карта, автоматика, рефакторинги). Жду последнего агента по UX операций, затем полный `npm run check`, скриншоты и коммиты.
+
+## 146. Ассистент
+
+Все агенты завершены. Запускаю полную интеграционную проверку.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run check workdir=<repo> [completed]
+
+</details>
+
+## 147. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMapDiagram/useMapGestures.ts offset=120 limit=80 [completed]
+
+</details>
+
+## 148. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMapDiagram/useMapGestures.ts limit=60 [completed]
+
+</details>
+
+## 149. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src/ui/components pattern=dragSession [completed]
+
+</details>
+
+## 150. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/cityMapDiagram/useMapGestures.ts [completed]
+- `edit`: path=<repo>/src/ui/components/cityMapDiagram/CityMapDiagram.tsx [error]
+
+</details>
+
+## 151. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMapDiagram/CityMapDiagram.tsx offset=100 limit=35 [completed]
+
+</details>
+
+## 152. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/cityMapDiagram/CityMapDiagram.tsx [completed]
+
+</details>
+
+## 153. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx oxlint src 2>&1 | tail -8 workdir=<repo> [completed]
+
+</details>
+
+## 154. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run check workdir=<repo> [completed]
+
+</details>
+
+## 155. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --write README.md src/ui/components/cityMap/CityMapHoverCard.tsx >/dev/null && npm run check workdir=<repo> [completed]
+
+</details>
+
+## 156. Ассистент
+
+Полный `npm run check` зелёный: 59 файлов, 366 тестов, typecheck/lint/format чистые. Перегенерирую скриншоты под изменившийся UI и проверю ключевые экраны.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run screenshots 2>&1 | grep -v '\[vite\] (client) \[console.error\]' | tail -20 workdir=<repo> [completed]
+
+</details>
+
+## 157. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/docs/screenshots/15-mobile-overview.png [completed]
+- `read`: path=<repo>/docs/screenshots/02-operations-stall.png [completed]
+- `read`: path=<repo>/docs/screenshots/11-totals-network.png [completed]
+
+</details>
+
+## 158. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/docs/screenshots/12-adaptation-drawer.png [completed]
+- `read`: path=<repo>/docs/screenshots/03-operations-history.png [completed]
+
+</details>
+
+## 159. Ассистент
+
+Скриншоты перегенерированы. История операций и адаптация выглядят хорошо; мобильная карта всё ещё оставляет большое пустое поле под городом. Отправляю это с фактическим скриншотом обратно агенту, который отвечал за UI-полировку.
+
+<details><summary>Инструменты</summary>
+
+- `subagent`: description=Дожать мобильную карту [completed]
+
+</details>
+
+## 160. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `subagent`: description=Глубокая валидация импорта [completed]
+- `subagent`: description=E2E-сценарий приёмки [completed]
+
+</details>
+
+## 161. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/constants.ts [completed]
+
+</details>
+
+## 162. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/constants.ts [completed]
+- `write`: path=<repo>/src/ui/constants.test.ts [completed]
+
+</details>
+
+## 163. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/constants.test.ts 2>&1 | tail -6 workdir=<repo> [completed]
+
+</details>
+
+## 164. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/ScreenNav.tsx [completed]
+- `read`: path=<repo>/src/ui/SimulatorShell.tsx offset=60 limit=40 [completed]
+
+</details>
+
+## 165. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/SimulatorShell.tsx offset=100 limit=20 [completed]
+
+</details>
+
+## 166. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/SimulatorShell.tsx [completed]
+
+</details>
+
+## 167. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/SimulatorShell.test.tsx offset=28 limit=30 [completed]
+
+</details>
+
+## 168. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/SimulatorShell.test.tsx [completed]
+- `edit`: path=<repo>/src/ui/SimulatorShell.test.tsx [completed]
+
+</details>
+
+## 169. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/SimulatorShell.test.tsx 2>&1 | tail -6 workdir=<repo> [completed]
+
+</details>
+
+## 170. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/scripts/screenshots.mjs [completed]
+
+</details>
+
+## 171. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/README.md pattern=## Известные ограничения [completed]
+
+</details>
+
+## 172. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/README.md offset=83 limit=18 [completed]
+
+</details>
+
+## 173. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/README.md [completed]
+
+</details>
+
+## 174. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/screens/AnalyticsScreen.tsx [completed]
+- `edit`: path=<repo>/src/ui/screens/AnalyticsScreen.tsx [error]
+
+</details>
+
+## 175. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/screens/AnalyticsScreen.tsx offset=105 limit=65 [completed]
+
+</details>
+
+## 176. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/screens/AnalyticsScreen.tsx [completed]
+- `edit`: path=<repo>/src/ui/screens/AnalyticsScreen.tsx [completed]
+
+</details>
+
+## 177. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/test/fixtures.ts [completed]
+- `read`: path=<repo>/src/ui/screens/types.ts [completed]
+- `read`: path=<repo>/src/domain/analytics.ts [completed]
+
+</details>
+
+## 178. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `write`: path=<repo>/src/ui/screens/AnalyticsScreen.test.tsx [completed]
+
+</details>
+
+## 179. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/screens/AnalyticsScreen.test.tsx 2>&1 | tail -8 workdir=<repo> [completed]
+
+</details>
+
+## 180. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=node -e "const p=require('antd/package.json'); console.log('antd deps dayjs:', p.dependencies?.dayjs || p.peerDependencies?.dayjs)" workdir=<repo> [completed]
+
+</details>
+
+## 181. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `subagent`: description=Тесты и порог покрытия [completed]
+
+</details>
+
+## 182. Ассистент
+
+Пока идут три агента (мобильная карта, e2e, покрытие), проверю ключевую новую логику сверки кассы глазами.
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/totals.ts [completed]
+- `read`: path=<repo>/src/domain/operationHistory.ts [completed]
+
+</details>
+
+## 183. Ассистент
+
+Сверил новую логику учёта: сверка теперь действительно независима (опорный остаток хранится, эффекты обрезанных операций архивируются), налог и пошлина пишутся в операции. Осталось дождаться трёх агентов: мобильная карта, e2e и тесты/порог покрытия.
+
+## 184. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run screenshots >/tmp/opencode/screenshots.log 2>&1; tail -3 /tmp/opencode/screenshots.log workdir=<repo> [completed]
+
+</details>
+
+## 185. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/docs/screenshots/15-mobile-overview.png [completed]
+
+</details>
+
+## 186. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/docs/screenshots/11-totals-network.png [completed]
+
+</details>
+
+## 187. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git status --short | sed -n '1,120p' workdir=<repo> [completed]
+
+</details>
+
+## 188. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run build 2>&1 | tail -12 workdir=<repo> [completed]
+
+</details>
+
+## 189. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=node e2e/acceptance.mjs 2>&1 | tail -20 workdir=<repo> [completed]
+
+</details>
+
+## 190. Ассистент
+
+E2E-сценарий приёмки прогнан на интегрированном коде: все 10 шагов зелёные. `npm run build` сейчас падает только на незавершённом тестовом файле агента покрытия (`PersistControls.test.tsx`) — дождусь его отчёта, затем финальный check/build и коммиты.
+
+## 191. Ассистент
+
+Жду завершения coverage-прогона агента: 33 новых теста уже зелёные, typecheck проходит; останется выставить пороги и сделать финальный `npm run check` + `npm run build`.
+
+## 192. Ассистент
+
+Осталось одно замечание из аудита, которое ещё не закрыто кодом: разбивка итогов по SKU. Возвращаю его агенту учёта, у которого уже есть контекст по `totals.ts` и `TotalsScreen`.
+
+<details><summary>Инструменты</summary>
+
+- `subagent`: description=Разбивка итогов по SKU [completed]
+
+</details>
+
+## 193. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/package.json [completed]
+
+</details>
+
+## 194. Ассистент
+
+Добавил `npm run test:e2e`. Жду агента с разбивкой итогов по SKU, после чего — финальный `npm run check`, `npm run build`, обновление бэклога и коммиты.
+
+## 195. Ассистент
+
+Все агенты завершены. Финальная сборка: убираю неиспользуемую прямую зависимость `dayjs`, затем полный `npm run check`.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm uninstall dayjs 2>&1 | tail -3 workdir=<repo> [completed]
+
+</details>
+
+## 196. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run check workdir=<repo> [completed]
+
+</details>
+
+## 197. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run build 2>&1 | tail -14 workdir=<repo> [completed]
+
+</details>
+
+## 198. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run screenshots >/tmp/opencode/screenshots-final.log 2>&1; tail -3 /tmp/opencode/screenshots-final.log workdir=<repo> [completed]
+
+</details>
+
+## 199. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `write`: path=<repo>/docs/plans/03-backlog-после-аудита.md [completed]
+
+</details>
+
+## 200. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/README.md [completed]
+- `edit`: path=<repo>/README.md [completed]
+
+</details>
+
+## 201. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --write README.md "docs/plans/03-backlog-после-аудита.md" scripts/screenshots.mjs package.json >/dev/null && echo formatted workdir=<repo> [running]
+- `shell`: command=npm run ai-history 2>&1 | tail -5 workdir=<repo> [running]
 
 </details>
 
