@@ -19,16 +19,19 @@ export function CityMapHoverCard({
   pointerX,
   pointerY,
   hostWidth,
+  liftOffsetY = 0,
 }: {
   model: CityMapHoverCardModel
   pointerX: number
   pointerY: number
   hostWidth: number
+  /** Extra upward offset in CSS px (scales with map zoom). */
+  liftOffsetY?: number
 }) {
   const cardW = 248
   const margin = 10
   let left = pointerX - cardW / 2
-  const top = pointerY - margin
+  const top = pointerY - margin - liftOffsetY
   left = Math.max(margin, Math.min(hostWidth - cardW - margin, left))
   const style: CSSProperties = {
     left,

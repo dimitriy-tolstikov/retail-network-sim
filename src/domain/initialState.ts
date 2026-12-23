@@ -32,14 +32,21 @@ function createStallAdaptation(): AdaptationState {
   }
 }
 
+export interface CreateInitialStateOptions {
+  /** When set, produces a distinct procedural city layout (used on simulator reset). */
+  mapGenerationSeed?: number
+}
+
 /**
  * Default automation rule is disabled so the player can review thresholds
  * before enabling auto-orders (minStock=15, orderQty=40).
  */
-export function createInitialState(): SimulationState {
+export function createInitialState(options?: CreateInitialStateOptions): SimulationState {
   const firstProductId = STALL_CATALOG[0]!.id
   const adaptation = createStallAdaptation()
-  const cityMap = createDefaultCityMap(STALL_CATALOG, adaptation)
+  const cityMap = createDefaultCityMap(STALL_CATALOG, adaptation, {
+    generationSeed: options?.mapGenerationSeed,
+  })
 
   return {
     stage: 'stall',

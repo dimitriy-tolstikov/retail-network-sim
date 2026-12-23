@@ -49,6 +49,20 @@ describe('useSimulationState', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toContain('"type":"order"')
   })
 
+  it('resetState regenerates city map when no fixed initialState is passed', () => {
+    const { result } = renderHook(() => useSimulationState())
+    const before = result.current.state.cityMap?.cells?.join('')
+
+    act(() => {
+      result.current.resetState()
+    })
+
+    const after = result.current.state.cityMap?.cells?.join('')
+    expect(before).toBeDefined()
+    expect(after).toBeDefined()
+    expect(after).not.toEqual(before)
+  })
+
   it('resetState clears storage and restores initial state', async () => {
     const initial = createTestSimulation({
       catalog: [{ id: 'prod-milk', name: 'Молоко', costCents: 80, priceCents: 120 }],

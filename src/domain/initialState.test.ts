@@ -55,6 +55,12 @@ describe('createInitialState', () => {
     expect(state.cashRegisters).toBe(1)
   })
 
+  it('changes city layout when mapGenerationSeed changes', () => {
+    const a = createInitialState({ mapGenerationSeed: 11 })
+    const b = createInitialState({ mapGenerationSeed: 99 })
+    expect(a.cityMap?.cells?.join('')).not.toEqual(b.cityMap?.cells?.join(''))
+  })
+
   it('initializes adaptation with baseline demand and multipliers of 1', () => {
     const state = createInitialState()
     const productIds = state.catalog.map((p) => p.id)

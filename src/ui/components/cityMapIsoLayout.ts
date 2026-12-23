@@ -8,8 +8,21 @@ export const ISO_INITIAL_VIEW_OUT_FACTOR = 1.1
 
 export const COMPETITOR_TAG_W = 20
 export const COMPETITOR_TAG_H = 10
-export const COMPETITOR_TAG_STROKE = 0.5
+/** Thin orange outline on competitor name tags (not a heavy frame). */
+export const COMPETITOR_TAG_STROKE = 0.25
+export const COMPETITOR_TAG_STROKE_COLOR = '#ea580c'
 export const COMPETITOR_LEADER_STROKE = 0.5
+
+const COMPETITOR_LABEL_CHAR_W = 2.55
+const COMPETITOR_LABEL_PAD = 5
+const COMPETITOR_LABEL_MIN_W = 22
+const COMPETITOR_LABEL_MAX_W = 92
+
+/** Width of the SVG name tag from full store title (fontSize ~4.5). */
+export function competitorLabelTagWidth(label: string): number {
+  const raw = label.length * COMPETITOR_LABEL_CHAR_W + COMPETITOR_LABEL_PAD
+  return Math.min(COMPETITOR_LABEL_MAX_W, Math.max(COMPETITOR_LABEL_MIN_W, raw))
+}
 
 export interface IsoLayout {
   w: number
@@ -126,7 +139,7 @@ export function isoBlockStyleForCell(
       plate = '#a8d4ea'
       break
     case 'street':
-      plate = '#64748b'
+      plate = '#374151'
       break
     case 'park':
       plate = '#86efac'
@@ -187,6 +200,19 @@ export function isoStackHeight(style: IsoBlockStyle): number {
   return style.building ? style.building.bh : 0
 }
 
+/** Extra hover-card lift in multiples of the hovered cell building height (iso user units). */
+export const ISO_HOVER_CARD_BUILDING_LIFT = 2
+
+/** Converts building-height lift into CSS px so it tracks map zoom (viewBox height vs host). */
+export function isoHoverCardLiftCssPx(
+  buildingHeightUser: number,
+  viewBoxHeight: number,
+  mapHostHeightCss: number,
+): number {
+  if (buildingHeightUser <= 0 || viewBoxHeight <= 0 || mapHostHeightCss <= 0) return 0
+  return (ISO_HOVER_CARD_BUILDING_LIFT * buildingHeightUser * mapHostHeightCss) / viewBoxHeight
+}
+
 /** Screen point on the building prism for competitor leader lines (top face center). */
 export function isoBuildingLeaderTarget(
   cx: number,
@@ -198,9 +224,8 @@ export function isoBuildingLeaderTarget(
     return { x: cx, y: cy }
   }
   const { d } = isoTileMetrics(layout)
-  const bd = d * building.inset
-  const yTop = cy - building.bh
-  return { x: cx, y: yTop + bd }
+  const yTop = isoBuildingRoofTopY(cx, cy, layout, building)
+  return { x: cx, y: yTop + d * building.inset }
 }
 
 export function isoPlateTopPoints(cx: number, cy: number, w: number, d: number): string {
@@ -212,6 +237,40 @@ export function isoFootprintPoints(cx: number, cy: number, layout: IsoLayout): s
   return isoPlateTopPoints(cx, cy, w, d)
 }
 
+/** Center of the tile's top-face diamond in screen space. */
+export function isoTileDiamondCenter(
+  cx: number,
+  cy: number,
+  layout: IsoLayout,
+): { cx: number; cy: number } {
+  const { d } = isoTileMetrics(layout)
+  return { cx, cy: cy + d }
+}
+
+/**
+ * Top vertex of an inset footprint uniformly scaled inside the tile diamond
+ * (equal margin on all four sides).
+ */
+export function isoBuildingPlatformCenter(
+  cx: number,
+  cy: number,
+  layout: IsoLayout,
+  inset: number,
+): { cx: number; cy: number } {
+  const { d } = isoTileMetrics(layout)
+  return { cx, cy: cy + d * (1 - inset) }
+}
+
+export function isoBuildingRoofTopY(
+  cx: number,
+  cy: number,
+  layout: IsoLayout,
+  building: IsoBuildingStyle,
+): number {
+  const { cy: by } = isoBuildingPlatformCenter(cx, cy, layout, building.inset)
+  return by - building.bh
+}
+
 export function isoBuildingTopPolygon(
   cx: number,
   cy: number,
@@ -219,10 +278,11 @@ export function isoBuildingTopPolygon(
   building: IsoBuildingStyle,
 ): string {
   const { w, d } = isoTileMetrics(layout)
+  const { cx: bx, cy: by } = isoBuildingPlatformCenter(cx, cy, layout, building.inset)
   const bw = w * building.inset
   const bd = d * building.inset
-  const yTop = cy - building.bh
-  return `${cx},${yTop} ${cx + bw},${yTop + bd} ${cx},${yTop + 2 * bd} ${cx - bw},${yTop + bd}`
+  const yTop = by - building.bh
+  return `${bx},${yTop} ${bx + bw},${yTop + bd} ${bx},${yTop + 2 * bd} ${bx - bw},${yTop + bd}`
 }
 
 /** Painter order: back → front (smaller x+y first, then smaller x). */
@@ -294,6 +354,7 @@ export interface CompetitorLabelAnchor {
   /** Leader line tip on the iso building (falls back to anchor when omitted). */
   targetX?: number
   targetY?: number
+  tagW?: number
 }
 
 export interface CompetitorLabelPlacement {
@@ -308,6 +369,8 @@ export interface CompetitorLabelPlacement {
   leaderFromY: number
   leaderToX: number
   leaderToY: number
+  tagW: number
+  tagH: number
 }
 
 interface LabelRect {
@@ -352,18 +415,19 @@ export function layoutCompetitorLabels(
   const out: CompetitorLabelPlacement[] = []
 
   for (const anchor of anchors) {
+    const anchorTagW = anchor.tagW ?? tagW
     let chosen = { dx: 0, dy: 0 }
     let rect: LabelRect = {
-      x: anchor.anchorX - tagW / 2,
+      x: anchor.anchorX - anchorTagW / 2,
       y: anchor.anchorY - tagH + 1,
-      w: tagW,
+      w: anchorTagW,
       h: tagH,
     }
     for (const { dx, dy } of COMPETITOR_LABEL_OFFSET_CANDIDATES) {
       const candidate: LabelRect = {
-        x: anchor.anchorX - tagW / 2 + dx,
+        x: anchor.anchorX - anchorTagW / 2 + dx,
         y: anchor.anchorY - tagH + 1 + dy,
-        w: tagW,
+        w: anchorTagW,
         h: tagH,
       }
       if (!placed.some((other) => labelRectsOverlap(candidate, other, gap))) {
@@ -375,7 +439,14 @@ export function layoutCompetitorLabels(
     placed.push(rect)
     const leaderToX = anchor.targetX ?? anchor.anchorX
     const leaderToY = anchor.targetY ?? anchor.anchorY
-    const leaderStart = competitorLabelLeaderStart(rect.x, rect.y, tagW, tagH, leaderToX, leaderToY)
+    const leaderStart = competitorLabelLeaderStart(
+      rect.x,
+      rect.y,
+      anchorTagW,
+      tagH,
+      leaderToX,
+      leaderToY,
+    )
     out.push({
       id: anchor.id,
       anchorX: anchor.anchorX,
@@ -388,6 +459,8 @@ export function layoutCompetitorLabels(
       leaderFromY: leaderStart.y,
       leaderToX,
       leaderToY,
+      tagW: anchorTagW,
+      tagH,
     })
   }
   return out

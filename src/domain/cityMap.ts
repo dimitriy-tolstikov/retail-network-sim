@@ -122,13 +122,41 @@ function defaultLayoutVariantSeed(catalog: Product[]): number {
   return seed
 }
 
+export interface CreateCityMapOptions {
+  layoutVariant?: CityLayoutVariant
+  /** Non-zero seed randomizes shoreline and district micro-layout. */
+  generationSeed?: number
+}
+
+export function createRandomMapGenerationSeed(): number {
+  if (
+    typeof globalThis.crypto !== 'undefined' &&
+    typeof globalThis.crypto.getRandomValues === 'function'
+  ) {
+    const buf = new Uint32Array(1)
+    globalThis.crypto.getRandomValues(buf)
+    const value = buf[0]
+    return value !== undefined && value !== 0 ? value : 1
+  }
+  return ((Date.now() & 0xffff_ffff) ^ Math.floor(Math.random() * 0xffff_ffff)) >>> 0 || 1
+}
+
+function combineMapGenerationSeed(catalog: Product[], generationSeed: number): number {
+  return defaultLayoutVariantSeed(catalog) + generationSeed * 2_654_435_761
+}
+
 export function createDefaultCityMap(
   catalog: Product[],
   adaptation: AdaptationState,
-  layoutVariant?: CityLayoutVariant,
+  options?: CreateCityMapOptions | CityLayoutVariant,
 ): CityMapState {
-  const variant = layoutVariant ?? pickCityLayoutVariantFromSeed(defaultLayoutVariantSeed(catalog))
-  const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant)
+  const normalized: CreateCityMapOptions =
+    typeof options === 'string' ? { layoutVariant: options } : (options ?? {})
+  const generationSeed = normalized.generationSeed ?? 0
+  const variant =
+    normalized.layoutVariant ??
+    pickCityLayoutVariantFromSeed(combineMapGenerationSeed(catalog, generationSeed))
+  const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, generationSeed)
   const draftMap: CityMapState = {
     width: CITY_MAP_WIDTH,
     height: CITY_MAP_HEIGHT,
@@ -189,7 +217,7 @@ export function ensureCityMap(state: SimulationState): SimulationState {
   return ensureStallStorePositions(next)
 }
 
-/** Assigns central street/park coordinates to stall-stage stores missing an address. */
+/** Assigns street/park on the outskirts (near low-density housing) to stall stores missing an address. */
 export function ensureStallStorePositions(state: SimulationState): SimulationState {
   if (state.stage !== 'stall') {
     return state

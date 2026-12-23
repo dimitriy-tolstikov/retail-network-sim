@@ -15,6 +15,13 @@ describe('ensureStallStorePositions', () => {
     expect(pos).toBeDefined()
     const cityMap = state.cityMap!
     expect(['street', 'park']).toContain(getCityCellKind(cityMap, pos!))
+    const neighbors = [
+      { x: pos!.x + 1, y: pos!.y },
+      { x: pos!.x - 1, y: pos!.y },
+      { x: pos!.x, y: pos!.y + 1 },
+      { x: pos!.x, y: pos!.y - 1 },
+    ].filter((n) => n.x >= 0 && n.y >= 0 && n.x < cityMap.width && n.y < cityMap.height)
+    expect(neighbors.some((n) => getCityCellKind(cityMap, n) === 'residential_low')).toBe(true)
   })
 
   it('does not move stores that already have a position', () => {

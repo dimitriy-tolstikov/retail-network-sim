@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DomainError, createInitialState, type SimulationState } from '@/domain'
+import {
+  DomainError,
+  createInitialState,
+  createRandomMapGenerationSeed,
+  type SimulationState,
+} from '@/domain'
 import { clearState, exportStateJson, importStateJson, loadState, saveState } from '@/storage'
 
 export interface UseSimulationStateResult {
@@ -87,7 +92,9 @@ export function useSimulationState(initialState?: SimulationState): UseSimulatio
     skipPersistRef.current = true
     clearState()
     setError(null)
-    setState(initialState ?? createInitialState())
+    setState(
+      initialState ?? createInitialState({ mapGenerationSeed: createRandomMapGenerationSeed() }),
+    )
   }, [initialState])
 
   return {

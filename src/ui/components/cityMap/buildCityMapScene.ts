@@ -8,6 +8,12 @@ import {
   type IsoBlockStyle,
 } from '../cityMapIsoLayout'
 import { layerOverlayFill } from './layerColors'
+import {
+  classifyStreetTile,
+  streetNeighborMask,
+  type StreetNeighborMask,
+  type StreetTileVariant,
+} from './streetTileVariant'
 import type { CityMapLayerMode } from './types'
 
 export type CellOccupantKind = 'empty' | 'player' | 'competitor'
@@ -21,6 +27,8 @@ export interface CityMapSceneCell {
   overlayFill: string
   touchesWater: boolean
   isMainAvenue: boolean
+  streetVariant: StreetTileVariant | null
+  streetNeighbors: StreetNeighborMask | null
 }
 
 export interface CityMapScene {
@@ -87,6 +95,8 @@ export function buildCityMapScene(
     const block = isoBlockStyleForCell(kind, x, y, variant ?? 'vacant')
     const demandFactor = getCellDemandFactor(state, { x, y })
     const competitionFactor = getCellCompetitionFactor(state, { x, y })
+    const kindAt = (gx: number, gy: number) => getCityCellKind(cityMap, { x: gx, y: gy })
+    const streetMask = kind === 'street' ? streetNeighborMask(kindAt, x, y) : null
     cells.push({
       x,
       y,
@@ -96,6 +106,8 @@ export function buildCityMapScene(
       overlayFill: layerOverlayFill(layerMode, kind, demandFactor, competitionFactor),
       touchesWater: touchesVoid(cityMap, x, y),
       isMainAvenue: kind === 'street' && x % 4 === 0,
+      streetVariant: streetMask ? classifyStreetTile(streetMask) : null,
+      streetNeighbors: streetMask,
     })
   }
   return { cells, width: cityMap.width, height: cityMap.height }
