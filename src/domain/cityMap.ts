@@ -501,10 +501,9 @@ export function openNetworkStoreAt(
   )
 }
 
-/** Average price similarity 0..1 when our tags match rival tags (same prices → 1). */
-export function averagePriceSimilarityForStore(
+/** Average catalog price similarity 0..1 vs a rival shelf (same prices → 1). */
+export function catalogPriceSimilarityToRival(
   state: SimulationState,
-  _store: StoreState,
   rival: CompetitorStore,
 ): number {
   let sum = 0
@@ -522,33 +521,42 @@ export function averagePriceSimilarityForStore(
   return clamp((avgRatio - 0.7) / 0.3, 0, 1)
 }
 
-export function getProximityDemandFactor(state: SimulationState, store: StoreState): number {
-  if (!store.position) {
-    return 1
-  }
-
+/** Rival proximity + own-store cannibalization penalty (higher = busier area). */
+export function competitionPenaltyAt(
+  state: SimulationState,
+  position: MapPosition,
+  ignoreStoreId?: string,
+): number {
   const cityMap = getCityMap(state)
   let penalty = 0
 
   for (const rival of cityMap.competitors) {
-    const d = mapDistance(store.position, rival.position)
+    const d = mapDistance(position, rival.position)
     if (d > COMPETITOR_INFLUENCE_RADIUS) continue
     const proximity = Math.exp(-d / 1.75)
-    const priceSim = averagePriceSimilarityForStore(state, store, rival)
+    const priceSim = catalogPriceSimilarityToRival(state, rival)
     penalty += proximity * priceSim * 0.38
   }
 
   for (const other of state.stores) {
-    if (other.id === store.id || !other.position) continue
-    const d = mapDistance(store.position, other.position)
+    if (other.id === ignoreStoreId || !other.position) continue
+    const d = mapDistance(position, other.position)
     if (d <= 0.01) continue
     if (d < 2.5) {
       penalty += 0.12 * Math.exp(-d)
     }
   }
 
-  const competition = clamp(1 - penalty, 0.2, 1)
-  const population = store.position ? getPopulationDemandFactor(cityMap, store.position) : 1
+  return penalty
+}
+
+export function getProximityDemandFactor(state: SimulationState, store: StoreState): number {
+  if (!store.position) {
+    return 1
+  }
+
+  const competition = clamp(1 - competitionPenaltyAt(state, store.position, store.id), 0.2, 1)
+  const population = getPopulationDemandFactor(getCityMap(state), store.position)
   return clamp(competition * population, 0.15, 1.35)
 }
 
