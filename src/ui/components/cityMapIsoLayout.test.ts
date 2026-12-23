@@ -148,7 +148,7 @@ describe('cityMapIsoLayout', () => {
     const roofBottomY = roofTopY + 2 * d * inset
     expect(roof).toContain(`${cx},${roofTopY}`)
     expect(tileTopY + marginY).toBeCloseTo(roofTopY + building.bh)
-    expect(tileBottomY - marginY).toBeCloseTo(roofBottomY)
+    expect(tileBottomY - marginY).toBeCloseTo(roofBottomY + building.bh)
     expect(cx + w - marginX).toBeCloseTo(cx + w * inset)
     expect(cx - w + marginX).toBeCloseTo(cx - w * inset)
   })

@@ -202,16 +202,19 @@ export function createDefaultCityMap(
 export function ensureCityMap(state: SimulationState): SimulationState {
   let next = state
   let cityMap = next.cityMap
-  if (!cityMap || cityMap.competitors.length === 0) {
+  if (!cityMap) {
     next = {
       ...next,
-      cityMap: createDefaultCityMap(next.catalog, next.adaptation),
+      cityMap: { ...createDefaultCityMap(next.catalog, next.adaptation), mapCreated: true },
       dailyRevenueHistory: next.dailyRevenueHistory ?? [],
     }
   } else {
     const layout = ensureCityLayout(cityMap)
     if (layout !== cityMap) {
-      next = { ...next, cityMap: layout }
+      next = { ...next, cityMap: { ...layout, mapCreated: true } }
+    } else if (!cityMap.mapCreated) {
+      // Legacy saves: mark existing map as created without regenerating terrain.
+      next = { ...next, cityMap: { ...cityMap, mapCreated: true } }
     }
   }
   return ensureStallStorePositions(next)

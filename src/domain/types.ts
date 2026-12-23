@@ -68,6 +68,8 @@ export interface CityMapState {
   cells?: CityCellKind[]
   /** Generator preset when cells were built; omitted on legacy saves. */
   layoutVariant?: CityLayoutVariant
+  /** True once the map was generated; keeps zero-competitor maps from regeneration. */
+  mapCreated?: boolean
 }
 
 export interface StoreState {

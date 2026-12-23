@@ -11,6 +11,7 @@ import {
   getStorePlacementCostCents,
   mapDistance,
   openNetworkStoreAt,
+  ensureCityMap,
   type MapPosition,
 } from './cityMap'
 import { createInitialState } from './initialState'
@@ -35,6 +36,18 @@ function farCommercialSpot(cityMap: ReturnType<typeof createDefaultCityMap>): Ma
 describe('mapDistance', () => {
   it('uses euclidean distance', () => {
     expect(mapDistance({ x: 0, y: 0 }, { x: 3, y: 4 })).toBe(5)
+  })
+})
+
+describe('ensureCityMap', () => {
+  it('does not regenerate the map when zero competitors remain', () => {
+    const base = createTestSimulation()
+    const withMap = ensureCityMap(base)
+    const emptied = { ...withMap, cityMap: { ...withMap.cityMap!, competitors: [] } }
+
+    const ensured = ensureCityMap(emptied)
+    expect(ensured.cityMap!.cells).toEqual(emptied.cityMap!.cells)
+    expect(ensured.cityMap!.competitors).toHaveLength(0)
   })
 })
 
