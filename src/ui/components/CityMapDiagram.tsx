@@ -1,5 +1,9 @@
 import { Checkbox } from 'antd'
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import type {
+  CSSProperties,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   forwardRef,
   useCallback,
@@ -19,19 +23,16 @@ import {
   getCityCellKind,
   getCityMap,
   getPopulationDemandFactor,
-  getProximityDemandFactor,
   getStorePlacementCostCents,
   isRetailPlacementCell,
   isUnlockGrantedForIntel,
   listCityDistrictLabels,
   NETWORK_EXTRA_STORE_COST_CENTS,
-  type CityCellKind,
   type MapPosition,
   type SimulationState,
   type StorePlacement,
 } from '@/domain'
 import { formatMoney } from '@/domain/money'
-import type { CompetitorStore } from '@/domain/types'
 import {
   buildCityMapScene,
   buildOccupantGrid,
@@ -47,20 +48,9 @@ import {
   viewBoxScreenScale,
   zoomFactorFromWheelDelta,
 } from '@/ui/components/cityMap/cityMapView'
-import {
-  IsoBuildingPrism,
-  IsoCellHoverEmphasis,
-  IsoCellTerrain,
-  IsoStallKiosk,
-  type IsoCellEmphasisVariant,
-} from '@/ui/components/cityMap/IsoPrimitives'
-import { isoStallMarkerLift } from '@/ui/components/cityMap/isoStallKiosk'
+import { CityMapWorld, type CellOccupant } from '@/ui/components/cityMap/CityMapWorld'
 import type { CityMapLayerMode } from '@/ui/components/cityMap/types'
 import {
-  COMPETITOR_LEADER_STROKE,
-  COMPETITOR_TAG_H,
-  COMPETITOR_TAG_STROKE,
-  COMPETITOR_TAG_STROKE_COLOR,
   clampPannedViewBox,
   competitorLabelTagWidth,
   computeIsoInitialViewBox,
@@ -68,7 +58,6 @@ import {
   isoBuildingLeaderTarget,
   isoCellsByDepth,
   isoCenterXY,
-  isoFootprintPoints,
   isoLayout,
   ISO_PLATE_COLORS,
   isoHoverCardLiftCssPx,
@@ -103,11 +92,6 @@ export interface CityMapDiagramHandle {
   focusOnStore: (storeId: string) => void
 }
 
-type CellOccupant =
-  | { kind: 'empty' }
-  | { kind: 'player'; storeId: string; name: string }
-  | { kind: 'competitor'; rival: CompetitorStore }
-
 function occupantFromGrid(
   grid: CellOccupantKind[][],
   x: number,
@@ -138,15 +122,6 @@ function blockAt(
   const variant: CommercialSlotVariant | undefined =
     kind === 'commercial' ? (occ === 'competitor' ? 'competitor' : 'vacant') : undefined
   return isoBlockStyleForCell(kind, x, y, variant ?? 'vacant')
-}
-
-function isStallMarker(
-  state: SimulationState,
-  cityMap: ReturnType<typeof getCityMap>,
-  position: MapPosition,
-): boolean {
-  if (state.stage === 'stall') return true
-  return getCityCellKind(cityMap, position) !== 'commercial'
 }
 
 function usePrefersFinePointer(): boolean {
@@ -350,51 +325,19 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       return isoHoverCardLiftCssPx(bh, viewBox.h, hostHeight)
     }, [hovered, cityMap, occupantKindGrid, viewBox.h, hostHeight])
 
-    function cellKey(pos: MapPosition): string {
-      return `${pos.x},${pos.y}`
-    }
+    const onHoverCell = useCallback((pos: MapPosition, e: ReactMouseEvent<SVGPolygonElement>) => {
+      // While panning/pinching the hover probe would only add renders.
+      if (dragSession.current) return
+      setHovered((prev) => (prev && prev.x === pos.x && prev.y === pos.y ? prev : pos))
+      const host = hostRef.current
+      if (!host) return
+      const rect = host.getBoundingClientRect()
+      setHoverPointer({ x: e.clientX - rect.left, y: e.clientY - rect.top })
+    }, [])
 
-    function isSelected(pos: MapPosition): boolean {
-      return selected != null && selected.position.x === pos.x && selected.position.y === pos.y
-    }
-
-    function isHighlighted(pos: MapPosition): boolean {
-      const occ = occupantGrid[pos.y]?.[pos.x]
-      if (occ?.kind === 'player' && occ.storeId === activeStoreId) return true
-      return isSelected(pos)
-    }
-
-    function cellEmphasisVariant(
-      pos: MapPosition,
-      kind: CityCellKind,
-      occ: CellOccupant | undefined,
-    ): IsoCellEmphasisVariant | null {
-      const cellHovered = hovered != null && hovered.x === pos.x && hovered.y === pos.y
-      const retailVacant = isRetailPlacementCell(kind) && occ?.kind === 'empty'
-      const retailRival = isRetailPlacementCell(kind) && occ?.kind === 'competitor'
-
-      if (isSelected(pos) && mode === 'pick') return 'selected'
-      if (isHighlighted(pos) && occ?.kind === 'player') return 'player'
-      if (cellHovered) {
-        if (retailVacant) return 'vacant'
-        if (retailRival) return 'competitor'
-        if (occ?.kind === 'player') return 'player'
-        return 'neutral'
-      }
-      return null
-    }
-
-    function canPickCell(pos: MapPosition): boolean {
-      const occ = occupantGrid[pos.y]?.[pos.x]
-      if (mode !== 'pick') return false
-      if (acquireOnly) return occ?.kind === 'competitor'
-      if (greenfieldOnly) {
-        return occ?.kind === 'empty' && canPlaceGreenfieldStore(state, pos)
-      }
-      if (occ?.kind === 'competitor') return true
-      if (occ?.kind === 'empty') return canPlaceGreenfieldStore(state, pos)
-      return false
-    }
+    const onLeaveCell = useCallback(() => {
+      setHoverPointer(null)
+    }, [])
 
     const handleCellAction = useCallback(
       (pos: MapPosition): void => {
@@ -592,10 +535,11 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       const items = cityMap.competitors.map((rival) => ({
         pos: rival.position,
         rival,
+        block: blockAt(cityMap, occupantKindGrid, rival.position.x, rival.position.y),
       }))
       items.sort((a, b) => a.pos.x + a.pos.y - (b.pos.x + b.pos.y) || a.pos.x - b.pos.x)
       return items
-    }, [cityMap.competitors])
+    }, [cityMap, occupantKindGrid])
 
     const competitorLabelById = useMemo(() => {
       const anchors = cityMap.competitors.map((rival) => {
@@ -650,7 +594,7 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
             </button>
           </div>
 
-          {prefersFinePointer && hoverCardModel && hoverPointer ? (
+          {prefersFinePointer && !isDragging && hoverCardModel && hoverPointer ? (
             <CityMapHoverCard
               model={hoverCardModel}
               pointerX={hoverPointer.x}
@@ -710,262 +654,31 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
               fill={`url(#iso-haze-${patternId})`}
               pointerEvents="none"
             />
-            <g className="city-map-iso-world">
-              {scene.cells.map((cell) => {
-                const pos = { x: cell.x, y: cell.y }
-                const { cx, cy } = isoCenterXY(cell.x, cell.y, layout)
-                const occ = occupantGrid[cell.y]?.[cell.x]
-                const emphasis = cellEmphasisVariant(pos, cell.kind, occ)
-                const playerStore = playerStoreByCell.get(cellKey(pos))
-                const building =
-                  showBuildingHeights && cell.block.building ? cell.block.building : null
-                return (
-                  <g key={cellKey(pos)}>
-                    <IsoCellTerrain
-                      cx={cx}
-                      cy={cy}
-                      layout={layout}
-                      plateFill={cell.block.plate}
-                      kind={cell.kind}
-                      touchesWater={cell.touchesWater}
-                      isMainAvenue={cell.isMainAvenue}
-                      streetVariant={cell.streetVariant}
-                      overlayFill={cell.overlayFill}
-                    />
-                    {building ? (
-                      <IsoBuildingPrism cx={cx} cy={cy} layout={layout} building={building} />
-                    ) : null}
-                    {playerStore ? (
-                      <g
-                        data-cell-x={pos.x}
-                        data-cell-y={pos.y}
-                        style={{ cursor: onActiveStoreSelect ? 'pointer' : undefined }}
-                        pointerEvents="none"
-                      >
-                        {isStallMarker(state, cityMap, pos) ? (
-                          <IsoStallKiosk
-                            cx={cx}
-                            cy={cy}
-                            layout={layout}
-                            active={playerStore.id === activeStoreId}
-                            elevated={showBuildingHeights}
-                          />
-                        ) : (
-                          <>
-                            <circle
-                              cx={cx}
-                              cy={cy - (building ? isoStackHeight(cell.block) + 14 : 10)}
-                              r={11}
-                              fill="#ffffff"
-                              stroke={playerStore.id === activeStoreId ? '#0b5f59' : '#0f766e'}
-                              strokeWidth={playerStore.id === activeStoreId ? 2.5 : 2}
-                            />
-                            <circle
-                              cx={cx}
-                              cy={cy - (building ? isoStackHeight(cell.block) + 14 : 10)}
-                              r={8}
-                              fill={playerStore.id === activeStoreId ? '#0f766e' : '#14b8a6'}
-                            />
-                          </>
-                        )}
-                        <text
-                          x={cx}
-                          y={
-                            (isStallMarker(state, cityMap, pos)
-                              ? cy - isoStallMarkerLift(layout, showBuildingHeights)
-                              : cy - (building ? isoStackHeight(cell.block) + 14 : 10)) + 3
-                          }
-                          textAnchor="middle"
-                          fontSize={7}
-                          fill="#fff"
-                          fontWeight={700}
-                          fontFamily="ui-sans-serif, system-ui"
-                          pointerEvents="none"
-                        >
-                          ВЫ
-                        </text>
-                        <title>
-                          {(() => {
-                            const proximity = getProximityDemandFactor(state, playerStore)
-                            return (
-                              playerStore.name +
-                              (proximity < 1 ? ` · спрос ×${proximity.toFixed(2)}` : '')
-                            )
-                          })()}
-                        </title>
-                      </g>
-                    ) : null}
-                    {emphasis ? (
-                      <IsoCellHoverEmphasis
-                        cx={cx}
-                        cy={cy}
-                        layout={layout}
-                        block={cell.block}
-                        variant={emphasis}
-                        showBuildingHeights={showBuildingHeights}
-                      />
-                    ) : null}
-                  </g>
-                )
-              })}
-
-              {districtLabels.map((district) => {
-                const { cx, cy } = isoCenterXY(district.position.x, district.position.y, layout)
-                return (
-                  <text
-                    key={district.label}
-                    x={cx}
-                    y={cy - 6}
-                    textAnchor="middle"
-                    fontSize={6}
-                    fill="rgba(15,23,42,0.55)"
-                    fontWeight={600}
-                    pointerEvents="none"
-                    fontFamily="ui-sans-serif, system-ui"
-                  >
-                    {district.label}
-                  </text>
-                )
-              })}
-
-              {depthCells.map(({ x, y }) => {
-                const pos = { x, y }
-                const kind = getCityCellKind(cityMap, pos)
-                if (kind === 'void') return null
-                const occ = occupantGrid[y]?.[x]
-                const { cx, cy } = isoCenterXY(x, y, layout)
-                const pickable = canPickCell(pos)
-                const ownStore = mode === 'view' && occ?.kind === 'player' ? occ : null
-                const interactive = pickable || ownStore != null
-                const points = isoFootprintPoints(cx, cy, layout)
-
-                return (
-                  <polygon
-                    key={`hit-${cellKey(pos)}`}
-                    data-cell-x={x}
-                    data-cell-y={y}
-                    points={points}
-                    fill="transparent"
-                    stroke="none"
-                    style={{
-                      cursor: interactive ? 'pointer' : 'default',
-                    }}
-                    onMouseEnter={() => setHovered(pos)}
-                    onMouseMove={(e) => {
-                      const host = hostRef.current
-                      if (!host) return
-                      const rect = host.getBoundingClientRect()
-                      setHovered(pos)
-                      setHoverPointer({
-                        x: e.clientX - rect.left,
-                        y: e.clientY - rect.top,
-                      })
-                    }}
-                    onMouseLeave={() => {
-                      setHoverPointer(null)
-                    }}
-                    role={interactive ? 'button' : undefined}
-                    tabIndex={interactive ? 0 : undefined}
-                    onKeyDown={(e) => {
-                      if (!interactive) return
-                      if (e.key !== 'Enter' && e.key !== ' ') return
-                      e.preventDefault()
-                      handleCellAction(pos)
-                    }}
-                    aria-label={
-                      ownStore
-                        ? `${ownStore.name} — ваша точка`
-                        : pickable
-                          ? `${CITY_CELL_LABELS[kind]}${occ?.kind === 'competitor' ? ', выкуп' : ', аренда помещения'}`
-                          : undefined
-                    }
-                  />
-                )
-              })}
-
-              {competitorMarkerOverlays.map((item) => {
-                const { cx, cy } = isoCenterXY(item.pos.x, item.pos.y, layout)
-                const block = blockAt(cityMap, occupantKindGrid, item.pos.x, item.pos.y)
-                const lift = showBuildingHeights && block.building ? isoStackHeight(block) + 14 : 10
-                if (!showCompetitorLabels) return null
-
-                const rival = item.rival
-                const buildingForLeader = showBuildingHeights ? block.building : null
-                const leaderTarget = isoBuildingLeaderTarget(cx, cy, layout, buildingForLeader)
-                const nameTagW = competitorLabelTagWidth(rival.name)
-                const tagH = COMPETITOR_TAG_H
-                const fallbackLabelY = cy - lift - tagH + 1
-                const label = competitorLabelById.get(rival.id) ?? {
-                  anchorX: cx,
-                  anchorY: cy - lift,
-                  labelX: cx - nameTagW / 2,
-                  labelY: fallbackLabelY,
-                  offsetX: 0,
-                  offsetY: 0,
-                  leaderFromX: cx,
-                  leaderFromY: fallbackLabelY + tagH,
-                  leaderToX: leaderTarget.x,
-                  leaderToY: leaderTarget.y,
-                  tagW: nameTagW,
-                  tagH,
-                }
-                const tagW = label.tagW ?? nameTagW
-                const labelCx = label.labelX + tagW / 2
-                const labelFontSize = tagW >= 52 ? 4.2 : 4.5
-                return (
-                  <g key={rival.id} pointerEvents="none">
-                    <line
-                      x1={label.leaderFromX}
-                      y1={label.leaderFromY}
-                      x2={label.leaderToX}
-                      y2={label.leaderToY}
-                      stroke={COMPETITOR_TAG_STROKE_COLOR}
-                      strokeWidth={COMPETITOR_LEADER_STROKE}
-                      strokeOpacity={0.85}
-                      markerEnd={`url(#iso-rival-arrow-${patternId})`}
-                    />
-                    <rect
-                      x={label.labelX}
-                      y={label.labelY}
-                      width={tagW}
-                      height={tagH}
-                      rx={3}
-                      fill="#fff7ed"
-                      stroke={COMPETITOR_TAG_STROKE_COLOR}
-                      strokeWidth={COMPETITOR_TAG_STROKE}
-                    />
-                    <text
-                      x={labelCx}
-                      y={label.labelY + tagH - 2.5}
-                      textAnchor="middle"
-                      fontSize={labelFontSize}
-                      fill="#9a3412"
-                      fontFamily="ui-sans-serif, system-ui"
-                    >
-                      {rival.name}
-                    </text>
-                    {showTurnover ? (
-                      <text
-                        x={labelCx}
-                        y={label.labelY - 2}
-                        textAnchor="middle"
-                        fontSize={3.8}
-                        fill="#c2410c"
-                        fontFamily="ui-monospace, monospace"
-                      >
-                        {formatMoney(rival.estimatedDailyRevenueCents)}
-                      </text>
-                    ) : null}
-                    <title>
-                      {rival.name}
-                      {showTurnover
-                        ? ` · ~${formatMoney(rival.estimatedDailyRevenueCents)}/день`
-                        : ''}
-                    </title>
-                  </g>
-                )
-              })}
-            </g>
+            <CityMapWorld
+              state={state}
+              cityMap={cityMap}
+              layout={layout}
+              scene={scene}
+              occupantGrid={occupantGrid}
+              playerStoreByCell={playerStoreByCell}
+              depthCells={depthCells}
+              districtLabels={districtLabels}
+              competitorMarkers={competitorMarkerOverlays}
+              competitorLabelById={competitorLabelById}
+              showCompetitorLabels={showCompetitorLabels}
+              showBuildingHeights={showBuildingHeights}
+              showTurnover={showTurnover}
+              hovered={hovered}
+              selected={selected}
+              activeStoreId={activeStoreId}
+              mode={mode}
+              greenfieldOnly={greenfieldOnly}
+              acquireOnly={acquireOnly}
+              patternId={patternId}
+              onCellAction={handleCellAction}
+              onHoverCell={onHoverCell}
+              onLeaveCell={onLeaveCell}
+            />
           </svg>
         </div>
 

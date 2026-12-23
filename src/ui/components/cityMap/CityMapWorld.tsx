@@ -1,0 +1,405 @@
+import { memo, type MouseEvent as ReactMouseEvent } from 'react'
+import {
+  canPlaceGreenfieldStore,
+  CITY_CELL_LABELS,
+  getCityCellKind,
+  getProximityDemandFactor,
+  isRetailPlacementCell,
+  type CityCellKind,
+  type CityDistrictLabel,
+  type CityMapState,
+  type MapPosition,
+  type SimulationState,
+  type StorePlacement,
+} from '@/domain'
+import { formatMoney } from '@/domain/money'
+import type { CompetitorStore, StoreState } from '@/domain/types'
+import type { CityMapScene } from './buildCityMapScene'
+import {
+  IsoBuildingPrism,
+  IsoCellHoverEmphasis,
+  IsoCellTerrain,
+  IsoStallKiosk,
+  type IsoCellEmphasisVariant,
+} from './IsoPrimitives'
+import { isoStallMarkerLift } from './isoStallKiosk'
+import {
+  COMPETITOR_LEADER_STROKE,
+  COMPETITOR_TAG_H,
+  COMPETITOR_TAG_STROKE,
+  COMPETITOR_TAG_STROKE_COLOR,
+  competitorLabelTagWidth,
+  isoBuildingLeaderTarget,
+  isoCenterXY,
+  isoFootprintPoints,
+  isoStackHeight,
+  type CompetitorLabelPlacement,
+  type IsoBlockStyle,
+  type IsoLayout,
+} from '../cityMapIsoLayout'
+
+export type CellOccupant =
+  | { kind: 'empty' }
+  | { kind: 'player'; storeId: string; name: string }
+  | { kind: 'competitor'; rival: CompetitorStore }
+
+export interface CompetitorMarker {
+  pos: MapPosition
+  rival: CompetitorStore
+  block: IsoBlockStyle
+}
+
+export interface CityMapWorldProps {
+  state: SimulationState
+  cityMap: CityMapState
+  layout: IsoLayout
+  scene: CityMapScene
+  occupantGrid: CellOccupant[][]
+  playerStoreByCell: Map<string, StoreState>
+  depthCells: MapPosition[]
+  districtLabels: CityDistrictLabel[]
+  competitorMarkers: CompetitorMarker[]
+  competitorLabelById: Map<string, CompetitorLabelPlacement>
+  showCompetitorLabels: boolean
+  showBuildingHeights: boolean
+  showTurnover: boolean
+  hovered: MapPosition | null
+  selected?: StorePlacement | null
+  activeStoreId?: string
+  mode: 'view' | 'pick'
+  greenfieldOnly: boolean
+  acquireOnly: boolean
+  patternId: string
+  onCellAction: (pos: MapPosition) => void
+  onHoverCell: (pos: MapPosition, event: ReactMouseEvent<SVGPolygonElement>) => void
+  onLeaveCell: () => void
+}
+
+function cellKey(pos: MapPosition): string {
+  return `${pos.x},${pos.y}`
+}
+
+function isStallMarker(
+  state: SimulationState,
+  cityMap: CityMapState,
+  position: MapPosition,
+): boolean {
+  if (state.stage === 'stall') return true
+  return getCityCellKind(cityMap, position) !== 'commercial'
+}
+
+/**
+ * The static city layer. Memoized so pan/zoom (viewBox changes) and hover
+ * pointer tracking re-render only the SVG shell instead of hundreds of cells.
+ */
+export const CityMapWorld = memo(function CityMapWorld({
+  state,
+  cityMap,
+  layout,
+  scene,
+  occupantGrid,
+  playerStoreByCell,
+  depthCells,
+  districtLabels,
+  competitorMarkers,
+  competitorLabelById,
+  showCompetitorLabels,
+  showBuildingHeights,
+  showTurnover,
+  hovered,
+  selected,
+  activeStoreId,
+  mode,
+  greenfieldOnly,
+  acquireOnly,
+  patternId,
+  onCellAction,
+  onHoverCell,
+  onLeaveCell,
+}: CityMapWorldProps) {
+  function isSelected(pos: MapPosition): boolean {
+    return selected != null && selected.position.x === pos.x && selected.position.y === pos.y
+  }
+
+  function isHighlighted(pos: MapPosition): boolean {
+    const occ = occupantGrid[pos.y]?.[pos.x]
+    if (occ?.kind === 'player' && occ.storeId === activeStoreId) return true
+    return isSelected(pos)
+  }
+
+  function cellEmphasisVariant(
+    pos: MapPosition,
+    kind: CityCellKind,
+    occ: CellOccupant | undefined,
+  ): IsoCellEmphasisVariant | null {
+    const cellHovered = hovered != null && hovered.x === pos.x && hovered.y === pos.y
+    const retailVacant = isRetailPlacementCell(kind) && occ?.kind === 'empty'
+    const retailRival = isRetailPlacementCell(kind) && occ?.kind === 'competitor'
+
+    if (isSelected(pos) && mode === 'pick') return 'selected'
+    if (isHighlighted(pos) && occ?.kind === 'player') return 'player'
+    if (cellHovered) {
+      if (retailVacant) return 'vacant'
+      if (retailRival) return 'competitor'
+      if (occ?.kind === 'player') return 'player'
+      return 'neutral'
+    }
+    return null
+  }
+
+  function canPickCell(pos: MapPosition): boolean {
+    const occ = occupantGrid[pos.y]?.[pos.x]
+    if (mode !== 'pick') return false
+    if (acquireOnly) return occ?.kind === 'competitor'
+    if (greenfieldOnly) {
+      return occ?.kind === 'empty' && canPlaceGreenfieldStore(state, pos)
+    }
+    if (occ?.kind === 'competitor') return true
+    if (occ?.kind === 'empty') return canPlaceGreenfieldStore(state, pos)
+    return false
+  }
+
+  return (
+    <g className="city-map-iso-world">
+      {scene.cells.map((cell) => {
+        const pos = { x: cell.x, y: cell.y }
+        const { cx, cy } = isoCenterXY(cell.x, cell.y, layout)
+        const occ = occupantGrid[cell.y]?.[cell.x]
+        const emphasis = cellEmphasisVariant(pos, cell.kind, occ)
+        const playerStore = playerStoreByCell.get(cellKey(pos))
+        const building = showBuildingHeights && cell.block.building ? cell.block.building : null
+        return (
+          <g key={cellKey(pos)}>
+            <IsoCellTerrain
+              cx={cx}
+              cy={cy}
+              layout={layout}
+              plateFill={cell.block.plate}
+              kind={cell.kind}
+              touchesWater={cell.touchesWater}
+              isMainAvenue={cell.isMainAvenue}
+              streetVariant={cell.streetVariant}
+              overlayFill={cell.overlayFill}
+            />
+            {building ? (
+              <IsoBuildingPrism cx={cx} cy={cy} layout={layout} building={building} />
+            ) : null}
+            {playerStore ? (
+              <g
+                data-cell-x={pos.x}
+                data-cell-y={pos.y}
+                style={{ cursor: mode === 'view' ? 'pointer' : undefined }}
+                pointerEvents="none"
+              >
+                {isStallMarker(state, cityMap, pos) ? (
+                  <IsoStallKiosk
+                    cx={cx}
+                    cy={cy}
+                    layout={layout}
+                    active={playerStore.id === activeStoreId}
+                    elevated={showBuildingHeights}
+                  />
+                ) : (
+                  <>
+                    <circle
+                      cx={cx}
+                      cy={cy - (building ? isoStackHeight(cell.block) + 14 : 10)}
+                      r={11}
+                      fill="#ffffff"
+                      stroke={playerStore.id === activeStoreId ? '#0b5f59' : '#0f766e'}
+                      strokeWidth={playerStore.id === activeStoreId ? 2.5 : 2}
+                    />
+                    <circle
+                      cx={cx}
+                      cy={cy - (building ? isoStackHeight(cell.block) + 14 : 10)}
+                      r={8}
+                      fill={playerStore.id === activeStoreId ? '#0f766e' : '#14b8a6'}
+                    />
+                  </>
+                )}
+                <text
+                  x={cx}
+                  y={
+                    (isStallMarker(state, cityMap, pos)
+                      ? cy - isoStallMarkerLift(layout, showBuildingHeights)
+                      : cy - (building ? isoStackHeight(cell.block) + 14 : 10)) + 3
+                  }
+                  textAnchor="middle"
+                  fontSize={7}
+                  fill="#fff"
+                  fontWeight={700}
+                  fontFamily="ui-sans-serif, system-ui"
+                  pointerEvents="none"
+                >
+                  ВЫ
+                </text>
+                <title>
+                  {(() => {
+                    const proximity = getProximityDemandFactor(state, playerStore)
+                    return (
+                      playerStore.name + (proximity < 1 ? ` · спрос ×${proximity.toFixed(2)}` : '')
+                    )
+                  })()}
+                </title>
+              </g>
+            ) : null}
+            {emphasis ? (
+              <IsoCellHoverEmphasis
+                cx={cx}
+                cy={cy}
+                layout={layout}
+                block={cell.block}
+                variant={emphasis}
+                showBuildingHeights={showBuildingHeights}
+              />
+            ) : null}
+          </g>
+        )
+      })}
+
+      {districtLabels.map((district) => {
+        const { cx, cy } = isoCenterXY(district.position.x, district.position.y, layout)
+        return (
+          <text
+            key={district.label}
+            x={cx}
+            y={cy - 6}
+            textAnchor="middle"
+            fontSize={6}
+            fill="rgba(15,23,42,0.55)"
+            fontWeight={600}
+            pointerEvents="none"
+            fontFamily="ui-sans-serif, system-ui"
+          >
+            {district.label}
+          </text>
+        )
+      })}
+
+      {depthCells.map(({ x, y }) => {
+        const pos = { x, y }
+        const kind = getCityCellKind(cityMap, pos)
+        if (kind === 'void') return null
+        const occ = occupantGrid[y]?.[x]
+        const { cx, cy } = isoCenterXY(x, y, layout)
+        const pickable = canPickCell(pos)
+        const ownStore = mode === 'view' && occ?.kind === 'player' ? occ : null
+        const interactive = pickable || ownStore != null
+        const points = isoFootprintPoints(cx, cy, layout)
+
+        return (
+          <polygon
+            key={`hit-${cellKey(pos)}`}
+            data-cell-x={x}
+            data-cell-y={y}
+            points={points}
+            fill="transparent"
+            stroke="none"
+            style={{
+              cursor: interactive ? 'pointer' : 'default',
+            }}
+            onMouseEnter={(e) => onHoverCell(pos, e)}
+            onMouseMove={(e) => onHoverCell(pos, e)}
+            onMouseLeave={onLeaveCell}
+            role={interactive ? 'button' : undefined}
+            tabIndex={interactive ? 0 : undefined}
+            onKeyDown={(e) => {
+              if (!interactive) return
+              if (e.key !== 'Enter' && e.key !== ' ') return
+              e.preventDefault()
+              onCellAction(pos)
+            }}
+            aria-label={
+              ownStore
+                ? `${ownStore.name} — ваша точка`
+                : pickable
+                  ? `${CITY_CELL_LABELS[kind]}${occ?.kind === 'competitor' ? ', выкуп' : ', аренда помещения'}`
+                  : undefined
+            }
+          />
+        )
+      })}
+
+      {competitorMarkers.map((item) => {
+        const { cx, cy } = isoCenterXY(item.pos.x, item.pos.y, layout)
+        const lift =
+          showBuildingHeights && item.block.building ? isoStackHeight(item.block) + 14 : 10
+        if (!showCompetitorLabels) return null
+
+        const rival = item.rival
+        const buildingForLeader = showBuildingHeights ? item.block.building : null
+        const leaderTarget = isoBuildingLeaderTarget(cx, cy, layout, buildingForLeader)
+        const nameTagW = competitorLabelTagWidth(rival.name)
+        const tagH = COMPETITOR_TAG_H
+        const fallbackLabelY = cy - lift - tagH + 1
+        const label = competitorLabelById.get(rival.id) ?? {
+          anchorX: cx,
+          anchorY: cy - lift,
+          labelX: cx - nameTagW / 2,
+          labelY: fallbackLabelY,
+          offsetX: 0,
+          offsetY: 0,
+          leaderFromX: cx,
+          leaderFromY: fallbackLabelY + tagH,
+          leaderToX: leaderTarget.x,
+          leaderToY: leaderTarget.y,
+          tagW: nameTagW,
+          tagH,
+        }
+        const tagW = label.tagW ?? nameTagW
+        const labelCx = label.labelX + tagW / 2
+        const labelFontSize = tagW >= 52 ? 4.2 : 4.5
+        return (
+          <g key={rival.id} pointerEvents="none">
+            <line
+              x1={label.leaderFromX}
+              y1={label.leaderFromY}
+              x2={label.leaderToX}
+              y2={label.leaderToY}
+              stroke={COMPETITOR_TAG_STROKE_COLOR}
+              strokeWidth={COMPETITOR_LEADER_STROKE}
+              strokeOpacity={0.85}
+              markerEnd={`url(#iso-rival-arrow-${patternId})`}
+            />
+            <rect
+              x={label.labelX}
+              y={label.labelY}
+              width={tagW}
+              height={tagH}
+              rx={3}
+              fill="#fff7ed"
+              stroke={COMPETITOR_TAG_STROKE_COLOR}
+              strokeWidth={COMPETITOR_TAG_STROKE}
+            />
+            <text
+              x={labelCx}
+              y={label.labelY + tagH - 2.5}
+              textAnchor="middle"
+              fontSize={labelFontSize}
+              fill="#9a3412"
+              fontFamily="ui-sans-serif, system-ui"
+            >
+              {rival.name}
+            </text>
+            {showTurnover ? (
+              <text
+                x={labelCx}
+                y={label.labelY - 2}
+                textAnchor="middle"
+                fontSize={3.8}
+                fill="#c2410c"
+                fontFamily="ui-monospace, monospace"
+              >
+                {formatMoney(rival.estimatedDailyRevenueCents)}
+              </text>
+            ) : null}
+            <title>
+              {rival.name}
+              {showTurnover ? ` · ~${formatMoney(rival.estimatedDailyRevenueCents)}/день` : ''}
+            </title>
+          </g>
+        )
+      })}
+    </g>
+  )
+})

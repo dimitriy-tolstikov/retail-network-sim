@@ -4,6 +4,12 @@ import { getCityMap } from '@/domain'
 import { createTestSimulation } from '@/test/fixtures'
 import { renderUi } from '@/test/render'
 import { CityMapDiagram } from './CityMapDiagram'
+import { isoCenterXY } from './cityMapIsoLayout'
+
+vi.mock('./cityMapIsoLayout', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./cityMapIsoLayout')>()
+  return { ...actual, isoCenterXY: vi.fn(actual.isoCenterXY) }
+})
 
 function parseViewBox(svg: SVGSVGElement): { x: number; y: number; w: number; h: number } {
   const [x, y, w, h] = (svg.getAttribute('viewBox') ?? '').split(' ').map((part) => Number(part))
@@ -51,7 +57,9 @@ describe('CityMapDiagram', () => {
 
   it('keeps panning the map after zooming in deeply', () => {
     renderUi(<CityMapDiagram state={createTestSimulation()} />)
-    const svg = screen.getByRole('img', { name: /изометрическая карта/i }) as SVGSVGElement
+    const svg = screen.getByRole('img', {
+      name: /изометрическая карта/i,
+    }) as unknown as SVGSVGElement
     const host = stubHostRect(svg)
 
     // Zoom in far past the old ~1.6x threshold where panning used to pin.
@@ -68,5 +76,22 @@ describe('CityMapDiagram', () => {
     const panned = parseViewBox(svg)
     expect(panned.x).toBeLessThan(zoomed.x)
     expect(panned.y).toBeLessThan(zoomed.y)
+  })
+
+  it('does not rebuild the city scene while dragging', () => {
+    renderUi(<CityMapDiagram state={createTestSimulation()} />)
+    const svg = screen.getByRole('img', {
+      name: /изометрическая карта/i,
+    }) as unknown as SVGSVGElement
+    const host = stubHostRect(svg)
+    const cellCenterCalls = vi.mocked(isoCenterXY)
+    cellCenterCalls.mockClear()
+
+    fireEvent.pointerDown(host, { pointerId: 1, button: 0, clientX: 400, clientY: 200 })
+    fireEvent.pointerMove(host, { pointerId: 1, clientX: 460, clientY: 220 })
+    fireEvent.pointerUp(host, { pointerId: 1, clientX: 460, clientY: 220 })
+
+    // One call per city cell would mean the memoized world re-rendered.
+    expect(cellCenterCalls.mock.calls.length).toBeLessThan(20)
   })
 })
