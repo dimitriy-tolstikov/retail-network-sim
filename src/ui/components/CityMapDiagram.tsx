@@ -167,22 +167,26 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       [cityMap, width, height],
     )
 
-    // User's view plus the initialViewBox snapshot it is anchored to. When the
-    // city map changes (regeneration / layout migration), a stale anchor falls
-    // back to the new framing — derived during render, no effect needed.
-    const [viewBoxState, setViewBoxState] = useState<{ base: ViewBox; view: ViewBox }>(() => ({
-      base: initialViewBox,
+    // User's view plus the initialViewBox value it is anchored to. The anchor
+    // is compared by value: re-renders may rebuild the city map object (HMR,
+    // legacy save migration) while the layout stays identical, and that must
+    // not throw the user's pan/zoom away. When the city map really changes
+    // (regeneration / layout migration), the stale anchor falls back to the
+    // new framing — derived during render, no effect needed.
+    const initialViewBoxKey = viewBoxToAttribute(initialViewBox)
+    const [viewBoxState, setViewBoxState] = useState<{ baseKey: string; view: ViewBox }>(() => ({
+      baseKey: initialViewBoxKey,
       view: initialViewBox,
     }))
-    const viewBox = viewBoxState.base === initialViewBox ? viewBoxState.view : initialViewBox
+    const viewBox = viewBoxState.baseKey === initialViewBoxKey ? viewBoxState.view : initialViewBox
     const setViewBox = useCallback(
       (update: (vb: ViewBox) => ViewBox): void => {
         setViewBoxState((s) => ({
-          base: initialViewBox,
-          view: update(s.base === initialViewBox ? s.view : initialViewBox),
+          baseKey: initialViewBoxKey,
+          view: update(s.baseKey === initialViewBoxKey ? s.view : initialViewBox),
         }))
       },
-      [initialViewBox],
+      [initialViewBox, initialViewBoxKey],
     )
     const [isDragging, setIsDragging] = useState(false)
     const hostRef = useRef<HTMLDivElement>(null)

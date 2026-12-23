@@ -237,6 +237,46 @@ describe('CityMapDiagram', () => {
     expect(panned.y).toBeLessThan(zoomed.y)
   })
 
+  it('keeps the panned view when the city map object is recreated with the same layout', () => {
+    const state = createTestSimulation()
+    const { rerender } = renderUi(<CityMapDiagram state={state} />)
+    const svg = screen.getByRole('img', {
+      name: /изометрическая карта/i,
+    }) as unknown as SVGSVGElement
+    const host = stubHostRect(svg)
+    const initial = parseViewBox(svg)
+
+    fireEvent.pointerDown(host, { pointerId: 1, button: 0, clientX: 400, clientY: 200 })
+    fireEvent.pointerMove(host, { pointerId: 1, clientX: 460, clientY: 220 })
+    fireEvent.pointerUp(host, { pointerId: 1, clientX: 460, clientY: 220 })
+    const panned = parseViewBox(svg)
+    expect(panned.x).toBeLessThan(initial.x)
+
+    // Re-renders can rebuild the city map object (HMR, legacy save migration).
+    // Identical contents must not throw the user's view away.
+    rerender(<CityMapDiagram state={{ ...state, cityMap: { ...getCityMap(state) } }} />)
+    expect(parseViewBox(svg).x).toBeCloseTo(panned.x, 5)
+    expect(parseViewBox(svg).y).toBeCloseTo(panned.y, 5)
+  })
+
+  it('keeps the zoomed view when the city map object is recreated with the same layout', () => {
+    const state = createTestSimulation()
+    const { rerender } = renderUi(<CityMapDiagram state={state} />)
+    const svg = screen.getByRole('img', {
+      name: /изометрическая карта/i,
+    }) as unknown as SVGSVGElement
+    const host = stubHostRect(svg)
+    const initial = parseViewBox(svg)
+
+    fireEvent.wheel(host, { deltaY: -300, clientX: 400, clientY: 200 })
+    const zoomed = parseViewBox(svg)
+    expect(zoomed.w).toBeLessThan(initial.w)
+
+    rerender(<CityMapDiagram state={{ ...state, cityMap: { ...getCityMap(state) } }} />)
+    expect(parseViewBox(svg).w).toBeCloseTo(zoomed.w, 5)
+    expect(parseViewBox(svg).h).toBeCloseTo(zoomed.h, 5)
+  })
+
   it('does not rebuild the city scene while dragging', () => {
     renderUi(<CityMapDiagram state={createTestSimulation()} />)
     const svg = screen.getByRole('img', {
