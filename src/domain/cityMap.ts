@@ -4,7 +4,7 @@ import {
   getPopulationDemandFactor,
   isRetailPlacementCell,
   pickDefaultCompetitorPositions,
-  buildDefaultCityCells,
+  buildCityLayout,
   pickCityLayoutVariantFromSeed,
   pickDefaultStallPosition,
 } from './cityLayout'
@@ -156,12 +156,14 @@ export function createDefaultCityMap(
   const variant =
     normalized.layoutVariant ??
     pickCityLayoutVariantFromSeed(combineMapGenerationSeed(catalog, generationSeed))
-  const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, generationSeed)
+  const layout = buildCityLayout(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, generationSeed)
+  const cells = layout.cells
   const draftMap: CityMapState = {
     width: CITY_MAP_WIDTH,
     height: CITY_MAP_HEIGHT,
     competitors: [],
     cells,
+    districts: layout.districts,
     layoutVariant: variant,
   }
   const positions = pickDefaultCompetitorPositions(draftMap, COMPETITOR_BRANDS.length)
@@ -194,6 +196,7 @@ export function createDefaultCityMap(
     width: CITY_MAP_WIDTH,
     height: CITY_MAP_HEIGHT,
     cells,
+    districts: layout.districts,
     competitors,
     layoutVariant: variant,
   }

@@ -60,12 +60,23 @@ export type CityCellKind =
 /** Procedural city terrain preset (stored on new saves). */
 export type CityLayoutVariant = 'classic' | 'harbor' | 'ring' | 'plateau'
 
+/** District density band used for zoning and map labels. */
+export type CityDistrictZone = 'center' | 'mid' | 'outskirts'
+
+export interface CityDistrict {
+  /** District center on the city map (label anchor). */
+  position: MapPosition
+  zone: CityDistrictZone
+}
+
 export interface CityMapState {
   width: number
   height: number
   competitors: CompetitorStore[]
   /** Row-major terrain and zoning; length = width × height */
   cells?: CityCellKind[]
+  /** District centers and density bands; omitted on legacy saves. */
+  districts?: CityDistrict[]
   /** Generator preset when cells were built; omitted on legacy saves. */
   layoutVariant?: CityLayoutVariant
   /** True once the map was generated; keeps zero-competitor maps from regeneration. */

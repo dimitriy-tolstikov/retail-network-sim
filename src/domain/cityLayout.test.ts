@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { CITY_MAP_HEIGHT, CITY_MAP_WIDTH } from './economy'
 import {
+  buildCityLayout,
   buildDefaultCityCells,
   CITY_LAYOUT_VARIANTS,
   getCityCellKind,
   getPopulationDemandFactor,
   isRetailPlacementCell,
   listCellsOfKind,
+  listCityDistrictLabels,
   pickDefaultCompetitorPositions,
   pickDefaultStallPosition,
   type CityCellKind,
@@ -14,7 +16,97 @@ import {
 import { listAdjacentStreetIntersectionPairs } from './streetTileLayout'
 import { createDefaultCityMap, mapDistance } from './cityMap'
 import { createInitialState } from './initialState'
-import type { MapPosition } from './types'
+import type { CityMapState, MapPosition } from './types'
+
+function cityMapFrom(cells: CityCellKind[]): CityMapState {
+  return { width: CITY_MAP_WIDTH, height: CITY_MAP_HEIGHT, competitors: [], cells }
+}
+
+function countComponents(cells: CityCellKind[], kind: CityCellKind): number {
+  const width = CITY_MAP_WIDTH
+  const height = CITY_MAP_HEIGHT
+  const seen = new Set<string>()
+  let components = 0
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (cells[y * width + x] !== kind || seen.has(`${x},${y}`)) continue
+      components += 1
+      const stack: MapPosition[] = [{ x, y }]
+      seen.add(`${x},${y}`)
+      while (stack.length > 0) {
+        const p = stack.pop()!
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          const nx = p.x + dx
+          const ny = p.y + dy
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+          if (cells[ny * width + nx] !== kind || seen.has(`${nx},${ny}`)) continue
+          seen.add(`${nx},${ny}`)
+          stack.push({ x: nx, y: ny })
+        }
+      }
+    }
+  }
+  return components
+}
+
+/** Maximal groups of non-street, non-void cells: district territory. */
+function districtTerritories(cells: CityCellKind[]): MapPosition[][] {
+  const width = CITY_MAP_WIDTH
+  const height = CITY_MAP_HEIGHT
+  const isTerritory = (x: number, y: number): boolean => {
+    const kind = cells[y * width + x]
+    return kind != null && kind !== 'street' && kind !== 'void'
+  }
+  const seen = new Set<string>()
+  const territories: MapPosition[][] = []
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (!isTerritory(x, y) || seen.has(`${x},${y}`)) continue
+      const territory: MapPosition[] = []
+      const stack: MapPosition[] = [{ x, y }]
+      seen.add(`${x},${y}`)
+      while (stack.length > 0) {
+        const p = stack.pop()!
+        territory.push(p)
+        for (const [dx, dy] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ] as const) {
+          const nx = p.x + dx
+          const ny = p.y + dy
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+          if (!isTerritory(nx, ny) || seen.has(`${nx},${ny}`)) continue
+          seen.add(`${nx},${ny}`)
+          stack.push({ x: nx, y: ny })
+        }
+      }
+      territories.push(territory)
+    }
+  }
+  return territories
+}
+
+function touchesStreet(cells: CityCellKind[], pos: MapPosition): boolean {
+  for (const [dx, dy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+  ] as const) {
+    const nx = pos.x + dx
+    const ny = pos.y + dy
+    if (nx < 0 || ny < 0 || nx >= CITY_MAP_WIDTH || ny >= CITY_MAP_HEIGHT) continue
+    if (cells[ny * CITY_MAP_WIDTH + nx] === 'street') return true
+  }
+  return false
+}
 
 describe('buildDefaultCityCells', () => {
   it('never places orthogonal neighboring street intersections', () => {
@@ -23,6 +115,60 @@ describe('buildDefaultCityCells', () => {
         const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, seed)
         const pairs = listAdjacentStreetIntersectionPairs(cells, CITY_MAP_WIDTH, CITY_MAP_HEIGHT)
         expect(pairs, `variant=${variant} seed=${seed}`).toEqual([])
+      }
+    }
+  })
+
+  it('connects every street into one arterial network', () => {
+    for (const variant of CITY_LAYOUT_VARIANTS) {
+      for (let seed = 0; seed < 12; seed += 1) {
+        const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, seed)
+        expect(countComponents(cells, 'street'), `variant=${variant} seed=${seed}`).toBe(1)
+      }
+    }
+  })
+
+  it('separates districts with voids and links each territory to a road', () => {
+    const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, 'classic', 42)
+    const territories = districtTerritories(cells)
+    expect(territories.length).toBeGreaterThanOrEqual(3)
+    for (const territory of territories) {
+      const residentialKinds = new Set(
+        territory
+          .map((p) => cells[p.y * CITY_MAP_WIDTH + p.x]!)
+          .filter((kind) => kind.startsWith('residential')),
+      )
+      // A territory is one district, so it cannot mix density zones.
+      expect(residentialKinds.size).toBeLessThanOrEqual(1)
+      // Districts are reachable only through the road network.
+      expect(territory.some((p) => touchesStreet(cells, p))).toBe(true)
+    }
+  })
+
+  it('keeps district centers and their labels apart', () => {
+    for (const variant of CITY_LAYOUT_VARIANTS) {
+      const layout = buildCityLayout(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, variant, 42)
+      expect(layout.districts.length).toBeGreaterThanOrEqual(3)
+      for (let i = 0; i < layout.districts.length; i += 1) {
+        for (let j = i + 1; j < layout.districts.length; j += 1) {
+          expect(
+            mapDistance(layout.districts[i]!.position, layout.districts[j]!.position),
+            `${variant}: district ${i} vs ${j}`,
+          ).toBeGreaterThanOrEqual(5)
+        }
+      }
+      const labels = listCityDistrictLabels({
+        ...cityMapFrom(layout.cells),
+        districts: layout.districts,
+      })
+      expect(labels.some((label) => label.label === 'Окраины')).toBe(true)
+      for (let i = 0; i < labels.length; i += 1) {
+        for (let j = i + 1; j < labels.length; j += 1) {
+          expect(
+            mapDistance(labels[i]!.position, labels[j]!.position),
+            `${labels[i]!.label} vs ${labels[j]!.label}`,
+          ).toBeGreaterThanOrEqual(5)
+        }
       }
     }
   })
@@ -89,40 +235,16 @@ describe('retail placement cells', () => {
     expect(minPairDist).toBeGreaterThanOrEqual(3)
   })
 
-  it('distributes residential zones across the map (not only radial rings)', () => {
+  it('distributes every residential zone as its own district', () => {
     const cells = buildDefaultCityCells(CITY_MAP_WIDTH, CITY_MAP_HEIGHT, 'classic', 42)
-    const cityMap = { width: CITY_MAP_WIDTH, height: CITY_MAP_HEIGHT, competitors: [], cells }
-
-    const mids = listCellsOfKind(cityMap, 'residential_mid')
-    const highs = listCellsOfKind(cityMap, 'residential_high')
-    const lows = listCellsOfKind(cityMap, 'residential_low')
-    expect(highs.length).toBeGreaterThan(0)
-    expect(mids.length).toBeGreaterThan(0)
-    expect(lows.length).toBeGreaterThan(0)
-
-    function centroidOf(kind: CityCellKind): MapPosition {
-      const patch = listCellsOfKind(cityMap, kind)
-      const sx = patch.reduce((s, p) => s + p.x, 0)
-      const sy = patch.reduce((s, p) => s + p.y, 0)
-      return { x: sx / patch.length, y: sy / patch.length }
+    const kinds = new Set<CityCellKind>()
+    for (const territory of districtTerritories(cells)) {
+      const residential = territory
+        .map((p) => cells[p.y * CITY_MAP_WIDTH + p.x]!)
+        .filter((kind) => kind.startsWith('residential'))
+      if (residential.length > 0) kinds.add(residential[0]!)
     }
-
-    const cHigh = centroidOf('residential_high')
-    const cMid = centroidOf('residential_mid')
-    const cLow = centroidOf('residential_low')
-
-    const spreadPairs = [
-      mapDistance(cHigh, cMid),
-      mapDistance(cHigh, cLow),
-      mapDistance(cMid, cLow),
-    ]
-    for (const d of spreadPairs) {
-      expect(d).toBeGreaterThanOrEqual(4)
-    }
-
-    const center = { x: CITY_MAP_WIDTH / 2, y: CITY_MAP_HEIGHT / 2 }
-    const centroidDistances = [cHigh, cMid, cLow].map((c) => mapDistance(c, center))
-    expect(Math.max(...centroidDistances)).toBeGreaterThanOrEqual(4)
+    expect(kinds).toEqual(new Set(['residential_high', 'residential_mid', 'residential_low']))
   })
 
   it('pickDefaultCompetitorPositions matches spread on draft maps', () => {
@@ -160,5 +282,11 @@ describe('retail placement cells', () => {
     expect(nearLow.length).toBeGreaterThan(0)
     const bestAmongLow = [...nearLow].sort((a, b) => dist(b) - dist(a))[0]!
     expect(spot).toEqual(bestAmongLow)
+
+    // The stall belongs to an outskirts district.
+    const nearestDistrict = [...cityMap.districts!].sort(
+      (a, b) => mapDistance(spot!, a.position) - mapDistance(spot!, b.position),
+    )[0]!
+    expect(nearestDistrict.zone).toBe('outskirts')
   })
 })
