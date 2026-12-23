@@ -27,6 +27,69 @@ npm run build         # production build
 
 TDD: сначала тест, потом код. При баге — сначала регрессионный тест.
 
+## Скриншоты
+
+Скриншоты снимает Playwright из детерминированных демо-состояний (старт ларька и сеть из четырёх точек). Пересобрать:
+
+```bash
+npm run screenshots   # docs/screenshots/
+```
+
+![Главная сеть](docs/screenshots/04-overview-network.png)
+
+![Аналитика](docs/screenshots/10-analytics-network.png)
+
+| #   | Экран                     | Файл                                                                                |
+| --- | ------------------------- | ----------------------------------------------------------------------------------- |
+| 01  | Главная: старт ларька     | [01-overview-stall.png](docs/screenshots/01-overview-stall.png)                     |
+| 02  | Операции: заказ и остатки | [02-operations-stall.png](docs/screenshots/02-operations-stall.png)                 |
+| 03  | История операций          | [03-operations-history.png](docs/screenshots/03-operations-history.png)             |
+| 04  | Главная: сеть             | [04-overview-network.png](docs/screenshots/04-overview-network.png)                 |
+| 05  | Точки и карта             | [05-stores-network.png](docs/screenshots/05-stores-network.png)                     |
+| 06  | Операции сети             | [06-operations-network.png](docs/screenshots/06-operations-network.png)             |
+| 07  | Автоматика: дерево        | [07-automation-tree-network.png](docs/screenshots/07-automation-tree-network.png)   |
+| 08  | Автоматика: правила       | [08-automation-rules-network.png](docs/screenshots/08-automation-rules-network.png) |
+| 09  | Развитие                  | [09-stages-network.png](docs/screenshots/09-stages-network.png)                     |
+| 10  | Аналитика                 | [10-analytics-network.png](docs/screenshots/10-analytics-network.png)               |
+| 11  | Отчёты                    | [11-totals-network.png](docs/screenshots/11-totals-network.png)                     |
+| 12  | Адаптация                 | [12-adaptation-drawer.png](docs/screenshots/12-adaptation-drawer.png)               |
+| 13  | Настройки                 | [13-settings.png](docs/screenshots/13-settings.png)                                 |
+| 14  | Справка                   | [14-help.png](docs/screenshots/14-help.png)                                         |
+| 15  | Мобильная главная         | [15-mobile-overview.png](docs/screenshots/15-mobile-overview.png)                   |
+| 16  | Мобильные операции        | [16-mobile-operations.png](docs/screenshots/16-mobile-operations.png)               |
+
+## CI/CD
+
+Локально те же шаги, что в CI:
+
+```bash
+npm run check   # typecheck + lint + format:check + test
+npm run build   # production build
+```
+
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — на каждый push в `main` и pull request: `npm ci`, `npm run check`, `npm run build`.
+- [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml) — сборка и деплой `dist/` на GitHub Pages при push в `main` (или вручную через `workflow_dispatch`).
+
+Для публикации на Pages: **Settings → Pages → Build and deployment → Source: GitHub Actions**. `base: './'` в `vite.config.ts` уже позволяет размещать проект в подпапке репозитория.
+
+## История работы с AI
+
+Экспорт сессий Cursor и ZCode лежит в [`docs/ai-history/`](docs/ai-history/README.md) с хронологическим индексом. Сессии OpenCode выгружаются отдельно. Обновить экспорт:
+
+```bash
+npm run ai-history
+```
+
+## Известные ограничения
+
+- Продажи идут только через симуляцию дней, ручной продажи нет.
+- Касса общая для всех точек; средства владельца учитываются отдельно.
+- История операций ограничена 4000 записями (иначе не хватит `localStorage`).
+- Сверка кассы сейчас совпадает по построению (начальный остаток вычисляется из факта) и не ловит расхождения.
+- Нет бэкенда и синхронизации между вкладками или устройствами.
+
+Полный список замечаний и план доработок: [`docs/plans/03-backlog-после-аудита.md`](docs/plans/03-backlog-после-аудита.md).
+
 ## Структура
 
 ```
@@ -35,6 +98,8 @@ src/domain    — чистая бизнес-логика (без React)
 src/storage   — localStorage и JSON
 src/ui        — shell, экраны и компоненты
 src/test      — setup Vitest
+scripts       — генерация скриншотов и экспорт истории AI
+docs          — задание, планы, скриншоты, история AI
 ```
 
 ## Экономика и цикл дня
