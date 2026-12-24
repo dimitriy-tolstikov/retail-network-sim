@@ -10,4 +10,19 @@ describe('HelpScreen', () => {
     expect(screen.getByRole('heading', { name: 'Срок годности' })).toBeInTheDocument()
     expect(screen.getByText(/Цикл дня/i)).toBeInTheDocument()
   })
+
+  it('explains that skipped auto-orders are logged with a reason', () => {
+    renderUi(<HelpScreen />)
+    expect(screen.getByText(/запись автоматизации с причиной/i)).toBeInTheDocument()
+    expect(screen.queryByText(/без записи в журнале/i)).not.toBeInTheDocument()
+  })
+
+  it('briefly covers inflation, taxes, competition, ABC and the daily budget', () => {
+    renderUi(<HelpScreen />)
+    expect(screen.getByText(/инфляция/i)).toBeInTheDocument()
+    expect(screen.getByText(/пошлина/i)).toBeInTheDocument()
+    expect(screen.getByText(/конкуренты и карта города/i)).toBeInTheDocument()
+    expect(screen.getByText(/ABC-классы/i)).toBeInTheDocument()
+    expect(screen.getByText(/дневной бюджет закупок/i)).toBeInTheDocument()
+  })
 })

@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest'
 import type {
   Operation,
   OrderOperation,
+  RegisterOperation,
   RentOperation,
   SaleOperation,
   StorageOperation,
+  UpgradeOperation,
   WithdrawOperation,
 } from '@/domain'
 import { createScreenProps, createTestSimulation, milkProduct } from '@/test/fixtures'
@@ -116,6 +118,40 @@ describe('TotalsScreen', () => {
     expectCard('Аренда', '10,00 ₽')
     expectCard('Хранение склада', '3,00 ₽')
     expectCard('Выведено владельцу', '40,00 ₽')
+  })
+
+  it('shows the period result and development costs, excluding owner withdrawals', () => {
+    const upgrade: UpgradeOperation = {
+      id: 'op-upgrade',
+      type: 'upgrade',
+      storeId: 'store-1',
+      createdAt: '2026-01-15T10:00:00.000Z',
+      amountCents: 2_000,
+      fromStage: 'stall',
+      toStage: 'shop',
+      description: 'Открытие магазина',
+    }
+    const register: RegisterOperation = {
+      id: 'op-register',
+      type: 'register',
+      storeId: 'store-1',
+      createdAt: '2026-01-16T10:00:00.000Z',
+      amountCents: 1_500,
+      description: 'Дополнительная касса',
+    }
+    renderUi(
+      <TotalsScreen
+        {...createScreenProps({
+          state: createTestSimulation({ operations: [...operations, upgrade, register] }),
+        })}
+      />,
+    )
+
+    // 180,00 − (50,00 + 10,00 + 3,00 + 20,00 + 15,00) = 82,00 ₽.
+    // The 40,00 ₽ withdrawal is not subtracted: it is the owner's money, not an expense.
+    expectCard('Результат периода', '82,00 ₽')
+    expectCard('Развитие и оборудование', '35,00 ₽')
+    expect(screen.getByText(/не вычитаются/)).toBeInTheDocument()
   })
 
   it('filters totals by store and resets the filter', async () => {

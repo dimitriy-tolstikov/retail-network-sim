@@ -177,14 +177,26 @@ export function TotalsScreen({ state }: ScreenProps) {
   ]
 
   const filtered = period !== null || storeId !== undefined
+  // Owner withdrawals are deliberately excluded: they move profit to the owner,
+  // they are not a business expense. Duty is already inside supplyCostCents.
+  const periodResultCents =
+    totals.revenueCents -
+    (totals.supplyCostCents +
+      totals.rentCents +
+      totals.storageCents +
+      totals.upgradeCents +
+      totals.registerCents)
+  const developmentCents = totals.upgradeCents + totals.registerCents
   const cards = [
     { title: 'Выручка (после налога)', value: totals.revenueCents },
+    { title: 'Результат периода', value: periodResultCents },
     { title: 'Выручка до налога', value: totals.grossRevenueCents },
     { title: 'Налог', value: totals.taxCents },
     { title: 'Затраты на заказы', value: totals.supplyCostCents },
     { title: 'Пошлина (в заказах)', value: totals.dutyCents },
     { title: 'Аренда', value: totals.rentCents },
     { title: 'Хранение склада', value: totals.storageCents },
+    { title: 'Развитие и оборудование', value: developmentCents },
     { title: 'Выведено владельцу', value: totals.withdrawnCents },
   ]
 
@@ -239,6 +251,13 @@ export function TotalsScreen({ state }: ScreenProps) {
           </Col>
         ))}
       </Row>
+
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+        Результат периода = выручка после налога − (закупки с пошлиной + аренда + хранение склада +
+        развитие и оборудование). «Развитие и оборудование» = улучшения + дополнительные кассы.
+        Выведенные владельцу деньги не вычитаются: это перевод владельцу, а не расход бизнеса.
+        Пошлина уже входит в закупки, поэтому отдельно не вычитается.
+      </Typography.Paragraph>
 
       {comparison && (
         <Typography.Text type="secondary">

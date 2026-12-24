@@ -1,4 +1,4 @@
-import { Button, Card, InputNumber, Space, Table, Typography } from 'antd'
+import { Button, Card, InputNumber, Popconfirm, Space, Table, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import {
   DEFAULT_ADAPTATION_ECONOMY,
@@ -18,6 +18,9 @@ import {
 } from '@/domain'
 import type { ScreenProps } from './types'
 
+/** Days of sales history used to explain adaptation in the table (display only). */
+const SALES_WINDOW_DAYS = 7
+
 function centsToRubles(cents: number): number {
   return cents / 100
 }
@@ -27,30 +30,44 @@ function rublesToCents(rubles: number | null): number | undefined {
   return Math.round(rubles * 100)
 }
 
+function formatAverage(value: number): string {
+  const rounded = Math.round(value * 10) / 10
+  return String(rounded).replace('.', ',')
+}
+
 export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
   const [debugGrantRubles, setDebugGrantRubles] = useState<number | null>(100_000)
   const economy = useMemo(() => resolveAdaptationEconomy(state.adaptation), [state.adaptation])
 
   const rows = useMemo(() => {
-    return state.catalog.map((product) => ({
-      key: product.id,
-      productId: product.id,
-      name: product.name,
-      baseline: state.adaptation.baselineDemand[product.id] ?? 0,
-      multiplier: state.adaptation.demandMultipliers[product.id] ?? 1,
-      dailyDemand: getDailyDemand(state, product.id),
-      costRubles: centsToRubles(product.costCents),
-      marketRubles: centsToRubles(getProductMarketPriceCents(state, product.id)),
-      priceRubles: centsToRubles(product.priceCents),
-      priceFactor: getPriceDemandFactor(
-        getProductMarketPriceCents(state, product.id),
-        product.priceCents,
-      ),
-      marginPercent:
-        product.priceCents > 0
-          ? Math.round(((product.priceCents - product.costCents) / product.priceCents) * 100)
-          : 0,
-    }))
+    return state.catalog.map((product) => {
+      const history = state.salesRolling[product.id] ?? []
+      const window = history.slice(-SALES_WINDOW_DAYS)
+      const soldInWindow = window.reduce((sum, quantity) => sum + quantity, 0)
+      return {
+        key: product.id,
+        productId: product.id,
+        name: product.name,
+        baseline: state.adaptation.baselineDemand[product.id] ?? 0,
+        multiplier: state.adaptation.demandMultipliers[product.id] ?? 1,
+        dailyDemand: getDailyDemand(state, product.id),
+        historyDays: history.length,
+        windowDays: window.length,
+        soldInWindow,
+        averageInWindow: window.length > 0 ? soldInWindow / window.length : 0,
+        costRubles: centsToRubles(product.costCents),
+        marketRubles: centsToRubles(getProductMarketPriceCents(state, product.id)),
+        priceRubles: centsToRubles(product.priceCents),
+        priceFactor: getPriceDemandFactor(
+          getProductMarketPriceCents(state, product.id),
+          product.priceCents,
+        ),
+        marginPercent:
+          product.priceCents > 0
+            ? Math.round(((product.priceCents - product.costCents) / product.priceCents) * 100)
+            : 0,
+      }
+    })
   }, [state])
 
   function handleReset(): void {
@@ -240,15 +257,21 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
         title="Параметры спроса и цен"
         size="small"
         extra={
-          <Button danger onClick={handleReset}>
-            Сбросить адаптацию
-          </Button>
+          <Popconfirm
+            title="Сбросить адаптацию?"
+            description="База, множители и рыночные цены вернутся к заводским значениям."
+            okText="Сбросить"
+            cancelText="Отмена"
+            onConfirm={handleReset}
+          >
+            <Button danger>Сбросить адаптацию</Button>
+          </Popconfirm>
         }
       >
         <Table
           size="small"
           pagination={false}
-          scroll={{ x: 900 }}
+          scroll={{ x: 1200 }}
           dataSource={rows}
           columns={[
             { title: 'Товар', dataIndex: 'name', key: 'name', fixed: 'left', width: 120 },
@@ -297,6 +320,28 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
               key: 'dailyDemand',
               width: 72,
               render: (_: unknown, row) => formatInteger(row.dailyDemand),
+            },
+            {
+              title: 'Продажи, окно',
+              key: 'salesWindow',
+              width: 150,
+              render: (_: unknown, row) =>
+                row.windowDays > 0
+                  ? `${formatInteger(row.soldInWindow)} шт. · ${formatAverage(row.averageInWindow)}/день`
+                  : 'нет истории',
+            },
+            {
+              title: 'История',
+              key: 'salesHistoryDays',
+              width: 90,
+              render: (_: unknown, row) => `${row.historyDays} дн.`,
+            },
+            {
+              title: 'База → множ.',
+              key: 'adaptationChain',
+              width: 120,
+              render: (_: unknown, row) =>
+                `${formatInteger(row.baseline)} → ×${row.multiplier.toFixed(2)}`,
             },
             {
               title: 'Себест., ₽',
@@ -382,6 +427,12 @@ export function AdaptationScreen({ state, runDomainAction }: ScreenProps) {
             table: (props) => <table {...props} aria-label="Адаптация" />,
           }}
         />
+        <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
+          «Продажи, окно» берутся из дневной истории по SKU (последние {SALES_WINDOW_DAYS} дней,
+          хранится до 30). После симуляции дня множитель подстраивается: продажи выше базы поднимают
+          его, ниже — опускают (пределы 0,5–2). Итоговый спрос считает база × множитель × поправки
+          цены и касс.
+        </Typography.Paragraph>
       </Card>
     </Space>
   )
