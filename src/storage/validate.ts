@@ -625,12 +625,6 @@ function normalizeAutomationRule(raw: unknown, index: number): AutomationRule {
   if (raw.abc !== undefined) {
     rule.abc = normalizeAbcParams(raw.abc, `${path}.abc`)
   }
-  if (raw.storeCoverDayBonus !== undefined) {
-    rule.storeCoverDayBonus = normalizeNumberMap(
-      raw.storeCoverDayBonus,
-      `${path}.storeCoverDayBonus`,
-    )
-  }
 
   return rule
 }
@@ -639,6 +633,18 @@ function normalizeAutomationRules(raw: unknown): AutomationRule[] {
   if (raw === undefined) return []
   if (!Array.isArray(raw)) fail('automationRules must be an array')
   return raw.map(normalizeAutomationRule)
+}
+
+function normalizeAutomationBudget(raw: unknown): SimulationState['automationBudget'] {
+  if (raw === undefined) return undefined
+  const path = 'automationBudget'
+  if (!isRecord(raw)) fail(`${path} must be an object`)
+  return {
+    day: requireInteger(raw.day, `${path}.day`, 0),
+    spentByStoreCents: normalizeNumberMap(raw.spentByStoreCents, `${path}.spentByStoreCents`, {
+      min: 0,
+    }),
+  }
 }
 
 function normalizeDistrict(raw: unknown, path: string): CityDistrict {
@@ -771,6 +777,7 @@ export function parseSimulationState(value: unknown): SimulationState {
   const salesRolling = normalizeSalesRolling(value.salesRolling)
   const dailyRevenueHistory = normalizeDailyRevenueHistory(value.dailyRevenueHistory)
   const cashLedger = normalizeCashLedger(value.cashLedger)
+  const automationBudget = normalizeAutomationBudget(value.automationBudget)
   const cityMap = value.cityMap === undefined ? undefined : normalizeCityMap(value.cityMap)
 
   const normalized: SimulationState = {
@@ -789,6 +796,7 @@ export function parseSimulationState(value: unknown): SimulationState {
     cashRegisters,
     ...(cityMap ? { cityMap } : {}),
     ...(cashLedger ? { cashLedger } : {}),
+    ...(automationBudget ? { automationBudget } : {}),
     dailyRevenueHistory,
   }
   return ensureCityMap(ensureAdaptationMarketPrices(normalized))

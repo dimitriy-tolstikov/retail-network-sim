@@ -1,4 +1,4 @@
-import { getDailyDemand } from './demand'
+import { getDailyDemandForStore } from './demand'
 import { getProductStockQuantity } from './inventory'
 import { hasAutomationUnlock } from './automationUnlocks'
 import { getAverageDailySales } from './automationSalesStats'
@@ -47,19 +47,31 @@ function catalogProductIds(state: SimulationState): ProductId[] {
   return state.catalog.map((product) => product.id)
 }
 
+/** Catalog products sorted by revenue over the rolling sales history (best first). */
+function rankedProductIds(state: SimulationState): ProductId[] {
+  const scored = state.catalog.map((product) => {
+    const sold = (state.salesRolling[product.id] ?? []).reduce((a, b) => a + b, 0)
+    return { id: product.id, revenue: sold * product.priceCents }
+  })
+  scored.sort((a, b) => b.revenue - a.revenue)
+  return scored.map((item) => item.id)
+}
+
+function abcTopA(rule: AutomationRule): number {
+  return rule.abc ? Math.max(0, Math.floor(rule.abc.topA)) : 0
+}
+
+/**
+ * ABC split by revenue: A = top `topA` SKUs, B = the next `topA` SKUs,
+ * C = everything else. The rule targets A and B; C products are still ranked
+ * (with cCoverDays) when a rule evaluates them directly.
+ */
 function abcTargets(state: SimulationState, rule: AutomationRule): ProductId[] {
   if (!hasAutomationUnlock(state, 'tier-abc') || !rule.abc) {
     return rule.productId ? [rule.productId] : []
   }
 
-  const scored = state.catalog.map((product) => {
-    const sold = (state.salesRolling[product.id] ?? []).reduce((a, b) => a + b, 0)
-    const revenue = sold * product.priceCents
-    return { id: product.id, revenue }
-  })
-  scored.sort((a, b) => b.revenue - a.revenue)
-  const top = scored.slice(0, rule.abc.topA).map((item) => item.id)
-  return top
+  return rankedProductIds(state).slice(0, abcTopA(rule) * 2)
 }
 
 export function expandRuleTargets(
@@ -107,7 +119,6 @@ export interface ReplenishmentResult {
 
 function coverDaysForProduct(
   state: SimulationState,
-  _storeId: StoreId,
   productId: ProductId,
   rule: AutomationRule,
   abcRank: 'A' | 'B' | 'C' | null,
@@ -127,16 +138,36 @@ function coverDaysForProduct(
   return days
 }
 
-function abcRankForProduct(state: SimulationState, rule: AutomationRule, productId: ProductId) {
-  if (!rule.abc || rule.scope !== 'abc') return null
-  const targets = abcTargets(state, rule)
-  if (targets.includes(productId)) return 'A' as const
-  return 'C' as const
+function abcRankForProduct(
+  state: SimulationState,
+  rule: AutomationRule,
+  productId: ProductId,
+): 'A' | 'B' | 'C' | null {
+  if (!rule.abc || rule.scope !== 'abc' || !hasAutomationUnlock(state, 'tier-abc')) return null
+  const topA = abcTopA(rule)
+  const index = rankedProductIds(state).indexOf(productId)
+  if (index < 0) return 'C'
+  if (index < topA) return 'A'
+  if (index < topA * 2) return 'B'
+  return 'C'
 }
 
 function statsWindowDays(state: SimulationState): number {
   if (hasAutomationUnlock(state, 'demand-analytics')) return 14
   return 0
+}
+
+/** Recorded sales days needed before the rolling average is trusted over modeled demand. */
+const MIN_STATS_HISTORY_DAYS = 3
+
+function statsAverageDailySales(
+  state: SimulationState,
+  productId: ProductId,
+  windowDays: number,
+): number {
+  const history = state.salesRolling[productId] ?? []
+  if (history.length < MIN_STATS_HISTORY_DAYS) return 0
+  return getAverageDailySales(state, productId, windowDays)
 }
 
 export function computeReplenishment(
@@ -177,7 +208,7 @@ export function computeReplenishment(
         orderMode: 'fixed',
       })
     }
-    const demand = getDailyDemand(state, productId)
+    const demand = getDailyDemandForStore(state, storeId, productId)
     const threshold = (rule.demandFactor ?? 1) * demand
     if (stock < threshold) {
       const qty = Math.max(0, Math.ceil(threshold - stock))
@@ -195,16 +226,15 @@ export function computeReplenishment(
     }
 
     const rank = abcRankForProduct(state, rule, productId)
-    const coverDays = coverDaysForProduct(state, storeId, productId, rule, rank)
+    const coverDays = coverDaysForProduct(state, productId, rule, rank)
 
-    let daily =
-      orderMode === 'statsAvg' && statsWindowDays(state) > 0
-        ? getAverageDailySales(state, productId, statsWindowDays(state))
-        : getDailyDemand(state, productId)
-
-    if (orderMode === 'statsAvg' && statsWindowDays(state) === 0) {
-      daily = getDailyDemand(state, productId)
-    }
+    const windowDays = statsWindowDays(state)
+    const average =
+      orderMode === 'statsAvg' && windowDays > 0
+        ? statsAverageDailySales(state, productId, windowDays)
+        : 0
+    // Empty, too-short or all-zero history gives no signal: use modeled demand.
+    const daily = average > 0 ? average : getDailyDemandForStore(state, storeId, productId)
 
     const target = Math.ceil(coverDays * daily)
     if (target > 0 && stock < target) {

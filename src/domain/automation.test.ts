@@ -404,3 +404,114 @@ describe('runAutomation', () => {
     expect(next.pendingOrders).toHaveLength(5)
   })
 })
+
+describe('daily automation budget', () => {
+  const at = '2026-01-02T12:00:00.000Z'
+
+  function budgetState(overrides: Partial<SimulationState> = {}): SimulationState {
+    const rule: AutomationRule = {
+      id: 'rule-1',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 10,
+      enabled: true,
+      dailyBudgetCents: 100_000,
+    }
+    return baseState({
+      automationRules: [rule],
+      automationUnlocks: ['onec-core', 'budget-daily'],
+      stores: [
+        { id: 'store-1', name: 'Ларёк №1', stockLots: [{ productId: milk.id, quantity: 0 }] },
+      ],
+      ...overrides,
+    })
+  }
+
+  it('shares one daily budget across repeated runs on the same day', () => {
+    let n = 0
+    const first = runAutomation(budgetState(), { at, idFactory: () => `id-${++n}` })
+
+    // 10 units × 70 ₽ = 700 ₽ of the 1 000 ₽ budget.
+    expect(first.companyCashCents).toBe(10_000_000 - 70_000)
+    expect(first.automationBudget).toEqual({
+      day: 1,
+      spentByStoreCents: { 'store-1': 70_000 },
+    })
+
+    const second = runAutomation(first, { at, idFactory: () => `id-${++n}` })
+
+    // 300 ₽ left → only 4 more units (280 ₽), not another full 10.
+    expect(second.companyCashCents).toBe(10_000_000 - 98_000)
+    expect(second.automationBudget).toEqual({
+      day: 1,
+      spentByStoreCents: { 'store-1': 98_000 },
+    })
+
+    const third = runAutomation(second, { at, idFactory: () => `id-${++n}` })
+
+    // 20 ₽ left, one unit costs 70 ₽ → nothing to order.
+    expect(third.companyCashCents).toBe(second.companyCashCents)
+    expect(third.pendingOrders).toHaveLength(1)
+    expect(third.pendingOrders[0]?.quantity).toBe(14)
+  })
+
+  it('gives a fresh budget on the next simulation day', () => {
+    let n = 0
+    const first = runAutomation(budgetState(), { at, idFactory: () => `id-${++n}` })
+    expect(first.automationBudget?.spentByStoreCents['store-1']).toBe(70_000)
+
+    const nextDay = runAutomation(
+      { ...first, day: first.day + 1 },
+      { at, idFactory: () => `id-${++n}` },
+    )
+
+    expect(nextDay.automationBudget).toEqual({
+      day: 2,
+      spentByStoreCents: { 'store-1': 70_000 },
+    })
+    expect(nextDay.companyCashCents).toBe(first.companyCashCents - 70_000)
+  })
+
+  it('uses the tightest budget across rules instead of the last rule', () => {
+    const bread = { id: 'prod-bread', name: 'Хлеб', costCents: 3_000, priceCents: 5_000 }
+    const tight: AutomationRule = {
+      id: 'rule-tight',
+      productId: bread.id,
+      minStock: 5,
+      orderQty: 10,
+      enabled: true,
+      dailyBudgetCents: 40_000,
+    }
+    const loose: AutomationRule = {
+      id: 'rule-loose',
+      productId: milk.id,
+      minStock: 5,
+      orderQty: 10,
+      enabled: true,
+      dailyBudgetCents: 100_000,
+    }
+    const state = budgetState({
+      catalog: [milk, bread],
+      // Tight rule first, loose rule last: the old code would keep 1 000 ₽.
+      automationRules: [tight, loose],
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stockLots: [
+            { productId: milk.id, quantity: 0 },
+            { productId: bread.id, quantity: 0 },
+          ],
+        },
+      ],
+    })
+
+    let n = 0
+    const next = runAutomation(state, { at, idFactory: () => `id-${++n}` })
+
+    // Cap 400 ₽: bread 10 × 30 ₽ = 300 ₽, then milk gets 100 ₽ → 1 × 70 ₽.
+    expect(next.automationBudget?.spentByStoreCents['store-1']).toBe(37_000)
+    expect(next.companyCashCents).toBe(10_000_000 - 37_000)
+    expect(next.pendingOrders).toHaveLength(2)
+  })
+})

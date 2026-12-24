@@ -117,9 +117,13 @@ export interface AutomationRule {
   orderMode?: AutomationOrderMode
   considerPending?: boolean
   abc?: AutomationAbcParams
+  /**
+   * Per-store cap on automation spend per simulation day. With several
+   * enabled rules the tightest (minimum) cap applies; spending is tracked in
+   * `SimulationState.automationBudget`.
+   */
   dailyBudgetCents?: number
   adaptBoostExtraDays?: number
-  storeCoverDayBonus?: Record<StoreId, number>
 }
 
 /** Global knobs in the adaptation admin panel (taxes, duties, tuning). */
@@ -188,6 +192,20 @@ export interface CashLedger {
 }
 
 /**
+ * Automation spending for the current simulation day.
+ *
+ * `runAutomation` resets it when `day` changes and accumulates every
+ * successfully placed automation order, so repeated runs on the same day
+ * (including the manual "Проверить сейчас" button) share one daily budget.
+ */
+export interface AutomationBudget {
+  /** Simulation day this ledger belongs to. */
+  day: number
+  /** Automation spend per store on that day (cents). */
+  spentByStoreCents: Record<StoreId, MoneyCents>
+}
+
+/**
  * Outcome of the last multi-day simulation run that stopped early
  * (for example, when rent could not be paid). Transient: cleared by the next
  * successful run or explicitly by clearSimulationNotice, and not restored
@@ -232,6 +250,8 @@ export interface SimulationState {
   cashLedger?: CashLedger
   /** Why the last simulation run stopped early; null after a successful run. */
   lastRunNotice?: SimulationRunNotice | null
+  /** Automation spend for the current day; kept across repeated runs on the same day. */
+  automationBudget?: AutomationBudget
 }
 
 export interface DailyRevenueSnapshot {

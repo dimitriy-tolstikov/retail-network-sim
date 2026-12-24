@@ -407,6 +407,11 @@ function stateWithAdaptation(patch: Record<string, unknown>): unknown {
   return { ...state, adaptation: { ...state.adaptation, ...patch } }
 }
 
+function stateWithAutomationBudget(value: unknown): unknown {
+  const state = createTestSimulation()
+  return { ...state, automationBudget: value }
+}
+
 describe('deep import validation', () => {
   it('loads a valid legacy v2 save with per-store cash', () => {
     const storage = createMemoryStorage()
@@ -853,6 +858,43 @@ describe('deep import validation', () => {
     )
 
     expect(imported.automationRules[0]).toMatchObject({ scope: 'single', orderMode: 'fixed' })
+  })
+
+  it('keeps a valid automation budget ledger', () => {
+    const imported = importStateJson(
+      JSON.stringify(
+        createTestSimulation({
+          automationBudget: { day: 3, spentByStoreCents: { 'store-1': 1_234 } },
+        }),
+      ),
+    )
+
+    expect(imported.automationBudget).toEqual({
+      day: 3,
+      spentByStoreCents: { 'store-1': 1_234 },
+    })
+  })
+
+  it('treats a missing automation budget as absent', () => {
+    const imported = importStateJson(JSON.stringify(createTestSimulation()))
+
+    expect(imported.automationBudget).toBeUndefined()
+  })
+
+  const automationBudgetCases: Array<[string, unknown]> = [
+    ['a non-object value', 'oops'],
+    ['a fractional day', { day: 1.5, spentByStoreCents: {} }],
+    ['a non-finite day', { day: Number.NaN, spentByStoreCents: {} }],
+    ['a negative day', { day: -1, spentByStoreCents: {} }],
+    ['a non-object spend map', { day: 1, spentByStoreCents: [] }],
+    ['a negative spend', { day: 1, spentByStoreCents: { 'store-1': -1 } }],
+    ['a non-numeric spend', { day: 1, spentByStoreCents: { 'store-1': 'lots' } }],
+  ]
+
+  it.each(automationBudgetCases)('rejects an automation budget with %s', (_label, value) => {
+    expect(() => parseSimulationState(stateWithAutomationBudget(value))).toThrow(
+      /automationBudget/i,
+    )
   })
 
   it('applies the same deep validation inside an envelope', () => {

@@ -36,15 +36,17 @@ export function AutomationOrderFields({ state, form }: AutomationOrderFieldsProp
             <Typography.Paragraph type="secondary" style={{ marginBottom: 8, fontSize: 13 }}>
               Заказ оформляется, когда остаток <strong>строго меньше</strong> этого числа.
             </Typography.Paragraph>
-            <InputNumber
-              min={0}
-              value={minStock}
-              onChange={(value) => setMinStock(toInputNumberValue(value))}
-              aria-label="Порог остатка, шт."
-              addonAfter="шт."
-              style={{ width: '100%', maxWidth: 200 }}
-              {...groupedInputNumberProps}
-            />
+            <Space.Compact style={{ width: '100%', maxWidth: 200 }}>
+              <InputNumber
+                min={0}
+                value={minStock}
+                onChange={(value) => setMinStock(toInputNumberValue(value))}
+                aria-label="Порог остатка, шт."
+                style={{ width: '100%' }}
+                {...groupedInputNumberProps}
+              />
+              <Space.Addon>шт.</Space.Addon>
+            </Space.Compact>
           </Col>
         )}
 
@@ -55,30 +57,34 @@ export function AutomationOrderFields({ state, form }: AutomationOrderFieldsProp
               Сколько единиц заказать в магазине, где сработало условие (к ожидающей поставке
               добавится это количество).
             </Typography.Paragraph>
-            <InputNumber
-              min={1}
-              value={orderQty}
-              onChange={(value) => setOrderQty(toInputNumberValue(value))}
-              aria-label="Размер заказа, шт."
-              addonAfter="шт."
-              style={{ width: '100%', maxWidth: 200 }}
-              {...groupedInputNumberProps}
-            />
+            <Space.Compact style={{ width: '100%', maxWidth: 200 }}>
+              <InputNumber
+                min={1}
+                value={orderQty}
+                onChange={(value) => setOrderQty(toInputNumberValue(value))}
+                aria-label="Размер заказа, шт."
+                style={{ width: '100%' }}
+                {...groupedInputNumberProps}
+              />
+              <Space.Addon>шт.</Space.Addon>
+            </Space.Compact>
           </Col>
         ) : null}
 
         {orderMode === 'fillTo' && hasAutomationUnlock(state, 'act-fill-to') ? (
           <Col xs={24} sm={12} md={10}>
             <Typography.Text strong>Целевой остаток, шт.</Typography.Text>
-            <InputNumber
-              min={1}
-              value={targetStock}
-              onChange={(value) => setTargetStock(toInputNumberValue(value))}
-              aria-label="Целевой остаток, шт."
-              addonAfter="шт."
-              style={{ width: '100%', maxWidth: 200 }}
-              {...groupedInputNumberProps}
-            />
+            <Space.Compact style={{ width: '100%', maxWidth: 200 }}>
+              <InputNumber
+                min={1}
+                value={targetStock}
+                onChange={(value) => setTargetStock(toInputNumberValue(value))}
+                aria-label="Целевой остаток, шт."
+                style={{ width: '100%' }}
+                {...groupedInputNumberProps}
+              />
+              <Space.Addon>шт.</Space.Addon>
+            </Space.Compact>
           </Col>
         ) : null}
 
@@ -86,15 +92,17 @@ export function AutomationOrderFields({ state, form }: AutomationOrderFieldsProp
         hasAutomationUnlock(state, 'cond-days-cover') ? (
           <Col xs={24} sm={12} md={10}>
             <Typography.Text strong>Запас, дней</Typography.Text>
-            <InputNumber
-              min={1}
-              value={coverDays}
-              onChange={(value) => setCoverDays(toInputNumberValue(value))}
-              aria-label="Запас в днях"
-              addonAfter="дн."
-              style={{ width: '100%', maxWidth: 200 }}
-              {...groupedInputNumberProps}
-            />
+            <Space.Compact style={{ width: '100%', maxWidth: 200 }}>
+              <InputNumber
+                min={1}
+                value={coverDays}
+                onChange={(value) => setCoverDays(toInputNumberValue(value))}
+                aria-label="Запас в днях"
+                style={{ width: '100%' }}
+                {...groupedInputNumberProps}
+              />
+              <Space.Addon>дн.</Space.Addon>
+            </Space.Compact>
           </Col>
         ) : null}
 

@@ -10,6 +10,7 @@ import { getProductStockQuantity } from './inventory'
 import { getMaxAutomationRuleSlots, hasAutomationUnlock } from './automationUnlocks'
 import {
   DomainError,
+  type AutomationBudget,
   type AutomationOperation,
   type AutomationRule,
   type ProductId,
@@ -75,6 +76,38 @@ interface PlannedOrder {
   description: string
 }
 
+/**
+ * Daily automation budget.
+ *
+ * `AutomationRule.dailyBudgetCents` caps automation spending per store per
+ * simulation day. When several enabled rules declare it, the effective cap is
+ * the minimum across them: a rule evaluated later cannot raise the limit, and
+ * the result does not depend on rule order. Disabled rules do not contribute,
+ * and testing one rule with `onlyRuleIds` does not lift the shared cap.
+ *
+ * Spend accumulates in `state.automationBudget` and resets when `state.day`
+ * changes, so repeated runs on one day (including the manual "Проверить
+ * сейчас" button) share the same budget. Only successfully placed orders
+ * consume it.
+ */
+function budgetAccountForDay(state: SimulationState): AutomationBudget {
+  const existing = state.automationBudget
+  if (existing && existing.day === state.day) {
+    return { day: existing.day, spentByStoreCents: { ...existing.spentByStoreCents } }
+  }
+  return { day: state.day, spentByStoreCents: {} }
+}
+
+function dailyBudgetLimitCents(state: SimulationState): number | undefined {
+  if (!hasAutomationUnlock(state, 'budget-daily')) return undefined
+  let limit: number | undefined
+  for (const rule of state.automationRules) {
+    if (!rule.enabled || rule.dailyBudgetCents === undefined) continue
+    limit = limit === undefined ? rule.dailyBudgetCents : Math.min(limit, rule.dailyBudgetCents)
+  }
+  return limit
+}
+
 function planAutomationOrders(
   state: SimulationState,
   options: PreviewAutomationOptions,
@@ -87,13 +120,12 @@ function planAutomationOrders(
   const planned: PlannedOrder[] = []
   const budgetByStore = new Map<string, number>()
 
-  for (const store of storesForAutomation(state)) {
-    if (hasAutomationUnlock(state, 'budget-daily')) {
-      for (const rule of state.automationRules) {
-        if (rule.dailyBudgetCents !== undefined) {
-          budgetByStore.set(store.id, rule.dailyBudgetCents)
-        }
-      }
+  const budgetLimit = dailyBudgetLimitCents(state)
+  if (budgetLimit !== undefined) {
+    const spentByStore = budgetAccountForDay(state).spentByStoreCents
+    for (const store of storesForAutomation(state)) {
+      const spent = spentByStore[store.id] ?? 0
+      budgetByStore.set(store.id, Math.max(0, budgetLimit - spent))
     }
   }
 
@@ -220,6 +252,7 @@ export function runAutomation(
 
   let next = state
   const planned = planAutomationOrders(next, { onlyRuleIds: options.onlyRuleIds })
+  let budget = hasAutomationUnlock(state, 'budget-daily') ? budgetAccountForDay(state) : undefined
 
   for (const item of planned) {
     const orderId = options.idFactory()
@@ -254,6 +287,17 @@ export function runAutomation(
       throw error
     }
 
+    if (budget) {
+      budget = {
+        ...budget,
+        spentByStoreCents: {
+          ...budget.spentByStoreCents,
+          [item.storeId]:
+            (budget.spentByStoreCents[item.storeId] ?? 0) + item.quantity * item.unitCostCents,
+        },
+      }
+    }
+
     const automationOp: AutomationOperation = {
       id: options.idFactory(),
       type: 'automation',
@@ -268,6 +312,10 @@ export function runAutomation(
       ...next,
       operations: [...next.operations, automationOp],
     }
+  }
+
+  if (budget) {
+    next = { ...next, automationBudget: budget }
   }
 
   return next
