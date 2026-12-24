@@ -129,15 +129,20 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
         onCellTap: handleCellAction,
       })
 
-    const { playerStoreByCell, competitorMarkerOverlays, competitorLabelById } = useCityMapOverlays(
-      {
-        state,
-        cityMap,
-        occupantKindGrid,
-        layout,
-        showBuildingHeights,
-      },
-    )
+    const {
+      playerStoreByCell,
+      competitorMarkerOverlays,
+      competitorLabelById,
+      districtLabelPlacements,
+      playerLabelByCell,
+    } = useCityMapOverlays({
+      state,
+      cityMap,
+      districtLabels,
+      occupantKindGrid,
+      layout,
+      showBuildingHeights,
+    })
 
     const worldProps: CityMapWorldProps = {
       state,
@@ -146,9 +151,10 @@ export const CityMapDiagram = forwardRef<CityMapDiagramHandle, CityMapDiagramPro
       scene,
       occupantGrid,
       playerStoreByCell,
-      districtLabels,
+      districtLabelPlacements,
       competitorMarkers: competitorMarkerOverlays,
       competitorLabelById,
+      playerLabelByCell,
       showCompetitorLabels,
       showBuildingHeights,
       showTurnover,

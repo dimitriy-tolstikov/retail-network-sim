@@ -1,9 +1,25 @@
 import {
+  getCityCellKind,
+  type CityMapState,
+  type MapPosition,
+  type SimulationState,
+} from '@/domain'
+import {
   isoBuildingPlatformCenter,
   isoPlateTopPoints,
   isoTileMetrics,
   type IsoLayout,
 } from '../cityMapIsoLayout'
+
+/** Stalls and non-commercial points use the kiosk marker instead of a pin. */
+export function isStallMarker(
+  state: SimulationState,
+  cityMap: CityMapState,
+  position: MapPosition,
+): boolean {
+  if (state.stage === 'stall') return true
+  return getCityCellKind(cityMap, position) !== 'commercial'
+}
 
 export interface StallKioskPalette {
   top: string

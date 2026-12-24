@@ -393,11 +393,26 @@ export interface CompetitorLabelPlacement {
   tagH: number
 }
 
-interface LabelRect {
+export interface LabelRect {
   x: number
   y: number
   w: number
   h: number
+}
+
+interface LabelOffset {
+  dx: number
+  dy: number
+}
+
+interface LabelBoxRequest extends LabelRect {
+  id: string
+}
+
+interface LabelBoxPlacement extends LabelRect {
+  id: string
+  offsetX: number
+  offsetY: number
 }
 
 function labelRectsOverlap(a: LabelRect, b: LabelRect, gap: number): boolean {
@@ -409,81 +424,227 @@ function labelRectsOverlap(a: LabelRect, b: LabelRect, gap: number): boolean {
   )
 }
 
-const COMPETITOR_LABEL_OFFSET_CANDIDATES: ReadonlyArray<{ dx: number; dy: number }> = [
-  { dx: 0, dy: 0 },
-  { dx: -12, dy: 0 },
-  { dx: 12, dy: 0 },
-  { dx: 0, dy: -9 },
-  { dx: -12, dy: -9 },
-  { dx: 12, dy: -9 },
-  { dx: -20, dy: 0 },
-  { dx: 20, dy: 0 },
-  { dx: 0, dy: -16 },
-  { dx: -20, dy: -9 },
-  { dx: 20, dy: -9 },
-]
+function labelOverlapArea(a: LabelRect, b: LabelRect): number {
+  const overlapW = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
+  const overlapH = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
+  return overlapW > 0 && overlapH > 0 ? overlapW * overlapH : 0
+}
+
+const LABEL_OFFSET_RINGS = 6
+
+/** Deterministic offsets around the default slot, nearest first. */
+function labelOffsetCandidates(w: number, h: number, gap: number): LabelOffset[] {
+  const offsets: LabelOffset[] = [{ dx: 0, dy: 0 }]
+  const stepX = Math.max(10, w + gap)
+  const stepY = Math.max(8, h + gap)
+  for (let ring = 1; ring <= LABEL_OFFSET_RINGS; ring += 1) {
+    const ringOffsets: LabelOffset[] = []
+    for (let ix = -ring; ix <= ring; ix += 1) {
+      for (let iy = -ring; iy <= ring; iy += 1) {
+        if (Math.max(Math.abs(ix), Math.abs(iy)) !== ring) continue
+        ringOffsets.push({ dx: ix * stepX, dy: iy * stepY })
+      }
+    }
+    ringOffsets.sort((a, b) => a.dx * a.dx + a.dy * a.dy - (b.dx * b.dx + b.dy * b.dy))
+    offsets.push(...ringOffsets)
+  }
+  return offsets
+}
+
+/**
+ * Greedy label placement in screen space: each box keeps its default slot when
+ * free, otherwise moves to the nearest slot that clears other labels and
+ * obstacles. Falls back to the least-overlapping slot if everything is busy.
+ */
+function layoutLabelBoxes(
+  requests: readonly LabelBoxRequest[],
+  options?: { gap?: number; obstacles?: readonly LabelRect[] },
+): LabelBoxPlacement[] {
+  const gap = options?.gap ?? 3
+  const placed: LabelRect[] = [...(options?.obstacles ?? [])]
+  const out: LabelBoxPlacement[] = []
+
+  for (const request of requests) {
+    const candidates = labelOffsetCandidates(request.w, request.h, gap)
+    let chosen: LabelBoxPlacement | null = null
+    let fallback: LabelBoxPlacement | null = null
+    let fallbackCost = Infinity
+
+    for (const { dx, dy } of candidates) {
+      const rect: LabelRect = {
+        x: request.x + dx,
+        y: request.y + dy,
+        w: request.w,
+        h: request.h,
+      }
+      if (!placed.some((other) => labelRectsOverlap(rect, other, gap))) {
+        chosen = { ...rect, id: request.id, offsetX: dx, offsetY: dy }
+        break
+      }
+      const overlap = placed.reduce((sum, other) => sum + labelOverlapArea(rect, other), 0)
+      const cost = overlap + (Math.abs(dx) + Math.abs(dy)) * 1e-4
+      if (cost < fallbackCost) {
+        fallbackCost = cost
+        fallback = { ...rect, id: request.id, offsetX: dx, offsetY: dy }
+      }
+    }
+
+    const placement = chosen ?? fallback!
+    placed.push(placement)
+    out.push(placement)
+  }
+  return out
+}
 
 /** Place competitor name tags so bounding boxes do not overlap (screen space). */
 export function layoutCompetitorLabels(
   anchors: CompetitorLabelAnchor[],
-  options?: { tagW?: number; tagH?: number; gap?: number },
+  options?: {
+    tagW?: number
+    tagH?: number
+    gap?: number
+    obstacles?: readonly LabelRect[]
+  },
 ): CompetitorLabelPlacement[] {
   const tagW = options?.tagW ?? COMPETITOR_TAG_W
   const tagH = options?.tagH ?? COMPETITOR_TAG_H
-  const gap = options?.gap ?? 3
-  const placed: LabelRect[] = []
-  const out: CompetitorLabelPlacement[] = []
-
-  for (const anchor of anchors) {
+  const requests = anchors.map((anchor) => {
     const anchorTagW = anchor.tagW ?? tagW
-    let chosen = { dx: 0, dy: 0 }
-    let rect: LabelRect = {
+    return {
+      id: anchor.id,
       x: anchor.anchorX - anchorTagW / 2,
       y: anchor.anchorY - tagH + 1,
       w: anchorTagW,
       h: tagH,
     }
-    for (const { dx, dy } of COMPETITOR_LABEL_OFFSET_CANDIDATES) {
-      const candidate: LabelRect = {
-        x: anchor.anchorX - anchorTagW / 2 + dx,
-        y: anchor.anchorY - tagH + 1 + dy,
-        w: anchorTagW,
-        h: tagH,
-      }
-      if (!placed.some((other) => labelRectsOverlap(candidate, other, gap))) {
-        chosen = { dx, dy }
-        rect = candidate
-        break
-      }
-    }
-    placed.push(rect)
+  })
+  const placements = layoutLabelBoxes(requests, options)
+  const placementById = new Map(placements.map((p) => [p.id, p]))
+
+  return anchors.map((anchor) => {
+    const placement = placementById.get(anchor.id)!
     const leaderToX = anchor.targetX ?? anchor.anchorX
     const leaderToY = anchor.targetY ?? anchor.anchorY
     const leaderStart = competitorLabelLeaderStart(
-      rect.x,
-      rect.y,
-      anchorTagW,
-      tagH,
+      placement.x,
+      placement.y,
+      placement.w,
+      placement.h,
       leaderToX,
       leaderToY,
     )
-    out.push({
+    return {
       id: anchor.id,
       anchorX: anchor.anchorX,
       anchorY: anchor.anchorY,
-      labelX: rect.x,
-      labelY: rect.y,
-      offsetX: chosen.dx,
-      offsetY: chosen.dy,
+      labelX: placement.x,
+      labelY: placement.y,
+      offsetX: placement.offsetX,
+      offsetY: placement.offsetY,
       leaderFromX: leaderStart.x,
       leaderFromY: leaderStart.y,
       leaderToX,
       leaderToY,
-      tagW: anchorTagW,
-      tagH,
-    })
-  }
-  return out
+      tagW: placement.w,
+      tagH: placement.h,
+    }
+  })
+}
+
+export const DISTRICT_LABEL_FONT_SIZE = 6.5
+export const DISTRICT_LABEL_HEIGHT = 9
+const DISTRICT_LABEL_CHAR_W = 4.1
+const DISTRICT_LABEL_PAD = 6
+const DISTRICT_LABEL_BASELINE_SHIFT = 7
+
+export function districtLabelWidth(label: string): number {
+  return label.length * DISTRICT_LABEL_CHAR_W + DISTRICT_LABEL_PAD
+}
+
+export interface DistrictLabelAnchor {
+  id: string
+  label: string
+  /** Default baseline center of the label. */
+  anchorX: number
+  anchorY: number
+}
+
+export interface DistrictLabelPlacement extends LabelRect {
+  id: string
+  label: string
+  anchorX: number
+  anchorY: number
+  offsetX: number
+  offsetY: number
+}
+
+/** District captions move around higher-priority player markers and each other. */
+export function layoutDistrictLabels(
+  anchors: DistrictLabelAnchor[],
+  options?: { gap?: number; obstacles?: readonly LabelRect[] },
+): DistrictLabelPlacement[] {
+  const requests = anchors.map((anchor) => ({
+    id: anchor.id,
+    x: anchor.anchorX - districtLabelWidth(anchor.label) / 2,
+    y: anchor.anchorY - DISTRICT_LABEL_BASELINE_SHIFT,
+    w: districtLabelWidth(anchor.label),
+    h: DISTRICT_LABEL_HEIGHT,
+  }))
+  const placements = layoutLabelBoxes(requests, options)
+  const anchorById = new Map(anchors.map((a) => [a.id, a]))
+  return placements.map((placement) => {
+    const anchor = anchorById.get(placement.id)!
+    return {
+      ...placement,
+      label: anchor.label,
+      anchorX: anchor.anchorX,
+      anchorY: anchor.anchorY,
+    }
+  })
+}
+
+export const PLAYER_LABEL_W = 13
+export const PLAYER_LABEL_H = 9.5
+const PLAYER_LABEL_TOP_OFFSET = 8
+
+export interface PlayerLabelAnchor {
+  id: string
+  /** Text center X. */
+  anchorX: number
+  /** Text baseline Y. */
+  baselineY: number
+}
+
+export interface PlayerLabelPlacement extends LabelRect {
+  id: string
+  anchorX: number
+  baselineY: number
+  offsetX: number
+  offsetY: number
+}
+
+/** «ВЫ» markers are placed first; they only shift if two player labels collide. */
+export function layoutPlayerLabels(
+  anchors: PlayerLabelAnchor[],
+  options?: { gap?: number; obstacles?: readonly LabelRect[] },
+): PlayerLabelPlacement[] {
+  const requests = anchors.map((anchor) => ({
+    id: anchor.id,
+    x: anchor.anchorX - PLAYER_LABEL_W / 2,
+    y: anchor.baselineY - PLAYER_LABEL_TOP_OFFSET,
+    w: PLAYER_LABEL_W,
+    h: PLAYER_LABEL_H,
+  }))
+  const placements = layoutLabelBoxes(requests, options)
+  const anchorById = new Map(anchors.map((a) => [a.id, a]))
+  return placements.map((placement) => {
+    const anchor = anchorById.get(placement.id)!
+    return {
+      ...placement,
+      anchorX: anchor.anchorX,
+      baselineY: anchor.baselineY,
+    }
+  })
 }
 
 /** Edge of the placed label box toward the building target (iso cube). */

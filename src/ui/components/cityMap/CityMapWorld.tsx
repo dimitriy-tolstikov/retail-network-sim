@@ -2,11 +2,9 @@ import { memo, type MouseEvent as ReactMouseEvent } from 'react'
 import {
   canPlaceGreenfieldStore,
   CITY_CELL_LABELS,
-  getCityCellKind,
   getProximityDemandFactor,
   isRetailPlacementCell,
   type CityCellKind,
-  type CityDistrictLabel,
   type CityMapState,
   type MapPosition,
   type SimulationState,
@@ -22,12 +20,13 @@ import {
   IsoStallKiosk,
   type IsoCellEmphasisVariant,
 } from './IsoPrimitives'
-import { isoStallMarkerLift } from './isoStallKiosk'
+import { isoStallMarkerLift, isStallMarker } from './isoStallKiosk'
 import {
   COMPETITOR_LEADER_STROKE,
   COMPETITOR_TAG_H,
   COMPETITOR_TAG_STROKE,
   COMPETITOR_TAG_STROKE_COLOR,
+  DISTRICT_LABEL_FONT_SIZE,
   competitorLabelTagWidth,
   isoBuildingLeaderTarget,
   isoBuildingHitPoints,
@@ -35,8 +34,10 @@ import {
   isoFootprintPoints,
   isoStackHeight,
   type CompetitorLabelPlacement,
+  type DistrictLabelPlacement,
   type IsoBlockStyle,
   type IsoLayout,
+  type PlayerLabelPlacement,
 } from '../cityMapIsoLayout'
 
 export type CellOccupant =
@@ -57,9 +58,10 @@ export interface CityMapWorldProps {
   scene: CityMapScene
   occupantGrid: CellOccupant[][]
   playerStoreByCell: Map<string, StoreState>
-  districtLabels: CityDistrictLabel[]
+  districtLabelPlacements: DistrictLabelPlacement[]
   competitorMarkers: CompetitorMarker[]
   competitorLabelById: Map<string, CompetitorLabelPlacement>
+  playerLabelByCell: Map<string, PlayerLabelPlacement>
   showCompetitorLabels: boolean
   showBuildingHeights: boolean
   showTurnover: boolean
@@ -85,15 +87,6 @@ function cellKey(pos: MapPosition): string {
 const HEAT_NEUTRAL_PLATE = '#ffffff'
 const HEAT_NEUTRAL_BUILDING = { top: '#ffffff', left: '#f1f5f9', right: '#e2e8f0' }
 
-function isStallMarker(
-  state: SimulationState,
-  cityMap: CityMapState,
-  position: MapPosition,
-): boolean {
-  if (state.stage === 'stall') return true
-  return getCityCellKind(cityMap, position) !== 'commercial'
-}
-
 /**
  * The static city layer. Memoized so pan/zoom (viewBox changes) and hover
  * pointer tracking re-render only the SVG shell instead of hundreds of cells.
@@ -105,9 +98,10 @@ export const CityMapWorld = memo(function CityMapWorld({
   scene,
   occupantGrid,
   playerStoreByCell,
-  districtLabels,
+  districtLabelPlacements,
   competitorMarkers,
   competitorLabelById,
+  playerLabelByCell,
   showCompetitorLabels,
   showBuildingHeights,
   showTurnover,
@@ -277,28 +271,25 @@ export const CityMapWorld = memo(function CityMapWorld({
         )
       })}
 
-      {districtLabels.map((district) => {
-        const { cx, cy } = isoCenterXY(district.position.x, district.position.y, layout)
-        return (
-          <text
-            key={`${district.label}-${district.position.x}-${district.position.y}`}
-            x={cx}
-            y={cy - 6}
-            textAnchor="middle"
-            fontSize={6.5}
-            fill="#0f172a"
-            stroke="rgba(255,255,255,0.92)"
-            strokeWidth={2.2}
-            strokeLinejoin="round"
-            paintOrder="stroke"
-            fontWeight={700}
-            pointerEvents="none"
-            fontFamily="ui-sans-serif, system-ui"
-          >
-            {district.label}
-          </text>
-        )
-      })}
+      {districtLabelPlacements.map((district) => (
+        <text
+          key={district.id}
+          x={district.anchorX + district.offsetX}
+          y={district.anchorY + district.offsetY}
+          textAnchor="middle"
+          fontSize={DISTRICT_LABEL_FONT_SIZE}
+          fill="#0f172a"
+          stroke="rgba(255,255,255,0.92)"
+          strokeWidth={2.2}
+          strokeLinejoin="round"
+          paintOrder="stroke"
+          fontWeight={700}
+          pointerEvents="none"
+          fontFamily="ui-sans-serif, system-ui"
+        >
+          {district.label}
+        </text>
+      ))}
 
       {scene.cells.map((cell) => {
         const { x, y, kind, block } = cell
@@ -440,12 +431,13 @@ export const CityMapWorld = memo(function CityMapWorld({
         const markerY = stall
           ? cy - isoStallMarkerLift(layout, showBuildingHeights)
           : cy - (hasBuilding ? isoStackHeight(cell.block) + 14 : 10)
+        const label = playerLabelByCell.get(cellKey(cell))
         return (
           <text
             key={`you-${cell.x}-${cell.y}`}
             data-you-marker={playerStore.id}
-            x={cx}
-            y={markerY + 3}
+            x={label ? label.anchorX + label.offsetX : cx}
+            y={label ? label.baselineY + label.offsetY : markerY + 3}
             textAnchor="middle"
             fontSize={8.5}
             fill="#fff"

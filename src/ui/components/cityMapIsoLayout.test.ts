@@ -18,7 +18,10 @@ import {
   isoTileMetrics,
   competitorLabelLeaderStart,
   competitorLabelTagWidth,
+  districtLabelWidth,
   layoutCompetitorLabels,
+  layoutDistrictLabels,
+  layoutPlayerLabels,
   clampPannedViewBox,
   PAN_OVERSCROLL_RATIO,
   zoomViewBoxAtPoint,
@@ -144,6 +147,65 @@ describe('cityMapIsoLayout', () => {
       b.y + b.h + gap <= a.y
     expect(separated).toBe(true)
     expect(placements.some((p) => p.offsetX !== 0 || p.offsetY !== 0)).toBe(true)
+  })
+
+  it('moves competitor labels away from district and player obstacles', () => {
+    const obstacle = { x: 90, y: 70, w: 30, h: 10 }
+    const placements = layoutCompetitorLabels([{ id: 'a', anchorX: 105, anchorY: 80 }], {
+      obstacles: [obstacle],
+    })
+    const rect = {
+      x: placements[0]!.labelX,
+      y: placements[0]!.labelY,
+      w: placements[0]!.tagW,
+      h: placements[0]!.tagH,
+    }
+    const gap = 3
+    const separated =
+      rect.x + rect.w + gap <= obstacle.x ||
+      obstacle.x + obstacle.w + gap <= rect.x ||
+      rect.y + rect.h + gap <= obstacle.y ||
+      obstacle.y + obstacle.h + gap <= rect.y
+    expect(separated).toBe(true)
+  })
+
+  it('shifts district labels away from the player marker', () => {
+    const players = layoutPlayerLabels([{ id: 'you', anchorX: 100, baselineY: 80 }])
+    const districts = layoutDistrictLabels(
+      [{ id: 'center', label: 'Центр', anchorX: 100, anchorY: 74 }],
+      {
+        obstacles: players.map((p) => ({ x: p.x, y: p.y, w: p.w, h: p.h })),
+      },
+    )
+    const district = districts[0]!
+    const player = players[0]!
+    const gap = 3
+    const separated =
+      district.x + district.w + gap <= player.x ||
+      player.x + player.w + gap <= district.x ||
+      district.y + district.h + gap <= player.y ||
+      player.y + player.h + gap <= district.y
+    expect(separated).toBe(true)
+    expect(district.offsetX !== 0 || district.offsetY !== 0).toBe(true)
+  })
+
+  it('separates adjacent player markers', () => {
+    const players = layoutPlayerLabels([
+      { id: 'a', anchorX: 100, baselineY: 80 },
+      { id: 'b', anchorX: 104, baselineY: 82 },
+    ])
+    const [a, b] = players
+    const gap = 3
+    const separated =
+      a!.x + a!.w + gap <= b!.x ||
+      b!.x + b!.w + gap <= a!.x ||
+      a!.y + a!.h + gap <= b!.y ||
+      b!.y + b!.h + gap <= a!.y
+    expect(separated).toBe(true)
+  })
+
+  it('sizes district label boxes by text length', () => {
+    expect(districtLabelWidth('Спальный пояс')).toBeGreaterThan(districtLabelWidth('Центр'))
   })
 
   it('aims leader at building target below the label anchor slot', () => {
