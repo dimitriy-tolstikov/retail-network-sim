@@ -51,7 +51,12 @@ export function simulateDays(
     const dayStart = next
 
     try {
-      const daySales: ProductSales[] = []
+      // One aggregated row per catalog SKU for the day: sales, expected
+      // demand and stock at day start, summed over all stores.
+      const dayTotals = new Map<string, { quantity: number; demand: number; stock: number }>()
+      for (const product of next.catalog) {
+        dayTotals.set(product.id, { quantity: 0, demand: 0, stock: 0 })
+      }
 
       next = deliverPendingOrders(next, { at, idFactory: options.idFactory })
       next = expirePerishableStock(next, { at, idFactory: options.idFactory })
@@ -62,11 +67,14 @@ export function simulateDays(
 
       for (const store of next.stores) {
         for (const product of next.catalog) {
+          const totals = dayTotals.get(product.id)!
           const demand = getDailyDemandForStore(next, store.id, product.id)
-          if (demand <= 0) continue
-
           const currentStore = next.stores.find((item) => item.id === store.id)!
           const available = getStoreStockQuantity(currentStore, product.id)
+          totals.demand += demand
+          totals.stock += available
+
+          if (demand <= 0) continue
           const quantity = Math.min(demand, available)
           if (quantity <= 0) continue
 
@@ -83,12 +91,22 @@ export function simulateDays(
             dayRevenueCents += newSale.totalRevenueCents
             dayUnitsSold += quantity
           }
-          daySales.push({ productId: product.id, quantity })
+          totals.quantity += quantity
         }
       }
 
+      const daySales: ProductSales[] = next.catalog.map((product) => {
+        const totals = dayTotals.get(product.id)!
+        return {
+          productId: product.id,
+          quantity: totals.quantity,
+          demand: totals.demand,
+          stock: totals.stock,
+        }
+      })
+
       // Adapt after the day's sales, before the next day computes demand.
-      next = updateAdaptationAfterSales(next, daySales, { storeCount: next.stores.length })
+      next = updateAdaptationAfterSales(next, daySales)
 
       const history = [
         ...(next.dailyRevenueHistory ?? []),

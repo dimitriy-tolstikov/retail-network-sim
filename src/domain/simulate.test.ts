@@ -58,21 +58,139 @@ describe('simulateDays', () => {
     expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(2)
     expect(next.operations.filter((op) => op.type === 'storage')).toHaveLength(2)
 
-    // Adaptation runs after every day with that day's sales (one store here).
-    const baseline = start.adaptation.baselineDemand[milk.id]!
-    const sensitivity = start.adaptation.economy!.demandSensitivity
-    const newWeight = Math.min(0.95, Math.max(0.05, 0.3 * sensitivity))
-    let expectedMultiplier = 1
-    for (const sale of sales) {
-      expectedMultiplier = Math.min(
-        2,
-        Math.max(
-          0.5,
-          (1 - newWeight) * expectedMultiplier + newWeight * (sale.quantity / baseline),
-        ),
-      )
+    // Two fully served days carry no new information: adaptation stays neutral.
+    expect(next.adaptation.demandMultipliers[milk.id]).toBe(1)
+  })
+
+  it('records a zero for every catalog SKU on days without sales', () => {
+    let n = 0
+    const start = makeState({
+      // High baseline: demand exceeds the small stock, so the stock is gone
+      // after day 1 and day 2 has nothing to sell.
+      adaptation: {
+        baselineDemand: { [milk.id]: 100 },
+        demandMultipliers: { [milk.id]: 1 },
+        economy: { ...DEFAULT_ADAPTATION_ECONOMY, dailyInflationRate: 0 },
+      },
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stockLots: [{ productId: milk.id, quantity: 2 }],
+        },
+      ],
+    })
+
+    const next = simulateDays(start, { days: 2, idFactory: () => `id-${++n}` })
+
+    // Day 1 sells the 2 remaining units, day 2 has no stock left.
+    expect(next.salesRolling[milk.id]).toEqual([2, 0])
+  })
+
+  it('sums sales from all stores into one rolling entry per SKU', () => {
+    let n = 0
+    const start = makeState({
+      adaptation: {
+        baselineDemand: { [milk.id]: 100 },
+        demandMultipliers: { [milk.id]: 1 },
+        economy: { ...DEFAULT_ADAPTATION_ECONOMY, dailyInflationRate: 0 },
+      },
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stockLots: [{ productId: milk.id, quantity: 2 }],
+        },
+        {
+          id: 'store-2',
+          name: 'Ларёк №2',
+          stockLots: [{ productId: milk.id, quantity: 3 }],
+        },
+      ],
+    })
+
+    const next = simulateDays(start, { days: 1, idFactory: () => `id-${++n}` })
+
+    // One entry per SKU (2 + 3), not one entry per store.
+    expect(next.salesRolling[milk.id]).toEqual([5])
+  })
+
+  it('does not drive multipliers to the clamps under constant price factors', () => {
+    const run = (marketPriceCents: number) => {
+      let n = 0
+      const start = makeState({
+        adaptation: {
+          baselineDemand: { [milk.id]: 20 },
+          demandMultipliers: { [milk.id]: 1 },
+          marketPriceCents: { [milk.id]: marketPriceCents },
+          economy: { ...DEFAULT_ADAPTATION_ECONOMY, dailyInflationRate: 0 },
+        },
+        companyCashCents: 100_000_000,
+        stores: [
+          {
+            id: 'store-1',
+            name: 'Ларёк №1',
+            stockLots: [{ productId: milk.id, quantity: 10_000 }],
+          },
+        ],
+      })
+      const after30 = simulateDays(start, { days: 30, idFactory: () => `id-${++n}` })
+      const after60 = simulateDays(after30, { days: 30, idFactory: () => `id-${++n}` })
+      return {
+        after30: after30.adaptation.demandMultipliers[milk.id]!,
+        after60: after60.adaptation.demandMultipliers[milk.id]!,
+      }
     }
-    expect(next.adaptation.demandMultipliers[milk.id]).toBeCloseTo(expectedMultiplier)
+
+    // Market price below our tag → priceFactor < 1; above → priceFactor > 1.
+    for (const marketPriceCents of [8_000, 12_000]) {
+      const { after30, after60 } = run(marketPriceCents)
+      expect(after30).toBeGreaterThan(0.5)
+      expect(after30).toBeLessThan(2)
+      expect(after60).toBeCloseTo(after30)
+    }
+  })
+
+  it('updates adaptation per day: a 30-day batch equals 30 one-day runs', () => {
+    // A pending order arrives every day, so each day starts with stock and
+    // ends in a stock-out, which keeps moving the multiplier.
+    const pendingOrders = Array.from({ length: 29 }, (_, index) => ({
+      id: `pending-${index}`,
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 1,
+      unitCostCents: milk.costCents,
+      totalCostCents: milk.costCents,
+      placedOnDay: 0,
+      arriveOnDay: index + 2,
+    }))
+    const start = makeState({
+      adaptation: {
+        // High enough that one unit of stock is always sold out.
+        baselineDemand: { [milk.id]: 20 },
+        demandMultipliers: { [milk.id]: 1 },
+        economy: { ...DEFAULT_ADAPTATION_ECONOMY, dailyInflationRate: 0 },
+      },
+      stores: [
+        {
+          id: 'store-1',
+          name: 'Ларёк №1',
+          stockLots: [{ productId: milk.id, quantity: 1 }],
+        },
+      ],
+      pendingOrders,
+    })
+    let n = 0
+    const idFactory = () => `id-${++n}`
+
+    const batch = simulateDays(start, { days: 30, idFactory })
+    let sequential = start
+    for (let day = 0; day < 30; day += 1) {
+      sequential = simulateDays(sequential, { days: 1, idFactory })
+    }
+
+    expect(sequential.adaptation.demandMultipliers).toEqual(batch.adaptation.demandMultipliers)
+    expect(batch.adaptation.demandMultipliers[milk.id]!).toBeGreaterThan(1)
   })
 
   it('adapts per day so 1-day and 30-day runs at the same daily demand give the same multiplier', () => {

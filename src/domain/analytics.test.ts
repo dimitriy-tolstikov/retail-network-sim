@@ -49,6 +49,12 @@ describe('buildProductSalesChartSeries', () => {
     expect(buildProductSalesChartSeries(state)[0]?.averageDailyUnits).toBe(1.5)
   })
 
+  it('averages over zero-sale days too', () => {
+    const state = createTestSimulation({ salesRolling: { 'prod-milk': [10, 0] } })
+
+    expect(buildProductSalesChartSeries(state)[0]?.averageDailyUnits).toBe(5)
+  })
+
   it('sorts by average sales descending and honors the limit', () => {
     const state = createTestSimulation({
       catalog: [

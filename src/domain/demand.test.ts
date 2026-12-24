@@ -124,61 +124,109 @@ describe('getProductMarketPriceCents', () => {
 })
 
 describe('updateAdaptationAfterSales', () => {
-  it('nudges multiplier toward sold/baseline without rewriting operations', () => {
-    const ops = [
-      {
-        id: 'op-1',
-        type: 'sale' as const,
-        storeId: 'store-1',
-        createdAt: '2026-01-01T10:00:00.000Z',
-        productId: milkId,
-        quantity: 10,
-        unitPriceCents: 120,
-        totalRevenueCents: 1200,
-      },
-    ]
-    const state = stateWithAdaptation(
-      {
-        baselineDemand: { [milkId]: 5 },
-        demandMultipliers: { [milkId]: 1 },
-        marketPriceCents: {},
-      },
-      { operations: ops },
-    )
+  function adaptationState(
+    multiplier = 1,
+    economy: Partial<typeof DEFAULT_ADAPTATION_ECONOMY> = {},
+  ): SimulationState {
+    return stateWithAdaptation({
+      baselineDemand: { [milkId]: 10 },
+      demandMultipliers: { [milkId]: multiplier },
+      marketPriceCents: {},
+      economy: { ...DEFAULT_ADAPTATION_ECONOMY, ...economy },
+    })
+  }
 
-    // sold 10, baseline 5 → ratio 2.0; new = 0.7*1 + 0.3*2 = 1.3
-    const next = updateAdaptationAfterSales(state, [{ productId: milkId, quantity: 10 }])
+  it('raises the multiplier when demand exceeded the stock available for the day', () => {
+    const state = adaptationState()
 
-    expect(next.adaptation.demandMultipliers[milkId]).toBeCloseTo(1.3)
-    expect(next.operations).toEqual(ops)
-    expect(next.adaptation.baselineDemand[milkId]).toBe(5)
+    const next = updateAdaptationAfterSales(state, [
+      { productId: milkId, quantity: 4, demand: 10, stock: 4 },
+    ])
+
+    // unmet share = 6/10, weight 0.3 → 1 + 0.18
+    expect(next.adaptation.demandMultipliers[milkId]).toBeCloseTo(1.18)
+    expect(next.adaptation.baselineDemand[milkId]).toBe(10)
   })
 
-  it('clamps multiplier to [0.5, 2.0]', () => {
-    const low = updateAdaptationAfterSales(
-      stateWithAdaptation({
-        baselineDemand: { [milkId]: 10 },
-        demandMultipliers: { [milkId]: 0.6 },
-        marketPriceCents: {},
-      }),
-      [{ productId: milkId, quantity: 1 }],
-    )
-    // 0.7*0.6 + 0.3*(0.1) = 0.42 + 0.03 = 0.45 → clamp 0.5
+  it('lowers the multiplier when stock stayed unsold all day', () => {
+    const state = adaptationState()
+
+    const next = updateAdaptationAfterSales(state, [
+      { productId: milkId, quantity: 0, demand: 0, stock: 10 },
+    ])
+
+    expect(next.adaptation.demandMultipliers[milkId]).toBeCloseTo(0.7)
+  })
+
+  it('keeps the multiplier on a fully served day: there is no new information', () => {
+    const state = adaptationState()
+
+    const next = updateAdaptationAfterSales(state, [
+      { productId: milkId, quantity: 8, demand: 8, stock: 20 },
+    ])
+
+    expect(next.adaptation.demandMultipliers[milkId]).toBe(1)
+  })
+
+  it('settles instead of collapsing or saturating under a constant price factor', () => {
+    const runDays = (priceFactor: number, days: number): number => {
+      let state = adaptationState()
+      for (let day = 0; day < days; day += 1) {
+        const multiplier = state.adaptation.demandMultipliers[milkId]!
+        const demand = Math.round(10 * multiplier * priceFactor)
+        state = updateAdaptationAfterSales(state, [
+          { productId: milkId, quantity: demand, demand, stock: 1_000 },
+        ])
+      }
+      return state.adaptation.demandMultipliers[milkId]!
+    }
+
+    for (const priceFactor of [0.8, 1.2]) {
+      const after30 = runDays(priceFactor, 30)
+      const after60 = runDays(priceFactor, 60)
+      expect(after30).toBeGreaterThan(0.5)
+      expect(after30).toBeLessThan(2)
+      expect(after60).toBeCloseTo(after30)
+    }
+  })
+
+  it('clamps the multiplier to [0.5, 2.0]', () => {
+    const low = updateAdaptationAfterSales(adaptationState(0.55), [
+      { productId: milkId, quantity: 0, demand: 0, stock: 5 },
+    ])
+    // 0.55 - 0.3 = 0.25 → clamp 0.5
     expect(low.adaptation.demandMultipliers[milkId]).toBe(0.5)
 
-    const high = updateAdaptationAfterSales(
-      stateWithAdaptation({
-        baselineDemand: { [milkId]: 1 },
-        demandMultipliers: { [milkId]: 1.8 },
-        marketPriceCents: {},
-      }),
-      [{ productId: milkId, quantity: 100 }],
-    )
-    // 0.7*1.8 + 0.3*100 = 1.26 + 30 = 31.26 → clamp 2
+    const high = updateAdaptationAfterSales(adaptationState(1.9), [
+      { productId: milkId, quantity: 0, demand: 100, stock: 1 },
+    ])
+    // 1.9 + 0.3 × 0.99 = 2.197 → clamp 2
     expect(high.adaptation.demandMultipliers[milkId]).toBe(2)
   })
 
-  it('aggregates quantities per product and leaves unsold products unchanged', () => {
+  it('moves faster with a higher demandSensitivity', () => {
+    const daily = [{ productId: milkId, quantity: 2, demand: 10, stock: 5 }]
+    const slow = updateAdaptationAfterSales(adaptationState(1, { demandSensitivity: 1 }), daily)
+    const fast = updateAdaptationAfterSales(adaptationState(1, { demandSensitivity: 2 }), daily)
+
+    expect(fast.adaptation.demandMultipliers[milkId]!).toBeGreaterThan(
+      slow.adaptation.demandMultipliers[milkId]!,
+    )
+  })
+
+  it('aggregates several entries per product into one daily step', () => {
+    const state = adaptationState()
+
+    const next = updateAdaptationAfterSales(state, [
+      { productId: milkId, quantity: 0, demand: 0, stock: 6 },
+      { productId: milkId, quantity: 0, demand: 0, stock: 6 },
+    ])
+
+    // One aggregated dead-stock day, not two steps.
+    expect(next.adaptation.demandMultipliers[milkId]).toBeCloseTo(0.7)
+  })
+
+  it('leaves products without a daily entry unchanged', () => {
     const breadId = 'prod-bread'
     const state = createTestSimulation({
       catalog: [
@@ -186,38 +234,30 @@ describe('updateAdaptationAfterSales', () => {
         { id: breadId, name: 'Хлеб', costCents: 45, priceCents: 70 },
       ],
       adaptation: {
-        baselineDemand: { [milkId]: 5, [breadId]: 8 },
+        baselineDemand: { [milkId]: 10, [breadId]: 8 },
         demandMultipliers: { [milkId]: 1, [breadId]: 1.2 },
         marketPriceCents: {},
       },
     })
 
     const next = updateAdaptationAfterSales(state, [
-      { productId: milkId, quantity: 3 },
-      { productId: milkId, quantity: 2 },
+      { productId: milkId, quantity: 5, demand: 5, stock: 30 },
     ])
 
-    // sold 5 / baseline 5 = 1 → 0.7*1 + 0.3*1 = 1
-    expect(next.adaptation.demandMultipliers[milkId]).toBe(1)
     expect(next.adaptation.demandMultipliers[breadId]).toBe(1.2)
   })
 
-  it('normalizes sales summed across stores by the store count', () => {
+  it('keeps the legacy sold/baseline ratio when stock data is absent', () => {
     const state = stateWithAdaptation({
       baselineDemand: { [milkId]: 5 },
       demandMultipliers: { [milkId]: 1 },
       marketPriceCents: {},
     })
 
-    const oneStore = updateAdaptationAfterSales(state, [{ productId: milkId, quantity: 10 }])
-    const twoStores = updateAdaptationAfterSales(state, [{ productId: milkId, quantity: 20 }], {
-      storeCount: 2,
-    })
+    // sold 10, baseline 5 → ratio 2 → 0.7 × 1 + 0.3 × 2
+    const next = updateAdaptationAfterSales(state, [{ productId: milkId, quantity: 10 }])
 
-    // 20 units from 2 stores = 10 per store, same ratio as 10 units from 1 store.
-    expect(twoStores.adaptation.demandMultipliers[milkId]).toBeCloseTo(
-      oneStore.adaptation.demandMultipliers[milkId]!,
-    )
+    expect(next.adaptation.demandMultipliers[milkId]).toBeCloseTo(1.3)
   })
 })
 
