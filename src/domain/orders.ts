@@ -174,7 +174,8 @@ function rewriteOrderOperationsToQuantity(
 
 /**
  * Places a purchase order: cash leaves immediately, stock arrives on arriveOnDay
- * (default: next simulation day). Same store+product merges into one pending line.
+ * (default: next simulation day). Lines merge only when store, product, arrival
+ * day and landed unit cost all match, so a pending line never mixes money or dates.
  */
 export function placeOrder(state: SimulationState, input: PlaceOrderInput): SimulationState {
   requirePositiveQuantity(input.quantity)
@@ -193,7 +194,11 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
   )
 
   const existing = state.pendingOrders.find(
-    (order) => order.storeId === store.id && order.productId === product.id,
+    (order) =>
+      order.storeId === store.id &&
+      order.productId === product.id &&
+      order.arriveOnDay === arriveOnDay &&
+      order.unitCostCents === unitCostCents,
   )
 
   const operation: OrderOperation = {
@@ -214,8 +219,6 @@ export function placeOrder(state: SimulationState, input: PlaceOrderInput): Simu
       ...existing,
       quantity: existing.quantity + input.quantity,
       totalCostCents: existing.totalCostCents + totalCostCents,
-      // Keep existing arrival unless the caller explicitly chose a new day.
-      arriveOnDay: input.arriveOnDay ?? existing.arriveOnDay,
     }
 
     return {

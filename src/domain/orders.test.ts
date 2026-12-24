@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createTestSimulation } from '@/test/fixtures'
-import { setAdaptationEconomy } from './adaptationConfig'
+import { setAdaptationEconomy, updateCatalogProduct } from './adaptationConfig'
 import {
   cancelPendingOrder,
   deliverPendingOrders,
@@ -8,7 +8,7 @@ import {
   placeOrder,
   updatePendingOrderQuantity,
 } from './orders'
-import { DomainError } from './types'
+import { DomainError, type OrderOperation } from './types'
 
 const milk = {
   id: 'prod-milk',
@@ -181,6 +181,110 @@ describe('placeOrder', () => {
     })
   })
 
+  it('keeps separate pending orders when arrival days differ', () => {
+    const first = placeOrder(makeState(), {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 5,
+      arriveOnDay: 5,
+      at: '2026-01-01T10:00:00.000Z',
+      operationId: 'op-order-1',
+      orderId: 'pending-1',
+    })
+
+    const next = placeOrder(first, {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 3,
+      arriveOnDay: 4,
+      at: '2026-01-01T11:00:00.000Z',
+      operationId: 'op-order-2',
+      orderId: 'pending-2',
+    })
+
+    expect(next.pendingOrders).toHaveLength(2)
+    expect(next.pendingOrders.find((order) => order.id === 'pending-1')).toMatchObject({
+      quantity: 5,
+      arriveOnDay: 5,
+      totalCostCents: 35_000,
+    })
+    expect(next.pendingOrders.find((order) => order.id === 'pending-2')).toMatchObject({
+      quantity: 3,
+      arriveOnDay: 4,
+      totalCostCents: 21_000,
+    })
+    expect(next.operations[1]).toMatchObject({ pendingOrderId: 'pending-2' })
+  })
+
+  it('keeps separate pending orders when the unit cost changed', () => {
+    const first = placeOrder(makeState(), {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 1,
+      at: '2026-01-01T10:00:00.000Z',
+      operationId: 'op-order-1',
+      orderId: 'pending-1',
+    })
+
+    const repriced = updateCatalogProduct(first, milk.id, {
+      costCents: 14_000,
+      priceCents: 20_000,
+    })
+
+    const next = placeOrder(repriced, {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 1,
+      at: '2026-01-01T11:00:00.000Z',
+      operationId: 'op-order-2',
+      orderId: 'pending-2',
+    })
+
+    expect(next.pendingOrders).toHaveLength(2)
+    for (const pending of next.pendingOrders) {
+      expect(pending.totalCostCents).toBe(pending.unitCostCents * pending.quantity)
+    }
+    const orderOps = next.operations.filter((op): op is OrderOperation => op.type === 'order')
+    expect(orderOps).toHaveLength(2)
+    for (const pending of next.pendingOrders) {
+      const paidForPending = orderOps
+        .filter((op) => op.pendingOrderId === pending.id)
+        .reduce((sum, op) => sum + op.totalCostCents, 0)
+      expect(paidForPending).toBe(pending.totalCostCents)
+    }
+  })
+
+  it('still merges orders with the same store, product, arrival day and unit cost', () => {
+    const first = placeOrder(makeState(), {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 10,
+      arriveOnDay: 5,
+      at: '2026-01-01T10:00:00.000Z',
+      operationId: 'op-order-1',
+      orderId: 'pending-1',
+    })
+
+    const next = placeOrder(first, {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 5,
+      arriveOnDay: 5,
+      at: '2026-01-01T11:00:00.000Z',
+      operationId: 'op-order-2',
+      orderId: 'pending-unused',
+    })
+
+    expect(next.pendingOrders).toHaveLength(1)
+    expect(next.pendingOrders[0]).toMatchObject({
+      id: 'pending-1',
+      quantity: 15,
+      arriveOnDay: 5,
+      totalCostCents: 105_000,
+    })
+    expect(next.operations[1]).toMatchObject({ pendingOrderId: 'pending-1' })
+  })
+
   it('keeps separate pending orders for different products', () => {
     const first = placeOrder(makeState(), {
       storeId: 'store-1',
@@ -287,6 +391,44 @@ describe('updatePendingOrderQuantity', () => {
     })
   })
 
+  it('updates only the targeted pending order when several exist for one product', () => {
+    const first = placeOrder(makeState(), {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 5,
+      arriveOnDay: 5,
+      at: '2026-01-01T10:00:00.000Z',
+      operationId: 'op-order-1',
+      orderId: 'pending-1',
+    })
+    const second = placeOrder(first, {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 3,
+      arriveOnDay: 4,
+      at: '2026-01-01T11:00:00.000Z',
+      operationId: 'op-order-2',
+      orderId: 'pending-2',
+    })
+
+    const next = updatePendingOrderQuantity(second, {
+      pendingOrderId: 'pending-2',
+      quantity: 4,
+      at: '2026-01-01T12:00:00.000Z',
+      operationId: 'op-order-3',
+    })
+
+    expect(next.pendingOrders.find((order) => order.id === 'pending-1')).toMatchObject({
+      quantity: 5,
+      totalCostCents: 35_000,
+    })
+    expect(next.pendingOrders.find((order) => order.id === 'pending-2')).toMatchObject({
+      quantity: 4,
+      totalCostCents: 28_000,
+    })
+    expect(next.companyCashCents).toBe(500_000 - 35_000 - 28_000)
+  })
+
   it('rejects edits after the simulation day has advanced past placement day', () => {
     const ordered = placeOrder(makeState(), {
       storeId: 'store-1',
@@ -327,6 +469,38 @@ describe('cancelPendingOrder', () => {
     expect(next.pendingOrders).toEqual([])
     expect(next.companyCashCents).toBe(500_000)
     expect(next.operations.filter((op) => op.type === 'order')).toHaveLength(0)
+  })
+
+  it('cancels only the targeted pending order and refunds its cost', () => {
+    const first = placeOrder(makeState(), {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 5,
+      arriveOnDay: 5,
+      at: '2026-01-01T10:00:00.000Z',
+      operationId: 'op-order-1',
+      orderId: 'pending-1',
+    })
+    const second = placeOrder(first, {
+      storeId: 'store-1',
+      productId: milk.id,
+      quantity: 3,
+      arriveOnDay: 4,
+      at: '2026-01-01T11:00:00.000Z',
+      operationId: 'op-order-2',
+      orderId: 'pending-2',
+    })
+
+    const next = cancelPendingOrder(second, { pendingOrderId: 'pending-2' })
+
+    expect(next.pendingOrders).toHaveLength(1)
+    expect(next.pendingOrders[0]).toMatchObject({
+      id: 'pending-1',
+      quantity: 5,
+      totalCostCents: 35_000,
+    })
+    expect(next.companyCashCents).toBe(500_000 - 35_000)
+    expect(next.operations.filter((op) => op.type === 'order')).toHaveLength(1)
   })
 
   it('rejects cancel after the simulation day has advanced past placement day', () => {
@@ -411,5 +585,56 @@ describe('deliverPendingOrders', () => {
     expect(next.pendingOrders).toHaveLength(1)
     expect(next.stores[0]?.stockLots).toEqual([])
     expect(next.operations).toHaveLength(0)
+  })
+
+  it('delivers same-product pending orders each on its own arrival day', () => {
+    const state = createTestSimulation({
+      day: 4,
+      catalog: [milk],
+      pendingOrders: [
+        {
+          id: 'pending-early',
+          storeId: 'store-1',
+          productId: milk.id,
+          quantity: 5,
+          unitCostCents: 7_000,
+          totalCostCents: 35_000,
+          placedOnDay: 3,
+          arriveOnDay: 4,
+        },
+        {
+          id: 'pending-late',
+          storeId: 'store-1',
+          productId: milk.id,
+          quantity: 3,
+          unitCostCents: 7_000,
+          totalCostCents: 21_000,
+          placedOnDay: 3,
+          arriveOnDay: 6,
+        },
+      ],
+      companyCashCents: 30_000,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
+    })
+
+    let n = 0
+    const day4 = deliverPendingOrders(state, {
+      at: '2026-01-02T08:00:00.000Z',
+      idFactory: () => `id-${++n}`,
+    })
+
+    expect(day4.pendingOrders).toEqual([expect.objectContaining({ id: 'pending-late' })])
+    expect(day4.stores[0]?.stockLots).toEqual([{ productId: milk.id, quantity: 5 }])
+
+    const day6 = deliverPendingOrders(
+      { ...day4, day: 6 },
+      {
+        at: '2026-01-04T08:00:00.000Z',
+        idFactory: () => `id-${++n}`,
+      },
+    )
+
+    expect(day6.pendingOrders).toEqual([])
+    expect(day6.stores[0]?.stockLots).toEqual([{ productId: milk.id, quantity: 8 }])
   })
 })
