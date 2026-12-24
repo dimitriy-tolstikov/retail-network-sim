@@ -1,13 +1,14 @@
+import { Alert, Button, Space } from 'antd'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { SimulationState } from '@/domain'
-import { bootSimulator } from './boot'
+import { bootSimulator, type BootResult } from './boot'
 
 export interface BootGateProps {
   children: (state: SimulationState) => ReactNode
   /** Fallback when there is no saved state. */
   initialState?: SimulationState
   /** Boot work override, used by tests. */
-  boot?: () => Promise<SimulationState>
+  boot?: () => Promise<BootResult | SimulationState>
 }
 
 /** Simple full-page loader shown before the interface is ready. */
@@ -21,12 +22,33 @@ export function BootLoadingScreen() {
   )
 }
 
+function toBootResult(value: BootResult | SimulationState): BootResult {
+  return 'state' in value ? value : { state: value }
+}
+
+/**
+ * Saves the backup JSON as a file download. The anchor must be in the DOM for
+ * the click to count as a user download, and the object URL is revoked later so
+ * the browser has time to start reading it.
+ */
+function downloadJsonFile(filename: string, json: string): void {
+  const blob = new Blob([json], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
 /**
  * Holds the interface back until the startup work is done, so the user never
  * sees a half-built screen or a frozen frame while the city map is generated.
  */
 export function BootGate({ children, initialState, boot }: BootGateProps) {
-  const [state, setState] = useState<SimulationState | null>(null)
+  const [result, setResult] = useState<BootResult | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   // Keep the fallback out of effect dependencies: callers may pass a new object
@@ -36,12 +58,12 @@ export function BootGate({ children, initialState, boot }: BootGateProps) {
   useEffect(() => {
     let active = true
     const run =
-      boot ?? (() => bootSimulator({ initialState: initialStateRef.current }).then((r) => r.state))
+      boot ?? (() => bootSimulator({ initialState: initialStateRef.current }).then(toBootResult))
 
     run().then(
       (next) => {
         if (active) {
-          setState(next)
+          setResult(toBootResult(next))
         }
       },
       () => {
@@ -75,9 +97,43 @@ export function BootGate({ children, initialState, boot }: BootGateProps) {
     )
   }
 
-  if (state === null) {
+  if (result === null) {
     return <BootLoadingScreen />
   }
 
-  return <>{children(state)}</>
+  const warning = result.warning
+
+  return (
+    <>
+      {warning ? (
+        <Alert
+          type="warning"
+          showIcon
+          role="alert"
+          style={{ marginBottom: 16 }}
+          title="Старое сохранение не удалось загрузить"
+          description={
+            <Space orientation="vertical" size={2}>
+              <span>{warning.reason}</span>
+              <span>
+                {warning.backupSaved
+                  ? `Резервная копия сохранена в localStorage по ключу «${warning.backupKey}».`
+                  : 'Не удалось сохранить резервную копию автоматически. Скачайте её кнопкой «Скачать резервную копию».'}
+              </span>
+              <span>Симулятор запущен с новым состоянием. Оригинал не изменён.</span>
+            </Space>
+          }
+          action={
+            <Button
+              size="small"
+              onClick={() => downloadJsonFile('retail-network-sim-backup.json', warning.raw)}
+            >
+              Скачать резервную копию
+            </Button>
+          }
+        />
+      ) : null}
+      {children(result.state)}
+    </>
+  )
 }

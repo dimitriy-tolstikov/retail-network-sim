@@ -5,12 +5,12 @@ import { renderUi } from '@/test/render'
 import { SettingsScreen } from './SettingsScreen'
 
 describe('SettingsScreen', () => {
-  it('hosts persist controls and stage OR-logic note', () => {
+  it('hosts persist controls and an honest AND-logic stage note', () => {
     renderUi(
       <SettingsScreen
         {...createScreenProps({ state: createTestSimulation() })}
         onExport={() => '{}'}
-        onImport={vi.fn()}
+        onImport={() => ({ ok: true })}
         onReset={vi.fn()}
       />,
     )
@@ -18,6 +18,7 @@ describe('SettingsScreen', () => {
     expect(screen.getByRole('button', { name: 'Экспорт JSON' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Импорт JSON' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Сбросить состояние' })).toBeInTheDocument()
-    expect(screen.getByText(/логика «ИЛИ»/i)).toBeInTheDocument()
+    expect(screen.getByText(/логика «И»/i)).toBeInTheDocument()
+    expect(screen.queryByText(/логика «ИЛИ»/i)).not.toBeInTheDocument()
   })
 })

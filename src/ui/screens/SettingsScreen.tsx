@@ -1,10 +1,11 @@
 import { Card, Space, Typography } from 'antd'
+import type { ImportJsonResult } from '@/app/useSimulationState'
 import { PersistControls } from '@/ui/components/PersistControls'
 import type { ScreenProps } from './types'
 
 export interface SettingsScreenProps extends ScreenProps {
   onExport: () => string
-  onImport: (json: string) => void
+  onImport: (json: string) => ImportJsonResult
   onReset: () => void
 }
 
@@ -21,7 +22,8 @@ export function SettingsScreen({ onExport, onImport, onReset }: SettingsScreenPr
 
       <Card title="Правила этапов" size="small">
         <Typography.Paragraph style={{ marginBottom: 0 }}>
-          Достаточно выполнить любое из условий (логика «ИЛИ»).
+          Переход на следующий этап доступен, когда выполнены все условия (логика «И»). Список
+          условий и их статус видны на экране «Этапы».
         </Typography.Paragraph>
       </Card>
     </Space>

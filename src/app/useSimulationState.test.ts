@@ -1,9 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MAX_OPERATIONS, placeOrder, type Operation } from '@/domain'
+import { DomainError, MAX_OPERATIONS, placeOrder, type Operation } from '@/domain'
 import { STORAGE_KEY, clearState, exportStateJson, loadState, saveState } from '@/storage'
 import { createTestSimulation } from '@/test/fixtures'
-import { useSimulationState } from './useSimulationState'
+import { useSimulationState, type ImportJsonResult } from './useSimulationState'
 
 function dispatchStorageEvent(newValue: string | null, key: string = STORAGE_KEY) {
   window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
@@ -220,5 +221,56 @@ describe('useSimulationState', () => {
     await waitFor(() => {
       expect(result.current.error).toContain('localStorage переполнен')
     })
+  })
+
+  it('runs a domain action exactly once under StrictMode', () => {
+    const initial = createTestSimulation()
+    const action = vi.fn((current) => current)
+    const { result } = renderHook(() => useSimulationState(initial), {
+      wrapper: StrictMode,
+    })
+
+    act(() => {
+      result.current.runDomainAction(action)
+    })
+
+    expect(action).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a DomainError and keeps the current state', () => {
+    const initial = createTestSimulation()
+    const { result } = renderHook(() => useSimulationState(initial))
+
+    act(() => {
+      result.current.runDomainAction(() => {
+        throw new DomainError('INSUFFICIENT_CASH', 'Недостаточно денег в кассе')
+      })
+    })
+
+    expect(result.current.error).toBe('Недостаточно денег в кассе')
+    expect(result.current.state).toBe(initial)
+  })
+
+  it('returns import results and keeps state on failure', () => {
+    const { result } = renderHook(() => useSimulationState(createTestSimulation()))
+    const imported = createTestSimulation({ companyCashCents: 555 })
+
+    let success: ImportJsonResult | undefined
+    act(() => {
+      success = result.current.importJson(exportStateJson(imported))
+    })
+
+    expect(success).toEqual({ ok: true })
+    expect(result.current.state.companyCashCents).toBe(555)
+    expect(result.current.error).toBeNull()
+
+    let failure: ImportJsonResult | undefined
+    act(() => {
+      failure = result.current.importJson('{broken')
+    })
+
+    expect(failure).toMatchObject({ ok: false })
+    expect(result.current.state.companyCashCents).toBe(555)
+    expect(result.current.error).toMatch(/JSON/i)
   })
 })

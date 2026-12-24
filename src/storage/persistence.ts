@@ -4,6 +4,9 @@ import { STORAGE_KEY, STORAGE_SCHEMA_VERSION } from './constants'
 import type { StoredStateEnvelope } from './types'
 import { parseStoredPayload } from './validate'
 
+/** Backup key keeping the raw payload of a save that could not be loaded. */
+export const STORAGE_BACKUP_KEY = 'retail-network-sim:state:backup'
+
 function getDefaultStorage(): Storage {
   if (typeof globalThis.localStorage === 'undefined') {
     throw new Error('localStorage is not available')
@@ -48,21 +51,46 @@ export function saveState(
 }
 
 /**
- * Loads and validates simulation state from storage.
- * Returns null if the key is missing or the payload is invalid.
+ * Outcome of reading the saved envelope. `invalid` means a save exists but
+ * cannot be used (corrupted JSON/shape or a newer schema), so callers can back
+ * it up instead of silently treating the simulator as brand new.
  */
-export function loadState(storage: Storage = getDefaultStorage()): SimulationState | null {
+export type LoadStateResult =
+  | { kind: 'empty' }
+  | { kind: 'ok'; state: SimulationState }
+  | { kind: 'invalid'; reason: string; raw: string }
+
+/** Reads the saved envelope and explains why it could not be loaded. */
+export function loadStateResult(storage: Storage = getDefaultStorage()): LoadStateResult {
   const raw = storage.getItem(STORAGE_KEY)
   if (raw === null) {
-    return null
+    return { kind: 'empty' }
   }
 
   try {
     const parsed: unknown = JSON.parse(raw)
-    return pruneOperations(parseStoredPayload(parsed))
-  } catch {
-    return null
+    return { kind: 'ok', state: pruneOperations(parseStoredPayload(parsed)) }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'Не удалось прочитать сохранение'
+    return { kind: 'invalid', reason, raw }
   }
+}
+
+/**
+ * Loads and validates simulation state from storage.
+ * Returns null if the key is missing or the payload is invalid.
+ *
+ * For a save that exists but is invalid, prefer {@link loadStateResult} so the
+ * payload can be backed up instead of being lost.
+ */
+export function loadState(storage: Storage = getDefaultStorage()): SimulationState | null {
+  const result = loadStateResult(storage)
+  return result.kind === 'ok' ? result.state : null
+}
+
+/** Copies the raw payload of an unreadable save to the backup key. */
+export function backupStateRaw(raw: string, storage: Storage = getDefaultStorage()): void {
+  storage.setItem(STORAGE_BACKUP_KEY, raw)
 }
 
 /** Removes the persisted simulation envelope. */

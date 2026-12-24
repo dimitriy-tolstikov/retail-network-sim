@@ -14,6 +14,8 @@ import {
   saveState,
 } from '@/storage'
 
+export type ImportJsonResult = { ok: true } | { ok: false; message: string }
+
 export interface UseSimulationStateResult {
   state: SimulationState
   error: string | null
@@ -21,7 +23,7 @@ export interface UseSimulationStateResult {
   runDomainAction: (action: (current: SimulationState) => SimulationState) => void
   setStateDirect: (next: SimulationState) => void
   exportJson: () => string
-  importJson: (json: string) => void
+  importJson: (json: string) => ImportJsonResult
   resetState: () => void
 }
 
@@ -48,9 +50,21 @@ export function useSimulationState(
     resolveInitialState(initialState, preloadedState),
   )
   const [error, setError] = useState<string | null>(null)
+  // Latest state, readable from event handlers. Reading it through a ref keeps
+  // domain actions out of the setState updater, which StrictMode may call twice.
+  const stateRef = useRef(state)
   // The state object currently known to be persisted. The save effect skips it,
   // so syncing memory with storage (another tab, trimmed save) cannot loop.
   const persistedStateRef = useRef(state)
+
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
+
+  const commitState = useCallback((next: SimulationState) => {
+    stateRef.current = next
+    setState(next)
+  }, [])
 
   useEffect(() => {
     if (state === persistedStateRef.current) {
@@ -63,12 +77,12 @@ export function useSimulationState(
       if (persisted !== state) {
         // saveState may trim history to fit the quota: mirror what was actually
         // saved so a reload does not silently lose it.
-        queueMicrotask(() => setState(persisted))
+        queueMicrotask(() => commitState(persisted))
       }
     } catch {
       queueMicrotask(() => setError(SAVE_ERROR_MESSAGE))
     }
-  }, [state])
+  }, [state, commitState])
 
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
@@ -85,7 +99,7 @@ export function useSimulationState(
         const next = importStateJson(event.newValue)
         persistedStateRef.current = next
         setError(null)
-        setState(next)
+        commitState(next)
       } catch {
         setError(EXTERNAL_STATE_ERROR_MESSAGE)
       }
@@ -93,45 +107,54 @@ export function useSimulationState(
 
     window.addEventListener('storage', handleStorage)
     return () => window.removeEventListener('storage', handleStorage)
-  }, [])
+  }, [commitState])
 
   const clearError = useCallback(() => {
     setError(null)
   }, [])
 
-  const runDomainAction = useCallback((action: (current: SimulationState) => SimulationState) => {
-    setState((current) => {
+  const runDomainAction = useCallback(
+    (action: (current: SimulationState) => SimulationState) => {
       try {
-        const next = action(current)
-        queueMicrotask(() => setError(null))
-        return next
+        const next = action(stateRef.current)
+        setError(null)
+        commitState(next)
       } catch (caught) {
         if (caught instanceof DomainError) {
-          queueMicrotask(() => setError(caught.message))
-          return current
+          setError(caught.message)
+          return
         }
         throw caught
       }
-    })
-  }, [])
+    },
+    [commitState],
+  )
 
-  const setStateDirect = useCallback((next: SimulationState) => {
-    setError(null)
-    setState(next)
-  }, [])
+  const setStateDirect = useCallback(
+    (next: SimulationState) => {
+      setError(null)
+      commitState(next)
+    },
+    [commitState],
+  )
 
   const exportJson = useCallback(() => exportStateJson(state), [state])
 
-  const importJson = useCallback((json: string) => {
-    try {
-      const next = importStateJson(json)
-      setError(null)
-      setState(next)
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Не удалось импортировать JSON'
-      setError(message)
-    }
-  }, [])
+  const importJson = useCallback(
+    (json: string): ImportJsonResult => {
+      try {
+        const next = importStateJson(json)
+        setError(null)
+        commitState(next)
+        return { ok: true }
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : 'Не удалось импортировать JSON'
+        setError(message)
+        return { ok: false, message }
+      }
+    },
+    [commitState],
+  )
 
   const resetState = useCallback(() => {
     clearState()
@@ -141,8 +164,8 @@ export function useSimulationState(
     // effect does not immediately write it back.
     persistedStateRef.current = next
     setError(null)
-    setState(next)
-  }, [initialState])
+    commitState(next)
+  }, [initialState, commitState])
 
   return {
     state,
