@@ -4,6 +4,8 @@
 приложение в Chromium и проходит пользовательский путь через UI.
 
 ```bash
+npm run test:e2e
+# то же самое напрямую:
 node e2e/acceptance.mjs
 ```
 
@@ -46,7 +48,10 @@ node e2e/acceptance.mjs
 
 ## Ограничения
 
-- Скрипт не входит в `npm run check`: `package.json` в этой задаче не менялся.
+- Скрипт не входит в `npm run check` (там `typecheck`, `lint`, `format:check` и
+  unit/UI-тесты), но добавлен в `package.json` и запускается через
+  `npm run test:e2e`. В CI он тоже не запускается: нужен Chromium из кеша
+  Playwright.
 - Селекторы держатся за роли, `aria-label` и тексты; вёрстка и CSS-классы не
   используются.
 - Dev-панель «чит-коды» сценарию не нужна.
