@@ -335,6 +335,7 @@ async function main() {
       )
 
       await page.getByRole('button', { name: 'Сбросить адаптацию', exact: true }).click()
+      await page.getByRole('tooltip').getByRole('button', { name: 'Сбросить', exact: true }).click()
       await expectInputValue(
         milkMultiplier,
         (value) => Number(value) === 1,
