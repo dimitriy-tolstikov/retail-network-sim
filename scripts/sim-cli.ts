@@ -31,6 +31,7 @@ import path from 'node:path'
 import {
   DomainError,
   acquireCompetitorStore,
+  buyAutomationUnlock,
   buyCashRegister,
   canPlaceGreenfieldStore,
   createInitialState,
@@ -195,6 +196,9 @@ function printStatus(state: SimulationState): void {
       console.log(`  day ${h.day}: revenue=${formatMoney(h.revenueCents)} units=${h.unitsSold}`)
     }
   }
+  console.log(
+    `Automation unlocks (${state.automationUnlocks.length}): ${state.automationUnlocks.join(', ') || '(none)'}`,
+  )
   console.log(`Operations count: ${state.operations.length}`)
 }
 
@@ -255,6 +259,10 @@ function parsePlacement(args: Args, prefix = ''): StorePlacement {
 }
 
 function main(): void {
+  process.stdout.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EPIPE') process.exit(0)
+    throw err
+  })
   const { command, args, stateFile } = parseArgs(process.argv.slice(2))
 
   if (command === 'help' || args['help']) {
@@ -410,6 +418,33 @@ State file: --state <path> (default /tmp/opencode/sim-state.json or $SIM_STATE)`
         })
         save(stateFile, state)
         console.log(`OK: acquired ${competitorId}`)
+        printStatus(state)
+        break
+      }
+      case 'buy-unlock': {
+        const unlockId = strArg(args, 'id') as any
+        state = buyAutomationUnlock(state, unlockId, {
+          at: nowIso(),
+          operationId: makeId('op-unlock'),
+        })
+        save(stateFile, state)
+        console.log(`OK: bought unlock ${unlockId}`)
+        printStatus(state)
+        break
+      }
+      case 'add-rule': {
+        const rule = {
+          id: strArg(args, 'id', makeId('rule')),
+          productId: strArg(args, 'product'),
+          minStock: intArg(args, 'min-stock', 10),
+          orderQty: intArg(args, 'order-qty', 20),
+          enabled: args['enabled'] === undefined ? true : String(args['enabled']) === 'true',
+          scope: (args['scope'] ? String(args['scope']) : 'single') as any,
+          orderMode: (args['mode'] ? String(args['mode']) : 'fixed') as any,
+        }
+        state = { ...state, automationRules: [...state.automationRules, rule] }
+        save(stateFile, state)
+        console.log(`OK: added rule ${rule.id}`)
         printStatus(state)
         break
       }
