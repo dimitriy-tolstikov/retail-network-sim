@@ -46,9 +46,9 @@ export const MIN_DISTRICTS = 3
 export const MAX_DISTRICTS = 6
 export const LAND_CELLS_PER_DISTRICT = 40
 /** Shop-space budget: enough rivals and free slots on every preset. */
-export const MIN_COMMERCIAL = 8
-export const MAX_COMMERCIAL = 14
-export const LAND_CELLS_PER_COMMERCIAL = 12
+export const MIN_COMMERCIAL = 14
+export const MAX_COMMERCIAL = 26
+export const LAND_CELLS_PER_COMMERCIAL = 8
 /** Even lattice step of the road skeleton; keeps intersections from touching. */
 export const STREET_STEP = 6
 /** Residential clusters smaller than this get no map label. */

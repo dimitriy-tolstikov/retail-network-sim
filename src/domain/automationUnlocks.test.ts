@@ -26,12 +26,12 @@ describe('isUnlockGranted', () => {
 describe('getUnlockCostCents', () => {
   it('applies stall premium for cond-days-cover and tier-abc on stall', () => {
     const stall = createTestSimulation({ stage: 'stall' })
-    expect(getUnlockCostCents(stall, 'cond-days-cover')).toBe(27_000_000)
-    expect(getUnlockCostCents(stall, 'tier-abc')).toBe(37_500_000)
+    expect(getUnlockCostCents(stall, 'cond-days-cover')).toBe(3_000_000)
+    expect(getUnlockCostCents(stall, 'tier-abc')).toBe(3_800_000)
 
     const shop = createTestSimulation({ stage: 'shop' })
-    expect(getUnlockCostCents(shop, 'cond-days-cover')).toBe(18_000_000)
-    expect(getUnlockCostCents(shop, 'tier-abc')).toBe(25_000_000)
+    expect(getUnlockCostCents(shop, 'cond-days-cover')).toBe(2_000_000)
+    expect(getUnlockCostCents(shop, 'tier-abc')).toBe(2_500_000)
   })
 })
 
@@ -43,7 +43,7 @@ describe('buyAutomationUnlock', () => {
     const next = buyAutomationUnlock(state, 'onec-core', opts)
 
     expect(hasAutomationUnlock(next, 'onec-core')).toBe(true)
-    expect(next.companyCashCents).toBe(2_500_000)
+    expect(next.companyCashCents).toBe(4_200_000)
     expect(next.operations.some((op) => op.type === 'automation_unlock')).toBe(true)
   })
 

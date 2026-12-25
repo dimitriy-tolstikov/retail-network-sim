@@ -44,7 +44,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'onec-core',
     title: '1С: Автоматизация',
-    costCents: 2_500_000,
+    costCents: 800_000,
     minStage: 'stall',
     requires: [],
     purchasable: true,
@@ -76,7 +76,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'mem-rules-5',
     title: 'Память сервера: 5 правил',
-    costCents: 1_800_000,
+    costCents: 500_000,
     minStage: 'stall',
     requires: ['onec-core'],
     purchasable: true,
@@ -84,7 +84,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'act-fill-to',
     title: 'Довести до уровня',
-    costCents: 3_500_000,
+    costCents: 800_000,
     minStage: 'stall',
     requires: ['onec-core'],
     purchasable: true,
@@ -92,7 +92,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'mem-rules-10',
     title: 'Память сервера: 10 правил',
-    costCents: 5_500_000,
+    costCents: 1_500_000,
     minStage: 'stall',
     requires: ['mem-rules-5'],
     purchasable: true,
@@ -100,7 +100,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'cond-pending',
     title: 'Учёт в пути',
-    costCents: 4_000_000,
+    costCents: 700_000,
     minStage: 'stall',
     requires: ['act-fill-to'],
     purchasable: true,
@@ -108,7 +108,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'mem-rules-20',
     title: 'Память сервера: 20 правил',
-    costCents: 28_000_000,
+    costCents: 2_500_000,
     minStage: 'shop',
     requires: ['mem-rules-10'],
     purchasable: true,
@@ -116,7 +116,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'scope-stall-five',
     title: 'Пакет «весь ларёк»',
-    costCents: 4_500_000,
+    costCents: 1_000_000,
     minStage: 'stall',
     requires: ['cond-pending'],
     purchasable: true,
@@ -124,8 +124,8 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'cond-days-cover',
     title: 'Запас в днях',
-    costCents: 18_000_000,
-    stallPremiumCostCents: 27_000_000,
+    costCents: 2_000_000,
+    stallPremiumCostCents: 3_000_000,
     minStage: 'stall',
     requires: ['scope-stall-five'],
     purchasable: true,
@@ -133,7 +133,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'demand-analytics',
     title: 'Планирование по продажам',
-    costCents: 16_000_000,
+    costCents: 1_500_000,
     minStage: 'shop',
     requires: ['cond-days-cover'],
     purchasable: true,
@@ -141,7 +141,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'scope-full-catalog',
     title: 'Весь каталог этапа',
-    costCents: 12_000_000,
+    costCents: 1_200_000,
     minStage: 'shop',
     requires: ['demand-analytics'],
     purchasable: true,
@@ -149,8 +149,8 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'tier-abc',
     title: 'Классы ABC',
-    costCents: 25_000_000,
-    stallPremiumCostCents: 37_500_000,
+    costCents: 2_500_000,
+    stallPremiumCostCents: 3_800_000,
     minStage: 'stall',
     requires: ['scope-full-catalog'],
     purchasable: true,
@@ -158,7 +158,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'budget-daily',
     title: 'Лимит автозаказа в день',
-    costCents: 20_000_000,
+    costCents: 1_500_000,
     minStage: 'shop',
     requires: ['tier-abc'],
     purchasable: true,
@@ -166,7 +166,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'scope-per-store',
     title: 'Правила по магазинам',
-    costCents: 16_000_000,
+    costCents: 1_500_000,
     minStage: 'shop',
     requires: ['budget-daily'],
     purchasable: true,
@@ -174,7 +174,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'adapt-boost',
     title: 'Связка с адаптацией спроса',
-    costCents: 11_000_000,
+    costCents: 1_000_000,
     minStage: 'shop',
     requires: ['scope-per-store'],
     purchasable: true,
@@ -182,7 +182,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'intel-price-monitor',
     title: 'Мониторинг цен конкурентов',
-    costCents: 22_000_000,
+    costCents: 1_800_000,
     minStage: 'shop',
     requires: ['demand-analytics'],
     purchasable: true,
@@ -190,7 +190,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'stats-dashboard',
     title: 'BI-дашборд: графики и KPI',
-    costCents: 18_000_000,
+    costCents: 1_500_000,
     minStage: 'shop',
     requires: ['intel-price-monitor'],
     purchasable: true,
@@ -198,7 +198,7 @@ export const AUTOMATION_UNLOCKS: AutomationUnlockDef[] = [
   {
     id: 'intel-turnover-analytics',
     title: 'Оборот и статистика конкурентов',
-    costCents: 32_000_000,
+    costCents: 2_500_000,
     minStage: 'network',
     requires: ['stats-dashboard'],
     purchasable: true,

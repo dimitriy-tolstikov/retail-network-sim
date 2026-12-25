@@ -31,7 +31,9 @@ function effectiveStock(
   const store = state.stores.find((item) => item.id === storeId)
   if (!store) return 0
   const stock = storeStockQuantity(store, productId)
-  const includePending = rule.considerPending === true && hasAutomationUnlock(state, 'cond-pending')
+  // Pending orders are counted by default to prevent double-ordering.
+  // Set considerPending=false to opt out (advanced/manual control).
+  const includePending = rule.considerPending !== false
   return includePending ? stock + pendingQuantity(state, storeId, productId) : stock
 }
 

@@ -23,7 +23,7 @@ describe('AutomationUpgradeTree', () => {
 
     renderUi(<AutomationUpgradeTree {...props} />)
 
-    expect(screen.getByText('25 000,00 ₽')).toBeInTheDocument()
+    expect(screen.getAllByText('8 000,00 ₽').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: /Купить 1с: автоматизация/i })).toBeVisible()
   })
 

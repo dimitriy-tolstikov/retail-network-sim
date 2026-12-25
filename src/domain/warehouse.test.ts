@@ -10,8 +10,8 @@ import { milkProduct } from '@/test/fixtures'
 
 describe('warehouse', () => {
   it('returns stage-based capacity', () => {
-    expect(getWarehouseCapacityUnits('stall')).toBe(80)
-    expect(getWarehouseCapacityUnits('shop')).toBeGreaterThan(80)
+    expect(getWarehouseCapacityUnits('stall')).toBe(120)
+    expect(getWarehouseCapacityUnits('shop')).toBeGreaterThan(120)
   })
 
   it('charges base storage fee when within capacity', () => {

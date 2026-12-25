@@ -9,26 +9,26 @@ import type { MoneyCents, ProductId, SimulationState, StoreId } from './types'
  * Stall uses the first 5; shop/network append more SKUs with the same defaults.
  */
 export const DEFAULT_BASELINE_DEMAND: Record<string, number> = {
-  'prod-milk': 20,
-  'prod-bread': 30,
-  'prod-eggs': 15,
-  'prod-water': 25,
-  'prod-cheese': 10,
-  'prod-butter': 12,
-  'prod-sausage': 10,
-  'prod-juice': 18,
-  'prod-yogurt': 15,
-  'prod-cookies': 20,
-  'prod-tea': 14,
-  'prod-coffee': 10,
-  'prod-sugar': 12,
-  'prod-flour': 10,
-  'prod-buckwheat': 12,
-  'prod-rice': 12,
-  'prod-pasta': 15,
-  'prod-sour-cream': 12,
-  'prod-cottage-cheese': 10,
-  'prod-kefir': 16,
+  'prod-milk': 40,
+  'prod-bread': 55,
+  'prod-eggs': 30,
+  'prod-water': 50,
+  'prod-cheese': 20,
+  'prod-butter': 24,
+  'prod-sausage': 20,
+  'prod-juice': 34,
+  'prod-yogurt': 30,
+  'prod-cookies': 38,
+  'prod-tea': 26,
+  'prod-coffee': 20,
+  'prod-sugar': 24,
+  'prod-flour': 20,
+  'prod-buckwheat': 24,
+  'prod-rice': 24,
+  'prod-pasta': 30,
+  'prod-sour-cream': 24,
+  'prod-cottage-cheese': 20,
+  'prod-kefir': 30,
 }
 
 const MULTIPLIER_MIN = 0.5
@@ -36,9 +36,9 @@ const MULTIPLIER_MAX = 2.0
 const ADAPTATION_NEW_WEIGHT = 0.3
 
 /** How strongly daily demand reacts to our tag price vs market average. */
-export const DEFAULT_PRICE_ELASTICITY = 1.25
-const PRICE_FACTOR_MIN = 0.2
-const PRICE_FACTOR_MAX = 2.5
+export const DEFAULT_PRICE_ELASTICITY = 1.0
+const PRICE_FACTOR_MIN = 0.35
+const PRICE_FACTOR_MAX = 1.8
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))

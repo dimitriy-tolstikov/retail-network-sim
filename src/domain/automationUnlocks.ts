@@ -4,6 +4,7 @@ import {
   getUnlockCostCents,
   getUnlockDef,
   isUnlockGranted,
+  listUnlockStatuses,
   type AutomationUnlockId,
 } from './automationUnlockCatalog'
 import { DomainError, type AutomationUnlockOperation, type SimulationState } from './types'
@@ -47,10 +48,10 @@ export function buyAutomationUnlock(
   }
 
   if (!canPurchaseUnlock(state, id)) {
-    throw new DomainError(
-      'AUTOMATION_UNLOCK_NOT_AVAILABLE',
-      'Модуль автоматизации недоступен для покупки',
-    )
+    const reason =
+      listUnlockStatuses(state).find((item) => item.id === id)?.blockedReason ??
+      'Модуль автоматизации недоступен для покупки'
+    throw new DomainError('AUTOMATION_UNLOCK_NOT_AVAILABLE', reason)
   }
 
   const primary = state.stores[0]

@@ -200,7 +200,7 @@ describe('buildDefaultCityCells', () => {
           expect(
             mapDistance(commercial[i]!, commercial[j]!),
             `${variant}: commercial ${i} vs ${j}`,
-          ).toBeGreaterThanOrEqual(2.8)
+          ).toBeGreaterThanOrEqual(1.4)
         }
       }
       // Every district gets a purchasable shop space.

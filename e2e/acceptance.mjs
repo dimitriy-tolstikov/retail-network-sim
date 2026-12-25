@@ -6,11 +6,11 @@
  * в Chromium через Playwright:
  *
  *   1. старт: день 1, этап «Ларёк»;
- *   2. «Операции»: заказ 10 шт. молока → строка в «Ожидают поставки», касса меньше;
+ *   2. «Операции»: заказ 60 шт. молока → строка в «Ожидают поставки», касса меньше;
  *   3. два «Следующий день»: день 2, затем день 3 — поставка прибывает при
  *      симуляции дня прибытия, поэтому после первого клика она ещё ожидает;
  *   4. на дне 3: ожидающая поставка исчезла, молоко есть в остатках (> 0),
- *      в истории видна поставка «0 → 10» и продажи суммарно на 10 шт.;
+ *      в истории видна поставка «0 → 60» и продажи суммарно на 60 шт.;
  *   5. «Ещё» → «Симулировать дни» (4 дня) → день 7;
  *   6. «Аналитика»: сводка выручки и график по дням;
  *   7. «Отчёты»: сверка счёта компании без расхождений;
@@ -195,13 +195,13 @@ async function main() {
 
     const cashBeforeOrder = await moneyOf(page)
 
-    await step('Операции: заказ 10 шт. молока', async () => {
+    await step('Операции: заказ 60 шт. молока', async () => {
       await page.getByRole('tab', { name: 'Операции', exact: true }).click()
 
       // «Молоко» — первый товар каталога и выбран в форме по умолчанию;
       // сам товар заказа проверяем по строке «Ожидают поставки» ниже.
       const quantity = page.getByLabel('Количество', { exact: true })
-      await quantity.fill('10')
+      await quantity.fill('60')
       await quantity.blur()
 
       await page.getByRole('button', { name: 'Заказать товар', exact: true }).click()
@@ -212,8 +212,8 @@ async function main() {
       await tableRow(pendingTable, 'Молоко').waitFor()
       assert.equal(
         await pendingTable.getByLabel('Количество поставки', { exact: true }).inputValue(),
-        '10',
-        'В ожидающей поставке должно быть 10 шт. молока',
+        '60',
+        'В ожидающей поставке должно быть 60 шт. молока',
       )
       await poll(
         () => moneyOf(page),
@@ -256,7 +256,7 @@ async function main() {
       await expectText(page.getByLabel('День симуляции'), '7', 'День симуляции')
     })
 
-    await step('История операций: поставка 0 → 10 и продажи суммарно 10 шт.', async () => {
+    await step('История операций: поставка 0 → 60 и продажи суммарно 60 шт.', async () => {
       await page.getByRole('tab', { name: 'Операции', exact: true }).click()
       const operationsTable = page.getByRole('table', { name: 'Операции', exact: true })
       const filter = page.getByLabel('Фильтр операций', { exact: true })
@@ -265,7 +265,7 @@ async function main() {
       await filter.fill('Поставка')
       const supplyRow = tableRow(operationsTable, 'Поставка').filter({ hasText: 'Молоко' })
       await supplyRow.waitFor()
-      assert.match(await textOf(supplyRow), /0 → 10/, 'Поставка должна принять 10 шт. на склад')
+      assert.match(await textOf(supplyRow), /0 → 60/, 'Поставка должна принять 60 шт. на склад')
 
       await filter.fill('Продажа')
       const saleRows = tableRow(operationsTable, 'Продажа').filter({ hasText: 'Молоко' })
@@ -274,7 +274,7 @@ async function main() {
       for (const row of await saleRows.all()) {
         soldTotal += Number(await textOf(row.getByRole('cell').nth(4)))
       }
-      assert.equal(soldTotal, 10, 'Продажи должны распродать все принятые 10 шт.')
+      assert.equal(soldTotal, 60, 'Продажи должны распродать все принятые 60 шт.')
 
       await filter.fill('')
     })

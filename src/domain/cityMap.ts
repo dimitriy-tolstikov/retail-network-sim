@@ -538,7 +538,7 @@ export function competitionPenaltyAt(
     if (d > COMPETITOR_INFLUENCE_RADIUS) continue
     const proximity = Math.exp(-d / 1.75)
     const priceSim = catalogPriceSimilarityToRival(state, rival)
-    penalty += proximity * priceSim * 0.38
+    penalty += proximity * priceSim * 0.24
   }
 
   for (const other of state.stores) {
@@ -546,7 +546,7 @@ export function competitionPenaltyAt(
     const d = mapDistance(position, other.position)
     if (d <= 0.01) continue
     if (d < 2.5) {
-      penalty += 0.12 * Math.exp(-d)
+      penalty += 0.08 * Math.exp(-d)
     }
   }
 
@@ -558,9 +558,9 @@ export function getProximityDemandFactor(state: SimulationState, store: StoreSta
     return 1
   }
 
-  const competition = clamp(1 - competitionPenaltyAt(state, store.position, store.id), 0.2, 1)
+  const competition = clamp(1 - competitionPenaltyAt(state, store.position, store.id), 0.35, 1)
   const population = getPopulationDemandFactor(getCityMap(state), store.position)
-  return clamp(competition * population, 0.15, 1.35)
+  return clamp(competition * population, 0.3, 1.4)
 }
 
 function globalMarketPriceCents(state: SimulationState, productId: string): number {

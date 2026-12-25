@@ -58,7 +58,7 @@ describe('chargeDailyRent', () => {
       expect.fail('expected DomainError')
     } catch (error) {
       expect(error).toBeInstanceOf(DomainError)
-      expect((error as DomainError).message).toContain('800,00 ₽')
+      expect((error as DomainError).message).toContain('300,00 ₽')
       expect((error as DomainError).message).not.toMatch(/коп/)
     }
   })

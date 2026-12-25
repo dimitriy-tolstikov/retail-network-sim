@@ -15,12 +15,16 @@
  *   upgrade --x <x> --y <y> [--mode greenfield|acquire] [--competitor <id>] [--network-x <x> --network-y <y> --network-mode ... --network-competitor <id>]
  *   open-store --x <x> --y <y> [--mode greenfield|acquire] [--competitor <id>] [--name <name>]
  *   buy-register [--store <id>]
+ *   buy-unlock --id <unlockId>
+ *   unlocks
+ *   add-rule --product <id> [--id <ruleId>] [--min-stock <n>] [--order-qty <n>]
  *   set-price --product <id> --price <rubles>
  *   enable-rule --rule <id>
  *   disable-rule --rule <id>
  *   set-rule --rule <id> [--min-stock <n>] [--order-qty <n>] [--enabled true|false] [--product <id>]
  *   reset-adaptation
  *   reset [--seed <n>]
+ *   clear-notice
  *   export [--out <file>]
  *   import --in <file>
  *   history [--limit <n>]
@@ -32,6 +36,7 @@ import {
   DomainError,
   acquireCompetitorStore,
   buyAutomationUnlock,
+  listUnlockStatuses,
   buyCashRegister,
   canPlaceGreenfieldStore,
   createInitialState,
@@ -276,13 +281,18 @@ function main(): void {
   open-store --x <x> --y <y> [--mode greenfield|acquire] [--competitor <id>] [--name <name>]
   acquire --competitor <id> [--name <name>]
   buy-register [--store <id>]
+  buy-unlock --id <unlockId>
+  unlocks
+  add-rule --product <id> [--id <ruleId>] [--min-stock <n>] [--order-qty <n>] [--enabled true|false] [--scope single|...] [--mode fixed|...]
   set-price --product <id> --price <rubles>
   enable-rule --rule <id>
   disable-rule --rule <id>
   set-rule --rule <id> [--min-stock <n>] [--order-qty <n>] [--enabled true|false] [--product <id>]
   reset-adaptation
   reset [--seed <n>]
+  clear-notice
   export [--out <file>]
+  import --in <file>
   history [--limit <n>]
 State file: --state <path> (default /tmp/opencode/sim-state.json or $SIM_STATE)`)
     return
@@ -540,6 +550,19 @@ State file: --state <path> (default /tmp/opencode/sim-state.json or $SIM_STATE)`
           console.log(`Exported to ${out}`)
         } else {
           console.log(json)
+        }
+        break
+      }
+      case 'unlocks': {
+        const statuses = listUnlockStatuses(state)
+        console.log('=== AUTOMATION UNLOCKS ===')
+        for (const u of statuses) {
+          const mark = u.granted ? 'x' : ' '
+          const price = u.costCents > 0 ? formatMoney(u.costCents) : 'free'
+          const reason = u.blockedReason ? ` (${u.blockedReason})` : ''
+          console.log(
+            `  - [${mark}] ${u.id} "${u.title}" cost=${price}${reason}${u.canPurchase ? ' [CAN BUY]' : ''}`,
+          )
         }
         break
       }

@@ -416,6 +416,8 @@ describe('daily automation budget', () => {
       orderQty: 10,
       enabled: true,
       dailyBudgetCents: 100_000,
+      // Opt out so this test exercises budget mechanics, not pending-order dedupe.
+      considerPending: false,
     }
     return baseState({
       automationRules: [rule],

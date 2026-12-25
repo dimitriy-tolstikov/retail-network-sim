@@ -46,7 +46,7 @@ describe('getStageRequirements', () => {
   it('returns cash requirement for stall→shop', () => {
     const reqs = getStageRequirements('stall')
     expect(reqs.map((r) => r.id)).toEqual(['cash'])
-    expect(reqs[0]?.label).toMatch(/1\s*000\s*000|1000000/)
+    expect(reqs[0]?.label).toMatch(/45\s*000|45000/)
   })
 
   it('returns empty list for network (no further stage)', () => {

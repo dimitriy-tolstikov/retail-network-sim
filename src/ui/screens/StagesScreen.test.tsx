@@ -15,7 +15,7 @@ describe('StagesScreen', () => {
 
     const shop = screen.getByRole('region', { name: 'Магазин' })
     expect(within(shop).getByText(/расширенный ассортимент/i)).toBeInTheDocument()
-    expect(within(shop).getByText(/1\s*000\s*000|1000000/)).toBeInTheDocument()
+    expect(within(shop).getByText(/45\s*000|45000/)).toBeInTheDocument()
 
     expect(screen.queryByRole('button', { name: 'Купить кассу' })).not.toBeInTheDocument()
     expect(screen.getByText(/оборудование откроется после перехода/i)).toBeInTheDocument()

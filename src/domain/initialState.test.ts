@@ -52,7 +52,7 @@ describe('createInitialState', () => {
 
     expect(bread?.priceCents).toBe(5_000)
     expect(milk?.priceCents).toBe(10_000)
-    expect(state.companyCashCents).toBe(10_000_000)
+    expect(state.companyCashCents).toBe(STALL_STARTING_CASH_CENTS)
     expect(state.pendingOrders).toEqual([])
     expect(state.cashRegisters).toBe(1)
   })
@@ -84,7 +84,7 @@ describe('createInitialState', () => {
     for (const id of productIds) {
       const baseline = state.adaptation.baselineDemand[id]
       expect(baseline).toBeGreaterThanOrEqual(10)
-      expect(baseline).toBeLessThanOrEqual(30)
+      expect(baseline).toBeLessThanOrEqual(60)
       expect(state.adaptation.demandMultipliers[id]).toBe(1)
     }
   })

@@ -101,10 +101,10 @@ describe('computeReplenishment', () => {
     expect(result).toMatchObject({ shouldOrder: true, quantity: 8 })
   })
 
-  it('considers pending stock when cond-pending unlocked', () => {
+  it('considers pending stock by default to avoid double-ordering', () => {
     const state = createTestSimulation({
       catalog: [stallCatalog[0]!],
-      automationUnlocks: ['onec-core', 'cond-pending'],
+      automationUnlocks: ['onec-core'],
       stores: [
         {
           id: 'store-1',
@@ -125,6 +125,21 @@ describe('computeReplenishment', () => {
         },
       ],
     })
+    // Default: pending is counted (2 in stock + 5 pending = 7, minStock 8 => order 10).
+    const byDefault = computeReplenishment(state, 'store-1', 'p1', rule({ minStock: 8 }))
+    // effective stock 7 < minStock 8 => still orders
+    expect(byDefault.shouldOrder).toBe(true)
+    expect(byDefault.quantity).toBe(10)
+
+    // If pending makes it enough, no double order.
+    const enoughPending = createTestSimulation({
+      ...state,
+      pendingOrders: [{ ...state.pendingOrders[0]!, quantity: 10 }],
+    })
+    const noDouble = computeReplenishment(enoughPending, 'store-1', 'p1', rule({}))
+    expect(noDouble.shouldOrder).toBe(false)
+
+    // Explicit opt-out keeps the old behavior.
     const withoutPending = computeReplenishment(
       state,
       'store-1',
@@ -132,14 +147,6 @@ describe('computeReplenishment', () => {
       rule({ considerPending: false }),
     )
     expect(withoutPending.shouldOrder).toBe(true)
-
-    const withPending = computeReplenishment(
-      state,
-      'store-1',
-      'p1',
-      rule({ considerPending: true }),
-    )
-    expect(withPending.shouldOrder).toBe(false)
   })
 
   it('daysCover uses daily demand when unlock present', () => {

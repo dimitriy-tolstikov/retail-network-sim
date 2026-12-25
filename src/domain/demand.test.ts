@@ -81,8 +81,8 @@ describe('getDailyDemand', () => {
       { cashRegisters: 2 },
     )
 
-    // 20 × 1 × 1.25 = 25
-    expect(getDailyDemand(state, milkId)).toBe(25)
+    // 20 × 1 × 1.35 = 27
+    expect(getDailyDemand(state, milkId)).toBe(27)
   })
 
   it('returns 0 when baseline is missing or result would be negative', () => {
