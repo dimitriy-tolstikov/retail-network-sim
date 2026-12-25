@@ -10,6 +10,7 @@ import {
 } from './cityLayout'
 import { resolveAdaptationEconomy } from './adaptationConfig'
 import { adjustCompanyCash } from './companyCash'
+import { formatMoney } from './money'
 import { marketPriceCentsFromCost, priceCentsForTargetMargin } from './pricing'
 import {
   ACQUIRE_COMPETITOR_PREMIUM_MULTIPLIER,
@@ -303,7 +304,7 @@ export function getStorePlacementCostCents(
   )
 }
 
-function assertValidPlacement(state: SimulationState, placement: StorePlacement): void {
+export function assertValidPlacement(state: SimulationState, placement: StorePlacement): void {
   const cityMap = getCityMap(state)
   if (!isValidCell(placement.position, cityMap)) {
     throw new DomainError('INVALID_PLACEMENT', 'Точка за пределами карты города')
@@ -420,6 +421,78 @@ export function applyStorePlacement(
   }
 
   return next
+}
+
+export interface BuyStorePlacementOptions {
+  placement: StorePlacement
+  at: string
+  operationId: string
+}
+
+/**
+ * Step 1 of a stage upgrade: buy the plot only. The stage does not change and
+ * no store is placed yet; upgradeStage later spends the plot and charges the
+ * stage fee separately.
+ */
+export function buyStorePlacement(
+  state: SimulationState,
+  options: BuyStorePlacementOptions,
+): SimulationState {
+  if (state.stage === 'network') {
+    throw new DomainError(
+      'STAGE_REQUIREMENTS_NOT_MET',
+      'На этапе «Сеть» новые точки открываются через покупку точки, а не площадки под этап',
+    )
+  }
+  if (state.purchasedPlacement) {
+    throw new DomainError(
+      'INVALID_PLACEMENT',
+      'Площадка под следующий этап уже куплена — сначала оплатите переход этапа',
+    )
+  }
+  if (state.stage === 'shop' && state.stores.length >= 2) {
+    throw new DomainError('INVALID_PLACEMENT', 'Вторая точка уже есть — площадка под сеть не нужна')
+  }
+  assertValidPlacement(state, options.placement)
+  const cityMap = getCityMap(state)
+  const costCents = getStorePlacementCostCents(
+    options.placement.mode,
+    options.placement.competitorId,
+    cityMap,
+  )
+  const paid = adjustCompanyCash(
+    state,
+    -costCents,
+    `Недостаточно средств компании для покупки площадки (${formatMoney(costCents)})`,
+  )
+  const forStage = state.stage === 'stall' ? 'shop' : 'network'
+  const op: StoreOpenOperation = {
+    id: options.operationId,
+    type: 'store_open',
+    storeId: state.stores[0]!.id,
+    createdAt: options.at,
+    amountCents: costCents,
+    description:
+      state.stage === 'stall'
+        ? 'Покупка площадки под магазин (этап ещё не оплачен)'
+        : 'Покупка площадки под вторую точку сети (этап ещё не оплачен)',
+    position: { ...options.placement.position },
+    ...(options.placement.competitorId
+      ? { acquiredCompetitorId: options.placement.competitorId }
+      : {}),
+  }
+  return {
+    ...paid,
+    purchasedPlacement: {
+      position: { ...options.placement.position },
+      mode: options.placement.mode,
+      ...(options.placement.competitorId ? { competitorId: options.placement.competitorId } : {}),
+      costCents,
+      purchasedOnDay: state.day,
+      forStage,
+    },
+    operations: [...paid.operations, op],
+  }
 }
 
 export interface AcquireCompetitorOptions {

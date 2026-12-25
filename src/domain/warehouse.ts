@@ -1,4 +1,4 @@
-import { adjustCompanyCash } from './companyCash'
+import { payMandatoryExpense } from './debt'
 import {
   DAILY_WAREHOUSE_STORAGE_CENTS,
   WAREHOUSE_CAPACITY_UNITS,
@@ -42,11 +42,8 @@ export function chargeDailyWarehouseStorage(
     const overCapacity = stockUnits > capacity
     const amountLabel = formatMoney(amountCents)
 
-    next = adjustCompanyCash(
-      next,
-      -amountCents,
-      `Недостаточно средств компании для оплаты хранения склада «${store.name}» (${amountLabel})`,
-    )
+    const paid = payMandatoryExpense(next, amountCents)
+    next = paid.state
 
     const operation: StorageOperation = {
       id: options.idFactory(),
@@ -54,12 +51,15 @@ export function chargeDailyWarehouseStorage(
       storeId: store.id,
       createdAt: options.at,
       amountCents,
+      ...(paid.unpaidCents > 0 ? { unpaidCents: paid.unpaidCents } : {}),
       overCapacity,
       stockUnits,
       capacityUnits: capacity,
-      description: overCapacity
-        ? `Хранение склада (переполнение: ${stockUnits}/${capacity} шт.)`
-        : `Хранение склада (${stockUnits}/${capacity} шт.)`,
+      description: `${
+        overCapacity
+          ? `Хранение склада (переполнение: ${stockUnits}/${capacity} шт.)`
+          : `Хранение склада (${stockUnits}/${capacity} шт.)`
+      }${paid.unpaidCents > 0 ? `, в долг ${amountLabel}` : ''}`,
     }
 
     next = {

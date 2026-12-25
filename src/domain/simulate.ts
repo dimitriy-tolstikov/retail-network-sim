@@ -8,6 +8,9 @@ import { deliverPendingOrders } from './orders'
 import { pruneOperations } from './operationHistory'
 import { expirePerishableStock } from './inventory'
 import { chargeDailyRent } from './rent'
+import { applyDebtInterest, getDebtCents, seizeCollateral, tryRepayDebt } from './debt'
+import { DEBT_COLLECTOR_OVERDUE_DAYS } from './economy'
+import { formatMoney } from './money'
 import { chargeDailyWarehouseStorage } from './warehouse'
 import { DomainError, type SimulationState } from './types'
 
@@ -58,6 +61,7 @@ export function simulateDays(
         dayTotals.set(product.id, { quantity: 0, demand: 0, stock: 0 })
       }
 
+      next = applyDebtInterest(next)
       next = deliverPendingOrders(next, { at, idFactory: options.idFactory })
       next = expirePerishableStock(next, { at, idFactory: options.idFactory })
       next = simulateCompetitorEconomyDay(next)
@@ -118,8 +122,38 @@ export function simulateDays(
       }
 
       next = recordDailySales(next, daySales)
+      // Today's sales first cover yesterday's debt, then today's mandatory costs.
+      next = tryRepayDebt(next, { at, idFactory: options.idFactory })
       next = chargeDailyRent(next, { at, idFactory: options.idFactory })
       next = chargeDailyWarehouseStorage(next, { at, idFactory: options.idFactory })
+
+      // Debt bookkeeping: overdue counter, collectors, user-facing notice.
+      // The day always advances — debt is settled by credit, sales or asset sales.
+      let debtMessage: string | null = null
+      if (getDebtCents(next) > 0) {
+        const overdue = (next.debtOverdueDays ?? 0) + 1
+        next = { ...next, debtOverdueDays: overdue }
+        if (overdue >= DEBT_COLLECTOR_OVERDUE_DAYS) {
+          const seized = seizeCollateral(next, {
+            at,
+            operationId: options.idFactory(),
+          })
+          next = seized.state
+          if (seized.seized) {
+            debtMessage = `${seized.description}. Остаток долга: ${formatMoney(getDebtCents(next))}`
+          }
+        }
+        debtMessage ??=
+          `Не хватило денег на обязательные платежи: долг ${formatMoney(getDebtCents(next))} ` +
+          `(${overdue}/${DEBT_COLLECTOR_OVERDUE_DAYS} дн. до изъятия обеспечения коллекторами). ` +
+          'Возьмите кредит, продайте актив или начните заново; продажи продолжаются.'
+        next = {
+          ...next,
+          lastRunNotice: { day: next.day, code: 'INSUFFICIENT_CASH', message: debtMessage },
+        }
+      } else {
+        next = { ...next, debtOverdueDays: 0 }
+      }
       next = runAutomation(next, { at, idFactory: options.idFactory })
       next = applyDailyInflation(next)
       next = { ...next, day: next.day + 1 }

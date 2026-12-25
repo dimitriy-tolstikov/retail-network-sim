@@ -11,7 +11,9 @@ import { getCityMap } from '@/domain/cityMap'
 import { CityMapDiagram } from '@/ui/components/CityMapDiagram'
 
 export type StorePlacementModalPurpose =
-  { kind: 'stage-upgrade'; fromStage: 'stall' | 'shop' } | { kind: 'network-open' }
+  | { kind: 'stage-upgrade'; fromStage: 'stall' | 'shop' }
+  | { kind: 'buy-placement'; fromStage: 'stall' | 'shop' }
+  | { kind: 'network-open' }
 
 export interface StorePlacementModalProps {
   open: boolean
@@ -28,7 +30,9 @@ function StorePlacementModalBody({
   onCancel,
 }: Pick<StorePlacementModalProps, 'state' | 'purpose' | 'onConfirm' | 'onCancel'>) {
   const cityMap = getCityMap(state)
-  const greenfieldOnly = purpose.kind === 'stage-upgrade' && purpose.fromStage === 'stall'
+  const greenfieldOnly =
+    (purpose.kind === 'stage-upgrade' || purpose.kind === 'buy-placement') &&
+    purpose.fromStage === 'stall'
   const [placement, setPlacement] = useState<StorePlacement | null>(null)
   const [modePreference, setModePreference] = useState<'greenfield' | 'acquire'>('greenfield')
 
@@ -123,13 +127,20 @@ export function StorePlacementModal({
   onConfirm,
 }: StorePlacementModalProps) {
   const title =
-    purpose.kind === 'stage-upgrade'
+    purpose.kind === 'buy-placement'
       ? purpose.fromStage === 'stall'
-        ? 'Точка для первого магазина'
-        : 'Точка для второго магазина сети'
-      : 'Новая точка сети на карте'
+        ? 'Купить площадку под магазин'
+        : 'Купить площадку под вторую точку сети'
+      : purpose.kind === 'stage-upgrade'
+        ? purpose.fromStage === 'stall'
+          ? 'Точка для первого магазина'
+          : 'Точка для второго магазина сети'
+        : 'Новая точка сети на карте'
 
-  const bodyKey = purpose.kind === 'stage-upgrade' ? `stage-${purpose.fromStage}` : 'network-open'
+  const bodyKey =
+    purpose.kind === 'stage-upgrade' || purpose.kind === 'buy-placement'
+      ? `${purpose.kind}-${purpose.fromStage}`
+      : 'network-open'
 
   return (
     <Modal

@@ -1,6 +1,17 @@
-import { Alert, Drawer, Modal, Skeleton, Space } from 'antd'
+import { Alert, Button, Drawer, Modal, Skeleton, Space, Typography } from 'antd'
 import { lazy, Suspense, useMemo, useState } from 'react'
-import { clearSimulationNotice, type SimulationState } from '@/domain'
+import {
+  clearSimulationNotice,
+  formatMoney,
+  getCreditLimitCents,
+  getDebtCents,
+  getSellableAssets,
+  repayDebt,
+  sellAsset,
+  takeCredit,
+  type SimulationState,
+} from '@/domain'
+import { createOperationId } from '@/ui/constants'
 import { useSimulationState } from '@/app/useSimulationState'
 import { AppChrome } from '@/ui/components/AppChrome'
 import { SimulationToolbar } from '@/ui/components/SimulationToolbar'
@@ -91,7 +102,80 @@ export function SimulatorShell({ initialState, preloadedState }: SimulatorShellP
         <Alert type="error" showIcon closable onClose={clearError} title={error} role="alert" />
       ) : null}
 
-      {state.lastRunNotice ? (
+      {getDebtCents(state) > 0 ? (
+        <Alert
+          type="error"
+          showIcon
+          role="alert"
+          title={`Долг компании: ${formatMoney(getDebtCents(state))} (просрочка ${state.debtOverdueDays ?? 0} дн., лимит кредита ${formatMoney(getCreditLimitCents(state))}, 1%/день)`}
+          description={
+            <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+              <Typography.Text>
+                {state.lastRunNotice?.message ??
+                  'Симуляция продолжается: продажи идут, но долг растёт. Через 7 дней просрочки коллекторы изымут обеспечение по 40% стоимости — сначала лишнюю кассу, апгрейды, точку, в пределе — сам этап.'}
+              </Typography.Text>
+              <Space wrap>
+                <Button
+                  size="small"
+                  disabled={getCreditLimitCents(state) - getDebtCents(state) <= 0}
+                  onClick={() =>
+                    runDomainAction((current) =>
+                      takeCredit(current, {
+                        amountCents: Math.min(
+                          getCreditLimitCents(current) - getDebtCents(current),
+                          5_000_000,
+                        ),
+                        at: new Date().toISOString(),
+                        operationId: createOperationId(),
+                      }),
+                    )
+                  }
+                >
+                  Взять кредит
+                </Button>
+                <Button
+                  size="small"
+                  disabled={state.companyCashCents <= 0}
+                  onClick={() =>
+                    runDomainAction((current) =>
+                      repayDebt(current, {
+                        at: new Date().toISOString(),
+                        operationId: createOperationId(),
+                      }),
+                    )
+                  }
+                >
+                  Погасить из кассы
+                </Button>
+                {getSellableAssets(state)
+                  .filter(
+                    (asset, index, all) => all.findIndex((a) => a.kind === asset.kind) === index,
+                  )
+                  .map((asset) => (
+                    <Button
+                      key={asset.kind}
+                      size="small"
+                      onClick={() =>
+                        runDomainAction((current) =>
+                          sellAsset(current, {
+                            kind: asset.kind,
+                            at: new Date().toISOString(),
+                            operationId: createOperationId(),
+                          }),
+                        )
+                      }
+                    >
+                      Продать: {asset.label} ({formatMoney(asset.voluntaryValueCents)})
+                    </Button>
+                  ))}
+                <Button size="small" danger onClick={() => resetState()}>
+                  Начать новую симуляцию
+                </Button>
+              </Space>
+            </Space>
+          }
+        />
+      ) : state.lastRunNotice ? (
         <Alert
           type="warning"
           showIcon
@@ -126,7 +210,9 @@ export function SimulatorShell({ initialState, preloadedState }: SimulatorShellP
       <Drawer
         title="Адаптация спроса"
         placement="right"
-        width={Math.min(440, typeof window !== 'undefined' ? window.innerWidth : 440)}
+        // `size` accepts a number and maps to the panel width on left/right
+        // placements; `width` is deprecated in Ant Design 6.
+        size={Math.min(440, typeof window !== 'undefined' ? window.innerWidth : 440)}
         open={adaptationOpen}
         onClose={() => setAdaptationOpen(false)}
         destroyOnHidden

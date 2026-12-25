@@ -45,6 +45,9 @@ const OPERATION_TYPES: ReadonlySet<string> = new Set<OperationType>([
   'upgrade',
   'register',
   'store_open',
+  'credit',
+  'debt_repay',
+  'asset_sale',
 ])
 const CITY_CELL_KINDS: ReadonlySet<string> = new Set<CityCellKind>([
   'void',
@@ -419,23 +422,61 @@ function normalizeOperation(item: unknown, index: number): Operation {
         amountCents: requireNonNegativeNumber(item.amountCents, `${path}.amountCents`),
         description: requireString(item.description, `${path}.description`),
       }
-    case 'rent':
+    case 'rent': {
+      const unpaidCents = optionalNonNegativeNumber(item.unpaidCents, `${path}.unpaidCents`)
       return {
         ...base,
         type: 'rent',
         amountCents: requireNonNegativeNumber(item.amountCents, `${path}.amountCents`),
+        ...(unpaidCents !== undefined ? { unpaidCents } : {}),
         description: requireString(item.description, `${path}.description`),
       }
-    case 'storage':
+    }
+    case 'storage': {
+      const unpaidCents = optionalNonNegativeNumber(item.unpaidCents, `${path}.unpaidCents`)
       return {
         ...base,
         type: 'storage',
         amountCents: requireNonNegativeNumber(item.amountCents, `${path}.amountCents`),
+        ...(unpaidCents !== undefined ? { unpaidCents } : {}),
         description: requireString(item.description, `${path}.description`),
         overCapacity: requireBoolean(item.overCapacity, `${path}.overCapacity`),
         stockUnits: requireNonNegativeNumber(item.stockUnits, `${path}.stockUnits`),
         capacityUnits: requireNonNegativeNumber(item.capacityUnits, `${path}.capacityUnits`),
       }
+    }
+    case 'credit':
+    case 'debt_repay':
+      return {
+        ...base,
+        type: item.type === 'credit' ? ('credit' as const) : ('debt_repay' as const),
+        amountCents: requireNonNegativeNumber(item.amountCents, `${path}.amountCents`),
+        description: requireString(item.description, `${path}.description`),
+      }
+    case 'asset_sale': {
+      const assetKind = requireEnumValue(
+        item.assetKind,
+        new Set(['register', 'unlock', 'store', 'stage']),
+        `${path}.assetKind`,
+      ) as 'register' | 'unlock' | 'store' | 'stage'
+      const cashReceivedCents = optionalNonNegativeNumber(
+        item.cashReceivedCents,
+        `${path}.cashReceivedCents`,
+      )
+      const appliedToDebtCents = optionalNonNegativeNumber(
+        item.appliedToDebtCents,
+        `${path}.appliedToDebtCents`,
+      )
+      return {
+        ...base,
+        type: 'asset_sale',
+        amountCents: requireNonNegativeNumber(item.amountCents, `${path}.amountCents`),
+        assetKind,
+        ...(cashReceivedCents !== undefined ? { cashReceivedCents } : {}),
+        ...(appliedToDebtCents !== undefined ? { appliedToDebtCents } : {}),
+        description: requireString(item.description, `${path}.description`),
+      }
+    }
     case 'writeoff':
       return {
         ...base,
@@ -721,6 +762,23 @@ function normalizeCityMap(raw: unknown): CityMapState {
   return cityMap
 }
 
+function normalizePurchasedPlacement(raw: unknown): SimulationState['purchasedPlacement'] {
+  if (raw === undefined || raw === null) return null
+  const path = 'purchasedPlacement'
+  if (!isRecord(raw)) fail(`${path} must be an object`)
+  const mode = requireEnumValue(raw.mode, new Set(['greenfield', 'acquire']), `${path}.mode`)
+  const competitorId = optionalString(raw.competitorId, `${path}.competitorId`)
+  if (!isBusinessStage(raw.forStage)) fail(`${path}.forStage must be stall|shop|network`)
+  return {
+    position: normalizeGridPosition(raw.position, `${path}.position`),
+    mode: mode as 'greenfield' | 'acquire',
+    ...(competitorId !== undefined ? { competitorId } : {}),
+    costCents: requireNonNegativeNumber(raw.costCents, `${path}.costCents`),
+    purchasedOnDay: requireInteger(raw.purchasedOnDay, `${path}.purchasedOnDay`, 0),
+    forStage: raw.forStage,
+  }
+}
+
 /**
  * Validates and normalizes a parsed value into SimulationState.
  * Migrates legacy per-store cash (v2) into companyCashCents.
@@ -798,6 +856,13 @@ export function parseSimulationState(value: unknown): SimulationState {
     ...(cashLedger ? { cashLedger } : {}),
     ...(automationBudget ? { automationBudget } : {}),
     dailyRevenueHistory,
+    debtCents:
+      value.debtCents === undefined ? 0 : requireNonNegativeNumber(value.debtCents, 'debtCents'),
+    debtOverdueDays:
+      value.debtOverdueDays === undefined
+        ? 0
+        : requireInteger(value.debtOverdueDays, 'debtOverdueDays', 0),
+    purchasedPlacement: normalizePurchasedPlacement(value.purchasedPlacement),
   }
   return ensureCityMap(ensureAdaptationMarketPrices(normalized))
 }

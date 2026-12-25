@@ -7,9 +7,14 @@ import { DEFAULT_BASELINE_DEMAND } from './demand'
 import { marketPriceCentsFromCost } from './pricing'
 import {
   CASH_REGISTER_COST_CENTS,
+  DAILY_RENT_CENTS,
+  GREENFIELD_STORE_COST_CENTS,
   NETWORK_UPGRADE_COST_CENTS,
   SHOP_UPGRADE_COST_CENTS,
 } from './economy'
+import { getStorePlacementCostCents } from './cityMap'
+
+export { buyStorePlacement } from './cityMap'
 import {
   DomainError,
   type BusinessStage,
@@ -55,15 +60,25 @@ export interface StageProgress {
   next: BusinessStage | null
   requirements: StageRequirementStatus[]
   canUpgrade: boolean
+  /** Stage fee only (excluding the plot). */
   upgradeCostCents: number | null
+  /** Plot still to pay for (0 when already bought or not needed). Estimated from greenfield. */
+  placementCostCents: number | null
+  /** Cash needed right now to complete the upgrade via the two-step flow. */
+  totalCostCents: number | null
+  placementPurchased: boolean
+  canBuyPlacement: boolean
+  currentDailyRentCents: number
+  nextDailyRentCents: number | null
 }
 
 export const STAGE_ORDER: BusinessStage[] = ['stall', 'shop', 'network']
 
 export const STAGE_UNLOCKS: Record<BusinessStage, string> = {
   stall: 'Стартовый каталог из 5 SKU, одна точка, заказы прибывают на следующий день.',
-  shop: 'Расширенный ассортимент (+5 товаров), адрес на карте города, кассы, аренда магазина.',
-  network: 'Вторая точка на карте, ещё +10 SKU, открытие новых магазинов и выкуп конкурентов.',
+  shop: 'Расширенный ассортимент (+5 товаров), адрес на карте города, кассы. Аренда вырастет с 300 ₽ до 2 000 ₽ в день за точку.',
+  network:
+    'Вторая точка на карте, ещё +10 SKU, открытие новых магазинов и выкуп конкурентов. Аренда — 2 000 ₽ в день за каждую точку.',
 }
 
 export function getUpgradeCostCents(from: BusinessStage): number | null {
@@ -87,8 +102,12 @@ export function getStageRequirements(
     const cost = upgradeCostCents ?? SHOP_UPGRADE_COST_CENTS
     return [
       {
+        id: 'placement',
+        label: `Купить площадку под магазин (от ${formatMoney(GREENFIELD_STORE_COST_CENTS)}) — она оплачивается отдельно и заранее`,
+      },
+      {
         id: 'cash',
-        label: `На счёте компании ≥ ${formatMoney(cost)} на открытие магазина`,
+        label: `На счёте компании ≥ ${formatMoney(cost)} за сам переход на этап «Магазин» (площадка уже оплачена)`,
       },
     ]
   }
@@ -97,8 +116,12 @@ export function getStageRequirements(
     const cost = upgradeCostCents ?? NETWORK_UPGRADE_COST_CENTS
     return [
       {
+        id: 'placement',
+        label: `Купить площадку под вторую точку сети (от ${formatMoney(GREENFIELD_STORE_COST_CENTS)}) — она оплачивается отдельно и заранее`,
+      },
+      {
         id: 'cash',
-        label: `На счёте компании ≥ ${formatMoney(cost)} на открытие сети`,
+        label: `На счёте компании ≥ ${formatMoney(cost)} за сам переход на этап «Сеть» (площадка уже оплачена)`,
       },
     ]
   }
@@ -116,17 +139,45 @@ export function evaluateStageProgress(state: SimulationState): StageProgress {
     current === 'stall' ? 'shop' : current === 'shop' ? 'network' : null
   const upgradeCostCents = getEffectiveUpgradeCostCents(state, current)
 
+  const purchased =
+    next !== null && state.purchasedPlacement?.forStage === next ? state.purchasedPlacement : null
+  const placementNeeded =
+    next !== null && !purchased && !(current === 'shop' && state.stores.length >= 2)
+  const placementCostCents =
+    next === null ? null : placementNeeded ? GREENFIELD_STORE_COST_CENTS : 0
+  const totalCostCents =
+    upgradeCostCents !== null && placementCostCents !== null
+      ? upgradeCostCents + placementCostCents
+      : null
+
   const requirements = getStageRequirements(current, upgradeCostCents).map((req) => {
     let met = false
     if (req.id === 'cash' && upgradeCostCents !== null) {
       met = primaryStoreCashCents(state) >= upgradeCostCents
     }
+    if (req.id === 'placement') {
+      met = !placementNeeded
+    }
     return { ...req, met }
   })
 
   const canUpgrade = next !== null && requirements.every((req) => req.met)
+  const canBuyPlacement =
+    next !== null && placementNeeded && primaryStoreCashCents(state) >= GREENFIELD_STORE_COST_CENTS
 
-  return { current, next, requirements, canUpgrade, upgradeCostCents }
+  return {
+    current,
+    next,
+    requirements,
+    canUpgrade,
+    upgradeCostCents,
+    placementCostCents,
+    totalCostCents,
+    placementPurchased: purchased !== null,
+    canBuyPlacement,
+    currentDailyRentCents: DAILY_RENT_CENTS[current],
+    nextDailyRentCents: next ? DAILY_RENT_CENTS[next] : null,
+  }
 }
 
 export interface UpgradeStageOptions {
@@ -147,10 +198,49 @@ export function upgradeStage(
   }
 
   const progress = evaluateStageProgress(state)
-  if (!progress.canUpgrade || progress.upgradeCostCents === null || progress.next === null) {
+  if (progress.upgradeCostCents === null || progress.next === null) {
+    throw new DomainError('ALREADY_MAX_STAGE', 'Сеть — максимальный этап, дальше повышать нельзя')
+  }
+
+  const purchased =
+    state.purchasedPlacement?.forStage === progress.next ? state.purchasedPlacement : null
+  const placementOption =
+    state.stage === 'stall' ? options.placement : options.networkStorePlacement
+  const effectivePlacement: StorePlacement | undefined =
+    placementOption ??
+    (purchased
+      ? {
+          position: purchased.position,
+          mode: purchased.mode,
+          competitorId: purchased.competitorId,
+        }
+      : undefined)
+  const placementNeeded =
+    progress.placementCostCents !== null &&
+    progress.placementCostCents > 0 &&
+    !(state.stage === 'shop' && state.stores.length >= 2)
+
+  if (placementNeeded && !effectivePlacement) {
+    throw new DomainError(
+      'PLACEMENT_REQUIRED',
+      'Сначала купите площадку под магазин, затем оплачивайте сам переход этапа',
+    )
+  }
+
+  // Cash gate: bought plot → stage fee only; legacy combined placement → fee + plot price.
+  const cashNeeded =
+    progress.upgradeCostCents +
+    (purchased || !placementNeeded
+      ? 0
+      : getStorePlacementCostCents(
+          effectivePlacement!.mode,
+          effectivePlacement!.competitorId,
+          ensureCityMap(state).cityMap,
+        ))
+  if (primaryStoreCashCents(state) < cashNeeded) {
     throw new DomainError(
       'STAGE_REQUIREMENTS_NOT_MET',
-      'Недостаточно средств в кассе для перехода на следующий этап',
+      `Недостаточно средств в кассе для перехода на следующий этап (нужно ${formatMoney(cashNeeded)}, из них площадка — отдельно)`,
     )
   }
 
@@ -161,17 +251,7 @@ export function upgradeStage(
 
   const cost = progress.upgradeCostCents
   let next = ensureCityMap(state)
-
-  if (state.stage === 'stall' && !options.placement) {
-    throw new DomainError(
-      'PLACEMENT_REQUIRED',
-      'Выберите точку на карте города для открытия магазина',
-    )
-  }
-
-  if (state.stage === 'shop' && next.stores.length < 2 && !options.networkStorePlacement) {
-    throw new DomainError('PLACEMENT_REQUIRED', 'Выберите точку на карте для второго магазина сети')
-  }
+  next = { ...next, purchasedPlacement: null }
 
   next = adjustCompanyCash(
     next,
@@ -207,20 +287,27 @@ export function upgradeStage(
 
   if (state.stage === 'stall') {
     const expanded = expandCatalog(next, 'shop', SHOP_EXTRA_PRODUCTS)
-    return applyStorePlacement(expanded, options.placement!, {
+    return applyStorePlacement(expanded, effectivePlacement!, {
       targetStoreId: renamedPrimary.id,
+      // Plot already paid for via buyStorePlacement → charge 0 now.
+      extraCostCents: purchased ? -purchased.costCents : 0,
       at: options.at,
       operationId: `${options.operationId}-place`,
-      operationDescription: 'Открытие магазина на карте города',
+      operationDescription: purchased
+        ? 'Открытие магазина на купленной площадке'
+        : 'Открытие магазина на карте города',
     })
   }
 
   let network = expandCatalog(next, 'network', NETWORK_EXTRA_PRODUCTS)
-  if (network.stores.length < 2 && options.networkStorePlacement) {
-    network = applyStorePlacement(network, options.networkStorePlacement, {
+  if (network.stores.length < 2 && effectivePlacement && placementNeeded) {
+    network = applyStorePlacement(network, effectivePlacement, {
+      extraCostCents: purchased ? -purchased.costCents : 0,
       at: options.at,
       operationId: `${options.operationId}-store2`,
-      operationDescription: 'Вторая точка сети на карте города',
+      operationDescription: purchased
+        ? 'Вторая точка сети на купленной площадке'
+        : 'Вторая точка сети на карте города',
     })
   } else {
     network = ensureNetworkStores(network)

@@ -77,6 +77,9 @@ export function createInitialState(options?: CreateInitialStateOptions): Simulat
     adaptation,
     cityMap,
     dailyRevenueHistory: [],
+    debtCents: 0,
+    debtOverdueDays: 0,
+    purchasedPlacement: null,
     stores: [
       {
         id: 'store-1',

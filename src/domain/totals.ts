@@ -137,6 +137,9 @@ export function computePeriodTotals(
         totals.upgradeCents += op.amountCents
         break
       case 'automation':
+      case 'credit':
+      case 'debt_repay':
+      case 'asset_sale':
         break
     }
   }
@@ -214,11 +217,17 @@ export function companyCashEffect(op: Operation): number {
       return -op.amountCents
     case 'rent':
     case 'storage':
+      return -(op.amountCents - (op.unpaidCents ?? 0))
     case 'upgrade':
     case 'register':
     case 'automation_unlock':
     case 'store_open':
+    case 'debt_repay':
       return -op.amountCents
+    case 'credit':
+      return op.amountCents
+    case 'asset_sale':
+      return op.cashReceivedCents ?? op.amountCents
     case 'automation':
     case 'writeoff':
       return 0

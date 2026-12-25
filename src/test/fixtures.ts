@@ -35,6 +35,9 @@ export function createTestSimulation(overrides: Partial<SimulationState> = {}): 
       economy: { ...DEFAULT_ADAPTATION_ECONOMY },
     },
     pendingOrders: [],
+    debtCents: 0,
+    debtOverdueDays: 0,
+    purchasedPlacement: null,
     cashRegisters: 1,
     companyCashCents: 10_000_000,
     stores: [

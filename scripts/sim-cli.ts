@@ -12,7 +12,11 @@
  *   order --store <id> --product <id> --qty <n> [--arrive-day <n>]
  *   withdraw --store <id> --amount <rubles>
  *   simulate --days <n>
- *   upgrade --x <x> --y <y> [--mode greenfield|acquire] [--competitor <id>] [--network-x <x> --network-y <y> --network-mode ... --network-competitor <id>]
+ *   buy-placement --x <x> --y <y> [--mode greenfield|acquire] [--competitor <id>]
+ *   credit --amount <rubles>
+ *   repay-debt
+ *   sell-asset --kind register|unlock|store
+ *   upgrade [--x <x> --y <y>]  (без координат — если площадка уже куплена) [--mode greenfield|acquire] [--competitor <id>] [--network-x <x> --network-y <y> --network-mode ... --network-competitor <id>]
  *   open-store --x <x> --y <y> [--mode greenfield|acquire] [--competitor <id>] [--name <name>]
  *   buy-register [--store <id>]
  *   buy-unlock --id <unlockId>
@@ -36,6 +40,13 @@ import {
   DomainError,
   acquireCompetitorStore,
   buyAutomationUnlock,
+  buyStorePlacement,
+  getCreditLimitCents,
+  getDebtCents,
+  getSellableAssets,
+  repayDebt,
+  sellAsset,
+  takeCredit,
   listUnlockStatuses,
   buyCashRegister,
   canPlaceGreenfieldStore,
@@ -147,6 +158,17 @@ function printStatus(state: SimulationState): void {
     `Company cash: ${formatMoney(state.companyCashCents)} (${state.companyCashCents} cents)`,
   )
   console.log(`Owner cash:   ${formatMoney(state.ownerCashCents)} (${state.ownerCashCents} cents)`)
+  console.log(
+    `Debt: ${formatMoney(getDebtCents(state))} (overdue ${state.debtOverdueDays ?? 0}d, credit limit ${formatMoney(getCreditLimitCents(state))}, 1%/day, collectors at 7d)`,
+  )
+  if (state.purchasedPlacement)
+    console.log(
+      `Purchased placement: (${state.purchasedPlacement.position.x},${state.purchasedPlacement.position.y}) ${state.purchasedPlacement.mode} paid ${formatMoney(state.purchasedPlacement.costCents)} for stage ${state.purchasedPlacement.forStage}`,
+    )
+  for (const a of getSellableAssets(state))
+    console.log(
+      `  sellable: ${a.kind} "${a.label}" sell=${formatMoney(a.voluntaryValueCents)} collector=${formatMoney(a.collectorValueCents)}`,
+    )
   console.log(`Cash registers: ${state.cashRegisters}`)
   console.log(`Stores (${state.stores.length}):`)
   for (const store of state.stores) {
@@ -186,7 +208,7 @@ function printStatus(state: SimulationState): void {
     console.log(`  - [${req.met ? 'x' : ' '}] ${req.label}`)
   }
   console.log(
-    `Can upgrade: ${progress.canUpgrade}${progress.upgradeCostCents != null ? ` (cost ${formatMoney(progress.upgradeCostCents)})` : ''}`,
+    `Can upgrade: ${progress.canUpgrade} | stage fee: ${progress.upgradeCostCents != null ? formatMoney(progress.upgradeCostCents) : '-'} | placement still to pay: ${progress.placementCostCents != null ? formatMoney(progress.placementCostCents) : '-'} (purchased=${progress.placementPurchased}, canBuy=${progress.canBuyPlacement}) | rent ${formatMoney(progress.currentDailyRentCents)} -> ${progress.nextDailyRentCents != null ? formatMoney(progress.nextDailyRentCents) : 'MAX'}/day`,
   )
   if (state.lastRunNotice) {
     console.log(
@@ -384,8 +406,46 @@ State file: --state <path> (default /tmp/opencode/sim-state.json or $SIM_STATE)`
         printStatus(state)
         break
       }
-      case 'upgrade': {
+      case 'buy-placement': {
         const placement = parsePlacement(args)
+        state = buyStorePlacement(state, {
+          placement,
+          at: nowIso(),
+          operationId: makeId('op-buy-placement'),
+        })
+        save(stateFile, state)
+        console.log('OK: bought placement (stage fee still to pay via upgrade)')
+        printStatus(state)
+        break
+      }
+      case 'credit': {
+        state = takeCredit(state, {
+          amountCents: rublesToCents(strArg(args, 'amount')),
+          at: nowIso(),
+          operationId: makeId('op-credit'),
+        })
+        save(stateFile, state)
+        console.log('OK: credit taken')
+        printStatus(state)
+        break
+      }
+      case 'repay-debt': {
+        state = repayDebt(state, { at: nowIso(), operationId: makeId('op-repay') })
+        save(stateFile, state)
+        console.log('OK: debt repaid')
+        printStatus(state)
+        break
+      }
+      case 'sell-asset': {
+        const kind = strArg(args, 'kind') as 'register' | 'unlock' | 'store'
+        state = sellAsset(state, { kind, at: nowIso(), operationId: makeId('op-sell') })
+        save(stateFile, state)
+        console.log('OK: asset sold')
+        printStatus(state)
+        break
+      }
+      case 'upgrade': {
+        const placement = args['x'] !== undefined ? parsePlacement(args) : undefined
         let networkStorePlacement: StorePlacement | undefined
         if (args['network-x'] !== undefined) {
           networkStorePlacement = parsePlacement(args, 'network')
@@ -394,8 +454,8 @@ State file: --state <path> (default /tmp/opencode/sim-state.json or $SIM_STATE)`
         state = upgradeStage(state, {
           at: nowIso(),
           operationId: makeId('op-upgrade'),
-          placement,
-          networkStorePlacement,
+          ...(placement ? { placement } : {}),
+          ...(networkStorePlacement ? { networkStorePlacement } : {}),
         })
         save(stateFile, state)
         console.log(`OK: upgraded ${before} -> ${state.stage}`)

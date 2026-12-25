@@ -59,3 +59,25 @@ export const MAX_NETWORK_STORES = 6
  * 1 register → ×1, 2 → ×1.25, 3 → ×1.5, …
  */
 export const REGISTER_DEMAND_BONUS = 0.35
+
+/** Daily interest on outstanding debt (credit and unpaid rent/storage). */
+export const DEBT_DAILY_INTEREST_RATE = 0.01
+
+/** Days of overdue debt before collectors seize collateral. */
+export const DEBT_COLLECTOR_OVERDUE_DAYS = 7
+
+/** Share of gross value received on a voluntary asset sale. */
+export const VOLUNTARY_ASSET_SELL_RATE = 0.7
+
+/** Share of gross value collectors credit against debt on a seizure. */
+export const COLLECTOR_ASSET_SELL_RATE = 0.4
+
+/** Gross collateral value of one extra store beyond the first. */
+export const STORE_COLLATERAL_VALUE_CENTS: MoneyCents = 10_000_000 // 100 000 ₽
+
+/** Base credit limit per stage (before collateral top-up). */
+export const CREDIT_LIMIT_BASE_CENTS: Record<BusinessStage, MoneyCents> = {
+  stall: 15_000_000, // 150 000 ₽
+  shop: 50_000_000, // 500 000 ₽
+  network: 150_000_000, // 1 500 000 ₽
+}

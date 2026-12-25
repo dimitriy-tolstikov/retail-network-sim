@@ -15,7 +15,9 @@ describe('StagesScreen', () => {
 
     const shop = screen.getByRole('region', { name: 'Магазин' })
     expect(within(shop).getByText(/расширенный ассортимент/i)).toBeInTheDocument()
-    expect(within(shop).getByText(/45\s*000|45000/)).toBeInTheDocument()
+    expect(within(shop).getAllByText(/45\s*000|45000/).length).toBeGreaterThan(0)
+    expect(within(shop).getAllByText(/площадка|площадку/i).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/аренда/i).length).toBeGreaterThan(0)
 
     expect(screen.queryByRole('button', { name: 'Купить кассу' })).not.toBeInTheDocument()
     expect(screen.getByText(/оборудование откроется после перехода/i)).toBeInTheDocument()
@@ -32,9 +34,9 @@ describe('StagesScreen', () => {
     expect(screen.getByRole('button', { name: 'Купить кассу' })).toBeInTheDocument()
   })
 
-  it('enables upgrade on the next inactive stage when cash is enough', async () => {
+  it('offers buying the plot first, then paying the stage fee', async () => {
     const rich = createTestSimulation({
-      companyCashCents: SHOP_UPGRADE_COST_CENTS,
+      companyCashCents: SHOP_UPGRADE_COST_CENTS + 2_000_000,
     })
     const runDomainAction = vi.fn((fn) => fn(rich))
     const { user } = renderUi(
@@ -42,13 +44,31 @@ describe('StagesScreen', () => {
     )
 
     const shop = screen.getByRole('region', { name: 'Магазин' })
-    const button = within(shop).getByRole('button', { name: /активировать|оплатить/i })
-    expect(button).toBeEnabled()
+    const buyButton = within(shop).getByRole('button', { name: /купить площадку/i })
+    expect(buyButton).toBeEnabled()
+    expect(within(shop).getByRole('button', { name: /оплатить переход/i })).toBeDisabled()
 
-    await user.click(button)
+    await user.click(buyButton)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(screen.getAllByText(/карте/i).length).toBeGreaterThan(0)
     expect(runDomainAction).not.toHaveBeenCalled()
+  })
+
+  it('enables the stage-fee button once the plot is bought', () => {
+    const rich = createTestSimulation({
+      companyCashCents: SHOP_UPGRADE_COST_CENTS,
+      purchasedPlacement: {
+        position: { x: 1, y: 1 },
+        mode: 'greenfield',
+        costCents: 2_000_000,
+        purchasedOnDay: 5,
+        forStage: 'shop',
+      },
+    })
+    renderUi(<StagesScreen {...createScreenProps({ state: rich })} />)
+
+    const shop = screen.getByRole('region', { name: 'Магазин' })
+    expect(within(shop).getByRole('button', { name: /оплатить переход/i })).toBeEnabled()
+    expect(within(shop).queryByRole('button', { name: /купить площадку/i })).not.toBeInTheDocument()
   })
 
   it('disables upgrade button when requirements are not met', () => {

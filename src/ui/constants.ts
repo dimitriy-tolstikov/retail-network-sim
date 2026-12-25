@@ -35,6 +35,9 @@ export const OPERATION_LABELS = {
   register: 'Касса',
   automation_unlock: 'Модуль автозаказа',
   store_open: 'Открытие точки',
+  credit: 'Кредит',
+  debt_repay: 'Погашение долга',
+  asset_sale: 'Продажа актива',
   debug_grant: 'Начисление (отладка)',
 } as const
 

@@ -331,7 +331,7 @@ describe('simulateDays', () => {
     expect(() => simulateDays(makeState(), { days: 0, idFactory: () => 'id' })).toThrow(/дней/i)
   })
 
-  it('stops on the day rent cannot be paid, keeps completed days and records a notice', () => {
+  it('continues past a day rent cannot be paid: shortfall becomes debt, days keep advancing', () => {
     const dailyExpense = DAILY_RENT_CENTS.stall + DAILY_WAREHOUSE_STORAGE_CENTS.stall
     let n = 0
     const start = makeState({
@@ -346,16 +346,36 @@ describe('simulateDays', () => {
       nowIso: '2026-01-01T00:00:00.000Z',
     })
 
-    // Day 1 was fully paid and kept; the run stopped at the start of day 2.
-    expect(next.day).toBe(2)
+    expect(next.day).toBe(6)
     expect(next.companyCashCents).toBe(0)
-    expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(1)
-    expect(next.operations.filter((op) => op.type === 'storage')).toHaveLength(1)
-    // Day 2 was rolled back completely: its revenue snapshot is not kept.
-    expect(next.dailyRevenueHistory).toHaveLength(1)
-    expect(next.dailyRevenueHistory?.[0]?.day).toBe(1)
-    expect(next.lastRunNotice).toMatchObject({ day: 2, code: 'INSUFFICIENT_CASH' })
-    expect(next.lastRunNotice?.message).toMatch(/аренд/i)
+    expect(next.debtCents ?? 0).toBeGreaterThan(0)
+    expect(next.operations.filter((op) => op.type === 'rent')).toHaveLength(5)
+    expect(next.dailyRevenueHistory).toHaveLength(5)
+    expect(next.lastRunNotice).toMatchObject({ code: 'INSUFFICIENT_CASH' })
+    expect(next.lastRunNotice?.message).toMatch(/долг|аренд/i)
+  })
+
+  it('collectors seize an asset after a week of overdue debt and apply it to the debt', () => {
+    let n = 0
+    const start = makeState({
+      day: 1,
+      companyCashCents: 0,
+      debtCents: 10_000_000,
+      debtOverdueDays: 6,
+      cashRegisters: 2,
+      stores: [{ id: 'store-1', name: 'Ларёк №1', stockLots: [] }],
+    })
+
+    const next = simulateDays(start, {
+      days: 1,
+      idFactory: () => `id-${++n}`,
+      nowIso: '2026-01-01T00:00:00.000Z',
+    })
+
+    expect(next.day).toBe(2)
+    expect(next.cashRegisters).toBe(1)
+    expect(next.debtCents ?? 0).toBeLessThan(10_000_000)
+    expect(next.debtOverdueDays ?? 0).toBe(0)
   })
 
   it('clears the previous run notice on the next successful run', () => {

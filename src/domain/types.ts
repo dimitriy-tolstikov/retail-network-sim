@@ -91,6 +91,21 @@ export interface StoreState {
   position?: MapPosition
 }
 
+/**
+ * A placement paid for in advance (step 1 of a stage upgrade): the plot is
+ * owned, but the stage fee is not paid yet and no store sits there.
+ */
+export interface PurchasedPlacement {
+  position: MapPosition
+  mode: 'greenfield' | 'acquire'
+  competitorId?: string
+  /** Price actually paid for the plot, cents. */
+  costCents: MoneyCents
+  purchasedOnDay: number
+  /** Stage this plot unlocks once the stage fee is paid. */
+  forStage: BusinessStage
+}
+
 export type AutomationRuleScope = 'single' | 'stallCatalog' | 'fullCatalog' | 'abc'
 
 export type AutomationOrderMode = 'fixed' | 'fillTo' | 'daysCover' | 'demandFactor' | 'statsAvg'
@@ -250,6 +265,12 @@ export interface SimulationState {
   cashLedger?: CashLedger
   /** Why the last simulation run stopped early; null after a successful run. */
   lastRunNotice?: SimulationRunNotice | null
+  /** Outstanding debt: taken credit plus rent/storage shortfalls (never negative cash). */
+  debtCents?: MoneyCents
+  /** Consecutive simulated days ending with debt > 0; collectors act at the threshold. */
+  debtOverdueDays?: number
+  /** Plot bought for the next stage upgrade; consumed by upgradeStage. */
+  purchasedPlacement?: PurchasedPlacement | null
   /** Automation spend for the current day; kept across repeated runs on the same day. */
   automationBudget?: AutomationBudget
 }
@@ -273,6 +294,9 @@ export type OperationType =
   | 'upgrade'
   | 'register'
   | 'store_open'
+  | 'credit'
+  | 'debt_repay'
+  | 'asset_sale'
 
 export interface OperationBase {
   id: string
@@ -336,17 +360,48 @@ export interface AutomationOperation extends OperationBase {
 
 export interface RentOperation extends OperationBase {
   type: 'rent'
+  /** Accrued rent; cash actually paid is amountCents - unpaidCents. */
   amountCents: MoneyCents
+  /** Shortfall moved to debt because company cash ran out. */
+  unpaidCents?: MoneyCents
   description: string
 }
 
 export interface StorageOperation extends OperationBase {
   type: 'storage'
   amountCents: MoneyCents
+  unpaidCents?: MoneyCents
   description: string
   overCapacity: boolean
   stockUnits: number
   capacityUnits: number
+}
+
+export type AssetKind = 'register' | 'unlock' | 'store' | 'stage'
+
+/** Credit taken: cash in, debt up by the same amount. */
+export interface CreditOperation extends OperationBase {
+  type: 'credit'
+  amountCents: MoneyCents
+  description: string
+}
+
+/** Debt repaid from company cash. */
+export interface DebtRepayOperation extends OperationBase {
+  type: 'debt_repay'
+  amountCents: MoneyCents
+  description: string
+}
+
+/** Asset sold voluntarily (cash received) or seized by collectors (applied to debt). */
+export interface AssetSaleOperation extends OperationBase {
+  type: 'asset_sale'
+  /** Voluntary: cash received. Seizure: value credited against debt. */
+  amountCents: MoneyCents
+  assetKind: AssetKind
+  cashReceivedCents?: MoneyCents
+  appliedToDebtCents?: MoneyCents
+  description: string
 }
 
 export interface WriteOffOperation extends OperationBase {
@@ -398,6 +453,9 @@ export type Operation =
   | RegisterOperation
   | AutomationUnlockOperation
   | StoreOpenOperation
+  | CreditOperation
+  | DebtRepayOperation
+  | AssetSaleOperation
 
 export type DomainErrorCode =
   | 'STORE_NOT_FOUND'

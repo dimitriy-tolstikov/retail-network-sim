@@ -1,4 +1,4 @@
-import { adjustCompanyCash } from './companyCash'
+import { payMandatoryExpense } from './debt'
 import { DAILY_RENT_CENTS } from './economy'
 import { formatMoney } from './money'
 import { type RentOperation, type SimulationState } from './types'
@@ -10,7 +10,8 @@ export interface ChargeDailyRentOptions {
 
 /**
  * Charges daily rent for every store according to the current business stage.
- * All rent is paid from shared company cash.
+ * All rent is paid from shared company cash; any shortfall becomes debt
+ * instead of blocking the simulation day.
  */
 export function chargeDailyRent(
   state: SimulationState,
@@ -21,11 +22,8 @@ export function chargeDailyRent(
   let next = state
 
   for (const store of state.stores) {
-    next = adjustCompanyCash(
-      next,
-      -amountCents,
-      `Недостаточно средств компании для оплаты аренды точки «${store.name}» (${rentAmountLabel})`,
-    )
+    const paid = payMandatoryExpense(next, amountCents)
+    next = paid.state
 
     const operation: RentOperation = {
       id: options.idFactory(),
@@ -33,7 +31,11 @@ export function chargeDailyRent(
       storeId: store.id,
       createdAt: options.at,
       amountCents,
-      description: `Аренда (${state.stage})`,
+      ...(paid.unpaidCents > 0 ? { unpaidCents: paid.unpaidCents } : {}),
+      description:
+        paid.unpaidCents > 0
+          ? `Аренда (${state.stage}): ${rentAmountLabel}, в долг ${formatMoney(paid.unpaidCents)}`
+          : `Аренда (${state.stage})`,
     }
 
     next = {

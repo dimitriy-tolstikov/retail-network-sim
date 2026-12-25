@@ -1,8 +1,10 @@
-import { Button, Card, Col, List, Row, Space, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, List, Row, Space, Tag, Typography } from 'antd'
 import { useMemo, useState } from 'react'
 import {
   buyCashRegister,
+  buyStorePlacement,
   CASH_REGISTER_COST_CENTS,
+  GREENFIELD_STORE_COST_CENTS,
   evaluateStageProgress,
   formatMoney,
   getRequirementsToReach,
@@ -28,15 +30,25 @@ export function StagesScreen({ state, runDomainAction }: ScreenProps) {
   const [placementOpen, setPlacementOpen] = useState(false)
 
   function handlePlacementConfirm(placement: StorePlacement): void {
-    runDomainAction((current: SimulationState) => {
-      const options = {
+    // Step 1: buy the plot only. The stage fee is paid separately afterwards.
+    runDomainAction((current: SimulationState) =>
+      buyStorePlacement(current, {
+        placement,
         at: new Date().toISOString(),
         operationId: createOperationId(),
-        ...(current.stage === 'stall' ? { placement } : { networkStorePlacement: placement }),
-      }
-      return upgradeStage(current, options)
-    })
+      }),
+    )
     setPlacementOpen(false)
+  }
+
+  function handleUpgrade(): void {
+    // Step 2: pay the stage fee; the already-bought plot is spent by upgradeStage.
+    runDomainAction((current: SimulationState) =>
+      upgradeStage(current, {
+        at: new Date().toISOString(),
+        operationId: createOperationId(),
+      }),
+    )
   }
 
   function handleBuyRegister(): void {
@@ -50,8 +62,13 @@ export function StagesScreen({ state, runDomainAction }: ScreenProps) {
 
   const upgradePurpose =
     state.stage === 'stall'
-      ? { kind: 'stage-upgrade' as const, fromStage: 'stall' as const }
-      : { kind: 'stage-upgrade' as const, fromStage: 'shop' as const }
+      ? { kind: 'buy-placement' as const, fromStage: 'stall' as const }
+      : { kind: 'buy-placement' as const, fromStage: 'shop' as const }
+  const placementNeeded = (progress.placementCostCents ?? 0) > 0
+  const boughtPlacement =
+    progress.next && state.purchasedPlacement?.forStage === progress.next
+      ? state.purchasedPlacement
+      : null
 
   return (
     <Space orientation="vertical" size="large" style={{ width: '100%' }}>
@@ -70,6 +87,45 @@ export function StagesScreen({ state, runDomainAction }: ScreenProps) {
         )}{' '}
         Касс установлено: {state.cashRegisters}.
       </Typography.Paragraph>
+
+      {progress.next ? (
+        <Alert
+          type="info"
+          showIcon
+          title={`Переход на этап «${getStageLabel(progress.next)}» — в два шага`}
+          description={
+            <Space orientation="vertical" size={2}>
+              <span>
+                1. Площадка:{' '}
+                {boughtPlacement
+                  ? `куплена за ${formatMoney(boughtPlacement.costCents)} на дне ${boughtPlacement.purchasedOnDay} — клетка (${boughtPlacement.position.x}, ${boughtPlacement.position.y})`
+                  : placementNeeded
+                    ? `ещё не куплена, от ${formatMoney(GREENFIELD_STORE_COST_CENTS)} (точная цена — на карте, выкуп конкурента дороже)`
+                    : 'не нужна — вторая точка уже есть'}
+              </span>
+              <span>
+                2. Сам переход этапа:{' '}
+                {progress.upgradeCostCents != null ? formatMoney(progress.upgradeCostCents) : '—'}{' '}
+                (оплачивается отдельно, после покупки площадки; сейчас к оплате с учётом шага 1:{' '}
+                {progress.totalCostCents != null ? formatMoney(progress.totalCostCents) : '—'})
+              </span>
+              <span>
+                Аренда: сейчас {formatMoney(progress.currentDailyRentCents)}/день за точку → после
+                перехода{' '}
+                {progress.nextDailyRentCents != null
+                  ? formatMoney(progress.nextDailyRentCents)
+                  : '—'}
+                /день за точку
+                {progress.nextDailyRentCents != null &&
+                progress.nextDailyRentCents > progress.currentDailyRentCents
+                  ? ` (+${formatMoney(progress.nextDailyRentCents - progress.currentDailyRentCents)}/день — держите запас на кассе)`
+                  : ''}
+                .
+              </span>
+            </Space>
+          }
+        />
+      ) : null}
 
       {state.stage !== 'stall' ? (
         <Card title="Оборудование" size="small">
@@ -153,15 +209,28 @@ export function StagesScreen({ state, runDomainAction }: ScreenProps) {
                 )}
 
                 {isNext ? (
-                  <Button
-                    type="primary"
-                    block
-                    disabled={!progress.canUpgrade}
-                    onClick={() => setPlacementOpen(true)}
-                    style={{ marginTop: 16 }}
-                  >
-                    Оплатить и активировать этап
-                  </Button>
+                  <Space orientation="vertical" style={{ width: '100%', marginTop: 16 }}>
+                    {placementNeeded ? (
+                      <Button
+                        block
+                        disabled={!progress.canBuyPlacement}
+                        onClick={() => setPlacementOpen(true)}
+                      >
+                        1. Купить площадку
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="primary"
+                      block
+                      disabled={!progress.canUpgrade}
+                      onClick={handleUpgrade}
+                    >
+                      2. Оплатить переход этапа
+                      {progress.upgradeCostCents != null
+                        ? ` (${formatMoney(progress.upgradeCostCents)})`
+                        : ''}
+                    </Button>
+                  </Space>
                 ) : null}
               </Card>
             </Col>
