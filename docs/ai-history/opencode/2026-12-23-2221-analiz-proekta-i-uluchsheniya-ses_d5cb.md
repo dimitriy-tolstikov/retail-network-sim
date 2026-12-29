@@ -1,11 +1,12 @@
 # OpenCode: Анализ проекта и улучшения
 
-- Дата: 2026-12-23 17:21 (локальное время)
+- Дата: 2026-12-23 22:21 (локальное время)
 - Сессия: `ses_d5cb863c4ffegmSWwrVIK08cae`
 - Источник: `~/.local/share/opencode/opencode.db`
 
 > Текст пользователя и ответы ассистента приведены; вызовы инструментов
 > сокращены. Reasoning модели и результаты инструментов не включены.
+> Контекст сессии сжимался, часть ранней переписки недоступна.
 
 ## 1. Пользователь
 
@@ -2026,7 +2027,1134 @@ E2E-сценарий приёмки прогнан на интегрирован
 
 <details><summary>Инструменты</summary>
 
-- `shell`: command=npx prettier --write README.md package.json "docs/plans/03-backlog-после-аудита.md" >/dev/null && npm run ai-history 2>&1 | tail -4 && git … workdir=<repo> [running]
+- `shell`: command=npx prettier --write README.md package.json "docs/plans/03-backlog-после-аудита.md" >/dev/null && npm run ai-history 2>&1 | tail -4 && git … workdir=<repo> [completed]
 
 </details>
+
+## 226. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add README.md package.json "docs/plans/03-backlog-после-аудита.md" docs/ai-history && git commit --quiet -m "docs: добавить ссылку на G… workdir=<repo> [completed]
+
+</details>
+
+## 227. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 4 2>&1 workdir=<repo> [completed]
+
+</details>
+
+## 228. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run watch 51404146698 --repo dimitriy-tolstikov/retail-network-sim --exit-status 2>&1 | tail -5; gh run watch 51404146577 --repo dimitri… workdir=<repo> [completed]
+
+</details>
+
+## 229. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 2 --json databaseId,status,conclusion,workflowName,headSha --jq '.[] | [.w… workdir=<repo> [completed]
+
+</details>
+
+## 230. Ассистент
+
+Деплой выполнен и проверен.
+
+- **Репозиторий:** https://github.com/dimitriy-tolstikov/retail-network-sim
+- **Работающая версия:** https://dimitriy-tolstikov.github.io/retail-network-sim/
+- **Последний коммит:** `20f0476` (`docs: добавить ссылку на GitHub Pages и обновить историю AI`)
+
+Что сделано:
+- создан публичный репозиторий `retail-network-sim`, `main` запушен;
+- GitHub Pages включён с источником «GitHub Actions»;
+- workflows **CI** и **Deploy GitHub Pages** завершились успешно для финального коммита;
+- сайт отвечает `HTTP/2 200`, README и `package.json` содержат ссылку на демо;
+- бэклог обновлён: пункт про деплой отмечен закрытым.
+
+Единственная косметическая заметка из CI — предупреждение о deprecation Node 20 у `actions/checkout@v4` и `actions/setup-node@v4`. На работу не влияет; при желании можно обновить версии actions отдельным коммитом.
+
+## 231. Пользователь
+
+Давай доработаем, пусть сначала грузится простая страница с лоудером, который отрисовывается и крутиться, а когда все материалы догрузятся и просчитается генерация карты и тп, там уже показать интерфейс. После изменений сделай коммит и пушь. CI/CD по коммиту должны собрать и опубликовать на GH Pages новую версию сайта/симулятора.
+
+## 232. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/main.tsx [completed]
+- `read`: path=<repo>/src/app/App.tsx [completed]
+- `read`: path=<repo>/index.html [completed]
+
+</details>
+
+## 233. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/SimulatorShell.tsx [completed]
+- `read`: path=<repo>/src/app/useSimulationState.ts [completed]
+- `read`: path=<repo>/src/domain/cityLayout.ts [completed]
+
+</details>
+
+## 234. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src pattern=buildCityLayout|ensureCityLayout|buildDefaultCityCells [completed]
+- `shell`: command=wc -l src/domain/cityLayout/*.ts src/ui/components/cityMap/*.ts* src/ui/components/CityMapDiagram.tsx src/index.css src/app/*.tsx src/app/*… workdir=<repo> [completed]
+
+</details>
+
+## 235. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/cityMap.ts [completed]
+- `read`: path=<repo>/src/app/App.test.tsx [completed]
+- `read`: path=<repo>/src/index.css limit=80 [completed]
+
+</details>
+
+## 236. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src pattern=SimulatorShell|useSimulationState\( [completed]
+- `read`: path=<repo>/src/app/useSimulationState.test.ts [completed]
+
+</details>
+
+## 237. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/initialState.ts [completed]
+- `read`: path=<repo>/src/domain/cityLayout/generate.ts [completed]
+- `read`: path=<repo>/src/ui/components/cityMap/CityMapWorld.tsx limit=120 [completed]
+
+</details>
+
+## 238. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/test/setup.ts [completed]
+- `read`: path=<repo>/src/test/render.tsx [completed]
+- `shell`: command=tail -60 src/index.css; echo '--- storage ---'; sed -n '1,80p' src/storage/index.ts 2>/dev/null || ls src/storage workdir=<repo> [completed]
+
+</details>
+
+## 239. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/storage/persistence.ts [completed]
+- `grep`: path=<repo>/src pattern=mapGenerationSeed|createInitialState\( [completed]
+
+</details>
+
+## 240. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/CityMapDiagram.tsx [completed]
+- `shell`: command=sed -n '1,80p' src/ui/components/cityMapDiagram/CityMapDiagram.tsx 2>/dev/null || ls src/ui/components/cityMapDiagram; echo '--- scene ---'… workdir=<repo> [completed]
+
+</details>
+
+## 241. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/test/fixtures.ts [completed]
+- `read`: path=<repo>/src/app/ErrorBoundary.tsx [completed]
+
+</details>
+
+## 242. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/test/providers.tsx [completed]
+- `read`: path=<repo>/src/ui/SimulatorShell.test.tsx limit=60 [completed]
+
+</details>
+
+## 243. Ассистент
+
+Понял: сделаю стартовый экран с лоудером, который появляется мгновенно (ещё до загрузки бандла), а интерфейс показывается после загрузки сохранения, генерации карты и готовности шрифтов. По правилам репозитория сначала тесты.
+
+<details><summary>Инструменты</summary>
+
+- `write`: path=<repo>/src/app/boot.test.ts [completed]
+- `write`: path=<repo>/src/app/BootGate.test.tsx [completed]
+
+</details>
+
+## 244. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/app/App.test.tsx [completed]
+- `edit`: path=<repo>/src/app/App.test.tsx [completed]
+- `edit`: path=<repo>/src/app/useSimulationState.test.ts [completed]
+
+</details>
+
+## 245. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/app/useSimulationState.test.ts [completed]
+- `shell`: command=npx vitest run src/app/boot.test.ts src/app/BootGate.test.tsx src/app/App.test.tsx src/app/useSimulationState.test.ts 2>&1 | tail -40 workdir=<repo> [completed]
+
+</details>
+
+## 246. Ассистент
+
+Тесты падают по ожидаемым причинам (Red). Реализую загрузочный слой.
+
+<details><summary>Инструменты</summary>
+
+- `write`: path=<repo>/src/app/boot.ts [completed]
+- `write`: path=<repo>/src/app/BootGate.tsx [completed]
+
+</details>
+
+## 247. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/app/useSimulationState.ts [completed]
+- `edit`: path=<repo>/src/ui/SimulatorShell.tsx [completed]
+- `edit`: path=<repo>/src/ui/SimulatorShell.tsx [completed]
+
+</details>
+
+## 248. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/app/App.tsx [completed]
+- `edit`: path=<repo>/src/app/App.tsx [completed]
+
+</details>
+
+## 249. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/index.css [completed]
+- `write`: path=<repo>/index.html [completed]
+
+</details>
+
+## 250. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/app/boot.test.ts src/app/BootGate.test.tsx src/app/App.test.tsx src/app/useSimulationState.test.ts 2>&1 | tail -30 workdir=<repo> [completed]
+
+</details>
+
+## 251. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --write src/app/boot.ts src/app/boot.test.ts src/app/BootGate.tsx src/app/BootGate.test.tsx src/app/App.tsx src/app/App.test.t… workdir=<repo> [completed]
+
+</details>
+
+## 252. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run check 2>&1 | tail -30 workdir=<repo> [completed]
+
+</details>
+
+## 253. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=grep -n "cityMap?.cells" src/app/boot.test.ts workdir=<repo> [completed]
+
+</details>
+
+## 254. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=sed -i 's/cityMap?\.cells\.length/cityMap?.cells?.length/g' src/app/boot.test.ts && npm run typecheck 2>&1 | tail -5 workdir=<repo> [completed]
+
+</details>
+
+## 255. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run check 2>&1 | tail -25 workdir=<repo> [completed]
+
+</details>
+
+## 256. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/app/BootGate.tsx [completed]
+- `edit`: path=<repo>/src/app/BootGate.tsx [completed]
+
+</details>
+
+## 257. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --write src/app/BootGate.tsx >/dev/null && npm run check 2>&1 | tail -15 workdir=<repo> [completed]
+
+</details>
+
+## 258. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/SimulatorShell.test.tsx 2>&1 | tail -40 workdir=<repo> [completed]
+
+</details>
+
+## 259. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run test > /tmp/opencode/test-run.log 2>&1; echo "exit=$?"; grep -E "^ FAIL|Test Files|Tests " /tmp/opencode/test-run.log | tail -20 workdir=<repo> [completed]
+
+</details>
+
+## 260. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run build 2>&1 | tail -8 workdir=<repo> [completed]
+- `shell`: command=grep -n "waitFor\|goto\|loader\|загруз" scripts/screenshots.mjs | head -20 workdir=<repo> [completed]
+
+</details>
+
+## 261. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run test:e2e 2>&1 | tail -8 workdir=<repo> [completed]
+
+</details>
+
+## 262. Ассистент
+
+Всё зелёное: `npm run check` (70 файлов, 492 теста), `npm run build`, e2e-приёмка. Коммичу и пушу.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git status --short workdir=<repo> [completed]
+
+</details>
+
+## 263. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git add index.html src/index.css src/app/App.tsx src/app/App.test.tsx src/app/BootGate.tsx src/app/BootGate.test.tsx src/app/boot.ts src/ap… workdir=<repo> [completed]
+
+</details>
+
+## 264. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git push origin main 2>&1 | tail -4 workdir=<repo> [completed]
+
+</details>
+
+## 265. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=sleep 5; gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 4 --json databaseId,status,conclusion,workflowName,headSha --jq '… workdir=<repo> [completed]
+
+</details>
+
+## 266. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run watch 51409843910 --repo dimitriy-tolstikov/retail-network-sim --exit-status 2>&1 | tail -6; echo '--- deploy ---'; gh run watch 514… workdir=<repo> [completed]
+
+</details>
+
+## 267. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 2 --json status,conclusion,workflowName,headSha --jq '.[] | [.workflowName… workdir=<repo> [completed]
+
+</details>
+
+## 268. Ассистент
+
+Готово и опубликовано.
+
+## Что сделано
+
+**Двухфазный экран загрузки**
+- `index.html` теперь содержит статический лоудер (спиннер + «Загружаем данные и строим карту города…») с inline-стилями: он рисуется сразу, ещё до загрузки JS-бандла.
+- `src/app/BootGate.tsx` показывает тот же лоудер, пока идёт реальная подготовка: чтение сохранения из `localStorage`, генерация карты города, ожидание шрифтов.
+- `src/app/boot.ts` выполняет эту работу после первого отрисованного кадра (через `requestAnimationFrame`), чтобы лоудер успел появиться.
+- Подготовленное состояние передаётся в `SimulatorShell` через `preloadedState`, поэтому `useSimulationState` не парсит сохранение и не строит карту повторно.
+- Если запуск упал — понятный экран ошибки с кнопкой «Попробовать снова», данные в браузере не меняются.
+
+**Тесты и проверки**
+- Новые тесты: `boot.test.ts`, `BootGate.test.tsx`, кейс preloaded-состояния в `useSimulationState.test.ts`, обновлённый `App.test.tsx` (сначала лоудер, потом интерфейс).
+- `npm run check` зелёный: **70 файлов, 492 теста**.
+- `npm run build` и e2e-приёмка (`npm run test:e2e`) проходят.
+
+**Публикация**
+- Коммит `3e0fa49` запушен в `main`.
+- CI и Deploy GitHub Pages завершились успешно.
+- Сайт обновлён: https://dimitriy-tolstikov.github.io/retail-network-sim/ (HTTP 200, в отданном HTML уже есть лоудер).
+
+## 269. Пользователь
+
+Давай доработаем, что надпись "ВЫ" должна быть поверх надписей районов и конкурентов. Так же исправь баги визуальные с рендером @pasted-image-1.png  ларька.
+
+## 270. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMapDiagram/CityMapDiagramView.tsx [completed]
+- `read`: path=<repo>/src/ui/components/cityMap/IsoPrimitives.tsx [completed]
+
+</details>
+
+## 271. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src pattern=ВЫ [completed]
+- `grep`: path=<repo>/src/ui/components/cityMap/CityMapWorld.tsx pattern=districtLabels|competitorLabel|playerLabel|activeStore [completed]
+
+</details>
+
+## 272. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMap/CityMapWorld.tsx offset=120 limit=330 [completed]
+
+</details>
+
+## 273. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMap/isoStallKiosk.ts [completed]
+- `read`: path=<repo>/src/ui/components/cityMap/isoStallKiosk.test.ts [completed]
+
+</details>
+
+## 274. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `glob`: path=<repo> pattern=**/pasted-image-1.png [completed]
+- `shell`: command=find /tmp/opencode ~ -maxdepth 4 -name 'pasted-image-1.png' 2>/dev/null | head -5 workdir=<repo> [completed]
+
+</details>
+
+## 275. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src/ui/components pattern=arrow|marker|url\(# [completed]
+
+</details>
+
+## 276. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMap/CityMapHoverCard.tsx [completed]
+- `read`: path=<repo>/src/ui/components/cityMapDiagram/CityMapCanvas.tsx [completed]
+
+</details>
+
+## 277. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src/ui/components/cityMapIsoLayout.ts pattern=building|plate|top:|left:|right: [completed]
+
+</details>
+
+## 278. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/docs/screenshots/01-overview-stall.png [completed]
+
+</details>
+
+## 279. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=find /tmp ~/.local/share ~/.cache -iname '*pasted*' -o -iname '*.png' -newermt '-2 hours' 2>/dev/null | grep -v node_modu… workdir=<repo> [completed]
+
+</details>
+
+## 280. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/scripts/screenshots.mjs limit=260 [completed]
+
+</details>
+
+## 281. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=which magick convert ffmpeg 2>/dev/null; node -e "try{require('sharp');console.log('sharp yes')}catch{console.log('sharp no')}" workdir=<repo> [completed]
+
+</details>
+
+## 282. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=ffmpeg -y -loglevel error -i docs/screenshots/01-overview-stall.png -vf "crop=360:280:300:250,scale=1080:840:flags=neighbor" /tmp/opencode/… workdir=<repo> [completed]
+
+</details>
+
+## 283. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/stall-zoom.png [completed]
+
+</details>
+
+## 284. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMapIsoLayout.ts limit=120 [completed]
+
+</details>
+
+## 285. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMapIsoLayout.ts offset=240 limit=120 [completed]
+
+</details>
+
+## 286. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/cityMap/buildCityMapScene.ts offset=60 [completed]
+
+</details>
+
+## 287. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/ui/components/CityMapDiagram.test.tsx [completed]
+
+</details>
+
+## 288. Ассистент
+
+Сначала рассмотрю ларёк вблизи на живом рендере, чтобы понять, что именно ломается визуально.
+
+<details><summary>Инструменты</summary>
+
+- `write`: path=/tmp/opencode/stall-shot.mjs [completed]
+
+</details>
+
+## 289. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=node /tmp/opencode/stall-shot.mjs 2>&1 | tail -10 workdir=<repo> [completed]
+
+</details>
+
+## 290. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=ln -sfn <repo>/node_modules /tmp/opencode/node_modules && node /tmp/opencode/stall-shot.mjs 2>&1 | t… workdir=<repo> [completed]
+
+</details>
+
+## 291. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/stall-kiosk.png [completed]
+
+</details>
+
+## 292. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git log --oneline -8 -- src/ui/components/cityMap/isoStallKiosk.ts src/ui/components/cityMap/IsoPrimitives.tsx; echo '---'; git log --oneli… workdir=<repo> [completed]
+
+</details>
+
+## 293. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=<repo>/src/domain/cityLayout/stall.ts [completed]
+- `read`: path=<repo>/src/domain/cityLayout/ensure.ts [completed]
+
+</details>
+
+## 294. Ассистент
+
+Нашёл причину: маркер «ВЫ» рисуется внутри клетки ларька, а подписи районов и конкурентов идут отдельными слоями позже. Добавлю регрессионный тест на порядок отрисовки.
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/CityMapDiagram.test.tsx [completed]
+
+</details>
+
+## 295. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/components/CityMapDiagram.test.tsx -t "player marker above" 2>&1 | tail -20 workdir=<repo> [completed]
+
+</details>
+
+## 296. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/cityMap/CityMapWorld.tsx [completed]
+
+</details>
+
+## 297. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/cityMap/CityMapWorld.tsx [completed]
+
+</details>
+
+## 298. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/components/CityMapDiagram.test.tsx 2>&1 | tail -8 workdir=<repo> [completed]
+
+</details>
+
+## 299. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=node /tmp/opencode/stall-shot.mjs 2>&1 | tail -2 workdir=<repo> [completed]
+
+</details>
+
+## 300. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/stall-kiosk.png [completed]
+
+</details>
+
+## 301. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=ffmpeg -y -loglevel error -i /tmp/opencode/stall-kiosk.png -vf "crop=560:420:700:430,scale=1120:840:flags=neighbor" /tmp/opencode/kiosk-onl… [completed]
+
+</details>
+
+## 302. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/kiosk-only.png [completed]
+
+</details>
+
+## 303. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `grep`: path=<repo>/src pattern=stallKioskPlatformY|isoStallMarkerLift|buildStallKioskMesh|stallKioskPalette [completed]
+
+</details>
+
+## 304. Ассистент
+
+Теперь поправлю сам ларёк: у навеса слишком большой вылет, из-за чего киоск читается как «стопка плоских плит», а подпись «ВЫ» висит с завышенным отступом. Сначала тест на инвариант.
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/cityMap/isoStallKiosk.test.ts [completed]
+- `edit`: path=<repo>/src/ui/components/cityMap/isoStallKiosk.test.ts [completed]
+
+</details>
+
+## 305. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `write`: path=<repo>/src/ui/components/cityMap/isoStallKiosk.ts [completed]
+
+</details>
+
+## 306. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/components/cityMap/isoStallKiosk.test.ts 2>&1 | tail -8 && node /tmp/opencode/stall-shot.mjs 2>&1 | tail -1 workdir=<repo> [completed]
+
+</details>
+
+## 307. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=ffmpeg -y -loglevel error -i /tmp/opencode/stall-kiosk.png -vf "crop=560:420:700:430,scale=1120:840:flags=neighbor" /tmp/opencode/kiosk-onl… [completed]
+
+</details>
+
+## 308. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/kiosk-only.png [completed]
+
+</details>
+
+## 309. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/stall-kiosk.png [completed]
+
+</details>
+
+## 310. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --write src/ui/components/cityMap/CityMapWorld.tsx src/ui/components/cityMap/isoStallKiosk.ts src/ui/components/cityMap/isoSta… workdir=<repo> [completed]
+
+</details>
+
+## 311. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run check 2>&1 | tail -12 workdir=<repo> [completed]
+
+</details>
+
+## 312. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run test > /tmp/opencode/test-run2.log 2>&1; echo "exit=$?"; grep -E "^ FAIL|Test Files|Tests " /tmp/opencode/test-run2.log | tail -20 workdir=<repo> [completed]
+
+</details>
+
+## 313. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=grep -n -A 25 "FAIL src/ui/screens/AutomationScreen.test.tsx" /tmp/opencode/test-run2.log | head -50; echo '===='; grep -n -A 20 "FAIL src/… workdir=<repo> [completed]
+
+</details>
+
+## 314. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/screens/AutomationScreen.test.tsx src/ui/screens/OperationsScreen.test.tsx 2>&1 | tail -8 workdir=<repo> [completed]
+
+</details>
+
+## 315. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=uptime; ps -eo pid,pcpu,pmem,comm --sort=-pcpu | head -12; nproc workdir=<repo> [completed]
+
+</details>
+
+## 316. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/screens/AutomationScreen.test.tsx src/ui/screens/OperationsScreen.test.tsx --testTimeout=180000 2>&1 | tail -8 workdir=<repo> [completed]
+
+</details>
+
+## 317. Ассистент
+
+Замедление тестов вызвано нагрузкой на машину (load average ~21–30 при 12 ядрах, чужие процессы), а не изменениями: с увеличенным таймаутом оба «упавших» файла проходят. Проверю типы/линт/формат и прогоню весь сьют с запасным таймаутом.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run typecheck 2>&1 | tail -3; npm run lint 2>&1 | tail -3; npm run format:check 2>&1 | tail -3 workdir=<repo> [completed]
+
+</details>
+
+## 318. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run --testTimeout=180000 > /tmp/opencode/test-run3.log 2>&1; echo "exit=$?"; grep -E "^ FAIL|Test Files|Tests " /tmp/opencode/te… workdir=<repo> [completed]
+
+</details>
+
+## 319. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run build 2>&1 | tail -3 && git add src/ui/components/cityMap/CityMapWorld.tsx src/ui/components/cityMap/isoStallKiosk.ts src/ui/compon… workdir=<repo> [completed]
+
+</details>
+
+## 320. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=git push origin main 2>&1 | tail -3; sleep 5; gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 2 --json databaseId,status,w… workdir=<repo> [completed]
+
+</details>
+
+## 321. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run watch 51419981181 --repo dimitriy-tolstikov/retail-network-sim --exit-status 2>&1 | tail -8; echo "ci_exit=$?"; echo '--- deploy ---… workdir=<repo> [completed]
+
+</details>
+
+## 322. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 2 --json status,conclusion,workflowName,headSha --jq '.[] | [.workflowName… workdir=<repo> [completed]
+
+</details>
+
+## 323. Ассистент
+
+Готово, исправлено и опубликовано.
+
+## Что изменено
+
+**Порядок отрисовки «ВЫ»**
+- Маркер игрока вынесен из слоя клеток в самый конец SVG-сцены, после подписей районов и конкурентов. Теперь «ВЫ» всегда поверх «Окраины», подписей конкурентов и их стрелок.
+- У «ВЫ» появился тонкий контур, чтобы надпись читалась на светлой застройке.
+
+**Рендер ларька**
+- Уменьшен вылет навеса (был почти во всю плитку и превращал ларёк в «стопку плоских плит»).
+- Будка стала выше и читаемее, навес ближе к её размеру.
+- Отступ «ВЫ» теперь считается от реальной высоты навеса, а не от захардкоженных чисел.
+
+**Тесты**
+- Регрессионный тест: «ВЫ» в DOM идёт после подписей района и конкурента.
+- Тест пропорций киоска (умеренный вылет навеса).
+- Весь сьют: **70 файлов, 494 теста** — зелёный. Typecheck, lint, format и build проходят.
+  Оговорка: на этой машине сейчас высокая нагрузка от посторонних процессов (load average ~21–30 при 12 ядрах), поэтому часть UI-тестов упиралась в дефолтный таймаут 30 с; с увеличенным таймаутом весь сьют проходит. В CI на GitHub отдельном раннере всё прошло штатно.
+
+## Публикация
+- Коммит `8ba58a0` (`fix(map): «ВЫ» поверх подписей и аккуратный рендер ларька`) запушен в `main`.
+- CI и Deploy GitHub Pages — успешно.
+- Живой сайт обновлён: https://dimitriy-tolstikov.github.io/retail-network-sim/ (отдаётся новый бандл `index-DrSPuxgc.js`).
+
+## 324. Пользователь
+
+Надпись ВЫ нужно сделать более жирной и выделяющейся. Так же нужно визуальный баг, что крыша ларька рисуется не в том порядке с остальной частью и там одна линия идёт поверх крыши, хотя не должна быть там видна.
+
+## 325. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=ffmpeg -y -loglevel error -i /tmp/opencode/stall-kiosk.png -vf "crop=420:300:600:400,scale=1260:900:flags=neighbor" /tmp/opencode/roof-zoom… [completed]
+
+</details>
+
+## 326. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/roof-zoom.png [completed]
+
+</details>
+
+## 327. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=ffmpeg -y -loglevel error -i /tmp/opencode/stall-kiosk.png -vf "crop=620:440:680:440,scale=1240:880:flags=neighbor" /tmp/opencode/roof-zoom… [completed]
+
+</details>
+
+## 328. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/roof-zoom.png [completed]
+
+</details>
+
+## 329. Ассистент
+
+Похоже, поверх крыши рисуется что-то из соседних слоёв. Проверю точно, какие элементы попадают на крышу ларька и в каком порядке.
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=/tmp/opencode/stall-shot.mjs [completed]
+
+</details>
+
+## 330. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=node /tmp/opencode/stall-shot.mjs 2>&1 | grep -v 'antd: Drawer' | tail -80 workdir=<repo> [completed]
+
+</details>
+
+## 331. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=node /tmp/opencode/stall-shot.mjs 2>/dev/null > /tmp/opencode/overlays.json; node -e " const data = JSON.parse(require('fs').readFileSync('… workdir=<repo> [completed]
+
+</details>
+
+## 332. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=head -n -1 /tmp/opencode/overlays.json > /tmp/opencode/overlays-clean.json; node -e " const data = JSON.parse(require('fs').readFileSync('/… workdir=<repo> [completed]
+
+</details>
+
+## 333. Ассистент
+
+Нашёл источник линии поверх крыши: подсветка активной точки (`.iso-cell-emphasis`) рисуется после киоска. Сначала регрессионный тест, потом перестановка.
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/CityMapDiagram.test.tsx [completed]
+
+</details>
+
+## 334. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/components/CityMapDiagram.test.tsx -t "active-store highlight" 2>&1 | tail -15 workdir=<repo> [completed]
+
+</details>
+
+## 335. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/CityMapDiagram.test.tsx [completed]
+- `shell`: command=npx vitest run src/ui/components/CityMapDiagram.test.tsx -t "active-store highlight" 2>&1 | tail -12 workdir=<repo> [completed]
+
+</details>
+
+## 336. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/cityMap/CityMapWorld.tsx [completed]
+
+</details>
+
+## 337. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/cityMap/CityMapWorld.tsx [completed]
+
+</details>
+
+## 338. Ассистент
+
+Теперь усилю «ВЫ»: тест на жирность и контур, затем стиль.
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/CityMapDiagram.test.tsx [completed]
+
+</details>
+
+## 339. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `edit`: path=<repo>/src/ui/components/cityMap/CityMapWorld.tsx [completed]
+
+</details>
+
+## 340. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/components/CityMapDiagram.test.tsx src/ui/components/cityMap/isoStallKiosk.test.ts 2>&1 | tail -8 workdir=<repo> [completed]
+
+</details>
+
+## 341. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=node /tmp/opencode/stall-shot.mjs > /tmp/opencode/overlays2.json 2>/tmp/opencode/shot-err.log; tail -1 /tmp/opencode/overlays2.json; node -… workdir=<repo> [completed]
+
+</details>
+
+## 342. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `read`: path=/tmp/opencode/stall-kiosk.png [completed]
+
+</details>
+
+## 343. Ассистент
+
+«ВЫ» теперь жирный, с тёмно-бирюзовым контуром, а подсветка активной точки больше не рисуется поверх крыши. Прогоню полную проверку и опубликую.
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx prettier --write src/ui/components/cityMap/CityMapWorld.tsx src/ui/components/CityMapDiagram.test.tsx >/dev/null && npm run typecheck 2… workdir=<repo> [completed]
+
+</details>
+
+## 344. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run --testTimeout=180000 > /tmp/opencode/test-run4.log 2>&1; echo "exit=$?"; grep -E "^ FAIL|Test Files|Tests " /tmp/opencode/te… workdir=<repo> [completed]
+
+</details>
+
+## 345. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=tail -40 /tmp/opencode/test-run4.log workdir=<repo> [completed]
+
+</details>
+
+## 346. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run --testTimeout=180000 > /tmp/opencode/test-run5.log 2>&1; echo "exit=$?"; wc -l /tmp/opencode/test-run5.log; tail -20 /tmp/op… workdir=<repo> [completed]
+
+</details>
+
+## 347. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run src/ui/components/cityMap/isoStallKiosk.test.ts 2>&1 | tail -12; echo "exit=$?" workdir=<repo> [completed]
+
+</details>
+
+## 348. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npx vitest run --testTimeout=180000 --maxWorkers=4 > /tmp/opencode/test-run6.log 2>&1; echo "exit=$?"; grep -E "^ FAIL|Test Files|Tests " /… workdir=<repo> [completed]
+
+</details>
+
+## 349. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=npm run build 2>&1 | tail -3 && git add src/ui/components/cityMap/CityMapWorld.tsx src/ui/components/CityMapDiagram.test.tsx && git commit … workdir=<repo> [completed]
+
+</details>
+
+## 350. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=sleep 5; gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 2 --json databaseId,status,workflowName,headSha --jq '.[] | [.wor… workdir=<repo> [completed]
+
+</details>
+
+## 351. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run watch 51424183071 --repo dimitriy-tolstikov/retail-network-sim --exit-status 2>&1 | tail -4; echo "ci_exit=$?"; gh run watch 5142418… workdir=<repo> [completed]
+
+</details>
+
+## 352. Ассистент
+
+<details><summary>Инструменты</summary>
+
+- `shell`: command=gh run list --repo dimitriy-tolstikov/retail-network-sim --limit 2 --json status,conclusion,workflowName,headSha --jq '.[] | [.workflowName… workdir=<repo> [completed]
+
+</details>
+
+## 353. Ассистент
+
+Готово и опубликовано.
+
+## Что исправлено
+
+**«ВЫ» стала заметнее**
+- Крупнее (8.5 вместо 7), жирнее (900 вместо 700), с плотным тёмно-бирюзовым контуром и лёгким межбуквенным интервалом. Теперь она читается поверх любых подписей и светлой застройки.
+
+**Линия поверх крыши ларька**
+- Причина: подсветка активной точки (`.iso-cell-emphasis`) рисовалась **после** киоска, и её контур плитки пересекал крышу.
+- Подсветка перенесена перед маркером ларька: киоск теперь рисуется поверх собственной подсветки, лишняя линия исчезла.
+
+**Тесты**
+- Регрессионный тест на порядок отрисовки: подсветка должна идти в DOM раньше киоска.
+- Тест на стиль маркера: жирность ≥ 800, размер ≥ 8, контур с `paint-order: stroke`.
+- Весь сьют: **70 файлов, 496 тестов** — зелёный. Typecheck, lint, format и build проходят.
+  Оговорка по среде: из-за высокой нагрузки на машину полный прогон пришлось запускать с `--maxWorkers=4` и увеличенным таймаутом; в CI на GitHub всё прошло штатно.
+
+## Публикация
+- Коммит `3a6c13c` (`fix(map): жирный маркер «ВЫ» и подсветка под ларьком`) запушен в `main`.
+- CI и Deploy GitHub Pages — успешно.
+- Живой сайт обновлён: https://dimitriy-tolstikov.github.io/retail-network-sim/ (отдаётся новый бандл `index-3i7gJ4bF.js`).
 

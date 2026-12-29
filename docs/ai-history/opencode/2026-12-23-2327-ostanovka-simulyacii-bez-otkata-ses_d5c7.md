@@ -1,6 +1,6 @@
 # OpenCode: Остановка симуляции без отката
 
-- Дата: 2026-12-23 18:27 (локальное время)
+- Дата: 2026-12-23 23:27 (локальное время)
 - Сессия: `ses_d5c7c2209ffeID9uwiUzvtfsUO`
 - Родительская сессия: `ses_d5cb863c4ffegmSWwrVIK08cae`
 - Источник: `~/.local/share/opencode/opencode.db`

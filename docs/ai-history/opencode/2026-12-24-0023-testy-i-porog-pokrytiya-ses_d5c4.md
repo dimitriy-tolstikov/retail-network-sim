@@ -1,6 +1,6 @@
 # OpenCode: Тесты и порог покрытия
 
-- Дата: 2026-12-23 19:23 (локальное время)
+- Дата: 2026-12-24 00:23 (локальное время)
 - Сессия: `ses_d5c4959beffeCXA4y6laM3Lmik`
 - Родительская сессия: `ses_d5cb863c4ffegmSWwrVIK08cae`
 - Источник: `~/.local/share/opencode/opencode.db`

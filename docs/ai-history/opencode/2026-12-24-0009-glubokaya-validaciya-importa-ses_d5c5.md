@@ -1,6 +1,6 @@
 # OpenCode: Глубокая валидация импорта
 
-- Дата: 2026-12-23 19:09 (локальное время)
+- Дата: 2026-12-24 00:09 (локальное время)
 - Сессия: `ses_d5c563ebfffeVjxf4U1ImYS7BK`
 - Родительская сессия: `ses_d5cb863c4ffegmSWwrVIK08cae`
 - Источник: `~/.local/share/opencode/opencode.db`

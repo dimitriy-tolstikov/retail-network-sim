@@ -1,6 +1,6 @@
 # OpenCode: App robustness: ErrorBoundary и вкладки
 
-- Дата: 2026-12-23 18:20 (локальное время)
+- Дата: 2026-12-23 23:20 (локальное время)
 - Сессия: `ses_d5c823e8effePP52fI06rDNbSK`
 - Родительская сессия: `ses_d5cb863c4ffegmSWwrVIK08cae`
 - Источник: `~/.local/share/opencode/opencode.db`

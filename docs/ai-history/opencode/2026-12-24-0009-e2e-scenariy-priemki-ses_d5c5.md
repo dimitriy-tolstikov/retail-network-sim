@@ -1,6 +1,6 @@
 # OpenCode: E2E-сценарий приёмки
 
-- Дата: 2026-12-23 19:09 (локальное время)
+- Дата: 2026-12-24 00:09 (локальное время)
 - Сессия: `ses_d5c563ea0ffeF7bVsd6XpXUOR5`
 - Родительская сессия: `ses_d5cb863c4ffegmSWwrVIK08cae`
 - Источник: `~/.local/share/opencode/opencode.db`
