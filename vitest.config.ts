@@ -5,6 +5,12 @@ import { defineConfig } from 'vitest/config'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 
+/** Reads a positive number from the environment, falling back when unset/invalid. */
+function envNumber(name: string, fallback: number): number {
+  const value = Number(process.env[name])
+  return Number.isFinite(value) && value > 0 ? value : fallback
+}
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -20,9 +26,13 @@ export default defineConfig({
     pool: 'threads',
     // Ant Design cold CSS-in-JS + userEvent under parallel jsdom workers can
     // exceed the default 5s budget (CPU oversubscription), not a true hang.
-    testTimeout: 30_000,
+    // Heavy shell screens take ~40-60s on a loaded machine, so allow 60s by
+    // default; override with VITEST_TEST_TIMEOUT when running on slower CI.
+    testTimeout: envNumber('VITEST_TEST_TIMEOUT', 60_000),
     // Cap workers so antd/jsdom renders are not ~20x slower from oversubscription.
-    maxWorkers: 4,
+    // Two workers keep the suite parallel without starving each jsdom render;
+    // override with VITEST_MAX_WORKERS on machines with more headroom.
+    maxWorkers: envNumber('VITEST_MAX_WORKERS', 2),
     css: true,
     coverage: {
       provider: 'v8',

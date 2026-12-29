@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { STORAGE_KEY } from '@/storage'
 import { setQuantity } from '@/test/form'
@@ -64,7 +64,11 @@ describe('SimulatorShell', () => {
 
     expect(analyticsChunk.loaded).toBe(false)
 
-    await user.click(screen.getByRole('tab', { name: 'Аналитика' }))
+    // Keep the lazy import's resolution inside act: otherwise React may flush
+    // the suspended update after the click's act scope and warn about it.
+    await act(async () => {
+      await user.click(screen.getByRole('tab', { name: 'Аналитика' }))
+    })
 
     expect(await screen.findByText('ленивая аналитика')).toBeInTheDocument()
     expect(analyticsChunk.loaded).toBe(true)

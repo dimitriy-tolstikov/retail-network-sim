@@ -16,6 +16,8 @@ export function renderUi(
   // default userEvent pointer-events check can hang. See ant-design#31105.
   const user = userEvent.setup({
     pointerEventsCheck: PointerEventsCheckLevel.Never,
+    // No artificial tick between events: tests are already CPU-bound in jsdom.
+    delay: null,
   })
   const result = render(ui, {
     wrapper: TestProviders,
